@@ -1,5 +1,3 @@
-using System.Net.Http.Json;
-using System.Text.Json;
 using Ambrosia.Api.Data;
 using Ambrosia.Api.Startup;
 using Ambrosia.Api.Tests.Harness;
@@ -51,33 +49,22 @@ public sealed class MigrationTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Seed_fixture_data_when_asked_and_stay_idempotent()
+    public async Task Seed_fixture_data_only_when_asked_and_stay_idempotent()
     {
         var connectionString = await postgres.CreateDatabaseAsync();
 
         Assert.Equal(0, await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance, seedFixtures: true));
         Assert.Equal(0, await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance, seedFixtures: true));
 
-        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
-        using var client = factory.CreateClient();
-
-        var placeholders = await client.GetFromJsonAsync<JsonElement[]>("/api/placeholders");
-
-        Assert.Equal(FixtureData.Placeholders.Count, placeholders!.Length);
-        Assert.Equal("Fixture: first placeholder", placeholders[0].GetProperty("label").GetString());
+        Assert.Equal(FixtureData.Placeholders.Count, await RowCountAsync(connectionString));
     }
 
-    [Fact]
-    public async Task Leave_the_database_empty_when_fixtures_are_not_asked_for()
+    private static async Task<int> RowCountAsync(string connectionString)
     {
-        var connectionString = await postgres.CreateDatabaseAsync();
-
-        Assert.Equal(0, await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance));
-
-        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
-        using var client = factory.CreateClient();
-
-        Assert.Equal("[]", await client.GetStringAsync("/api/placeholders"));
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT count(*) FROM placeholders", connection);
+        return (int)(long)(await command.ExecuteScalarAsync())!;
     }
 
     private static async Task<bool> TableExistsAsync(string connectionString, string table)

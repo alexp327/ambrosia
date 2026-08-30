@@ -11,7 +11,7 @@ gh api --method PUT "repos/${REPO}/branches/main/protection" \
 {
   "required_status_checks": {
     "strict": true,
-    "contexts": ["Tests", "Build and publish images"]
+    "contexts": ["Tests", "Stack test", "Build and publish images"]
   },
   "enforce_admins": false,
   "required_pull_request_reviews": null,

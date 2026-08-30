@@ -5,6 +5,9 @@
 # skip. Nothing here is ever run by CI.
 set -euo pipefail
 
+# shellcheck source=../scripts/lib/credentials.sh
+source "$(dirname "$0")/../scripts/lib/credentials.sh"
+
 STATE_FILE="${HOME}/.ambrosia-wizard-state"
 touch "$STATE_FILE"
 
@@ -115,6 +118,9 @@ step "5. Write the environment files on the VM"
 note "These hold the Postgres password, the Caddy bcrypt hash, and the user"
 note "UUID. They are created here once and never written by CI, so rotating a"
 note "password is an edit on the box rather than a deploy."
+note ""
+note "Both sites' basic auth credentials live in the production file: one Caddy"
+note "per VM serves both hostnames, and it reads that file. See ADR-0003."
 for environment in production staging; do
   if checkpoint "env:${VM_HOST}:${environment}" "${environment} environment file"; then
     if ssh "${VM_USER}@${VM_HOST}" "test -f /opt/ambrosia/${environment}.env"; then
@@ -122,11 +128,22 @@ for environment in production staging; do
       confirm "Overwrite it?" || { mark_done "env:${VM_HOST}:${environment}"; continue; }
     fi
 
-    basic_auth_user="$(ask "Basic auth username for ${environment}" 'ambrosia')"
-    read -rsp "   Basic auth password for ${environment}: " basic_auth_password; echo
-    # Compose interpolates values read from an env file, so $ must be escaped.
-    hash="$(docker run --rm caddy:2-alpine caddy hash-password --plaintext "$basic_auth_password" | sed 's/\$/$$/g')"
-    unset basic_auth_password
+    if [[ "$environment" == "production" ]]; then
+      basic_auth_user="$(ask 'Basic auth username for production' 'ambrosia')"
+      read -rsp "   Basic auth password for production: " basic_auth_password; echo
+      hash="$(hash_password "$basic_auth_password")"
+      unset basic_auth_password
+
+      staging_basic_auth_user="$(ask 'Basic auth username for staging' 'ambrosia')"
+      read -rsp "   Basic auth password for staging: " staging_basic_auth_password; echo
+      staging_hash="$(hash_password "$staging_basic_auth_password")"
+      unset staging_basic_auth_password
+    else
+      # Staging runs no Caddy, so it checks no credentials of its own; the
+      # public Caddy in the production project checks them for it.
+      basic_auth_user="unused"
+      hash="unused"
+    fi
     postgres_password="$(openssl rand -hex 24)"
     user_uuid="$(ask "User UUID for ${environment}" "$(uuidgen | tr '[:upper:]' '[:lower:]')")"
 
@@ -155,6 +172,8 @@ AMBROSIA_BASIC_AUTH_USER=${basic_auth_user}
 AMBROSIA_BASIC_AUTH_HASH=${hash}
 AMBROSIA_SITE_ADDRESS=${site_address}
 AMBROSIA_STAGING_SITE_ADDRESS=${staging_site_address}
+AMBROSIA_STAGING_BASIC_AUTH_USER=${staging_basic_auth_user:-}
+AMBROSIA_STAGING_BASIC_AUTH_HASH=${staging_hash:-}
 AMBROSIA_ACME_EMAIL=${acme_email}
 AMBROSIA_SEED_FIXTURES=${seed}
 EDGE_ALIAS_PREFIX=${alias_prefix}

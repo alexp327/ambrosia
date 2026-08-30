@@ -39,10 +39,21 @@ jobs:
           npm ci
           npm run build
 
+  stack:
+    name: Stack test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Health, basic auth, isolation, persistence, and a failing migration —
+      # the things an in-process test cannot reach. Runs on the runner, never
+      # on the VM.
+      - name: Full compose stack
+        run: ./scripts/test-stack.sh
+
   images:
     name: Build and publish images
-    # The tests gate the push: an image is only published if the suite is green.
-    needs: test
+    # Both suites gate the push: an image is only published if they are green.
+    needs: [test, stack]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -87,6 +98,11 @@ jobs:
     needs: images
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
+    # One staging stack, one deploy at a time: concurrent branches would
+    # otherwise race and leave no way to tell which SHA is live.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
     environment:
       name: staging
       url: https://${{ vars.STAGING_HOST }}
@@ -109,6 +125,9 @@ jobs:
     needs: images
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
     environment:
       name: production
       url: https://${{ vars.PRODUCTION_HOST }}

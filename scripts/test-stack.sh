@@ -4,6 +4,9 @@
 # failing migration stops the API from ever starting.
 set -euo pipefail
 
+# shellcheck source=lib/credentials.sh
+source "$(dirname "$0")/lib/credentials.sh"
+
 cd "$(dirname "$0")/.."
 
 PROJECT="ambrosia-stacktest"
@@ -28,8 +31,7 @@ pass() {
 }
 
 ENV_FILE="$(mktemp)"
-# Compose interpolates values read from an env file, so $ must be escaped.
-HASH="$(docker run --rm caddy:2-alpine caddy hash-password --plaintext "$PASSWORD" | sed 's/\$/$$/g')"
+HASH="$(hash_password "$PASSWORD")"
 cat > "$ENV_FILE" <<ENV
 POSTGRES_PASSWORD=stack-test-password
 AMBROSIA_USER_ID=11111111-2222-3333-4444-555555555555
@@ -46,9 +48,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# The edge network is shared between compose projects on the VM; locally it
-# just has to exist.
-docker network inspect ambrosia-edge >/dev/null 2>&1 || docker network create ambrosia-edge >/dev/null
+ensure_edge_network
 
 echo "==> Building and starting the stack"
 compose up -d --build --wait --wait-timeout 300 || fail "stack did not come up healthy"

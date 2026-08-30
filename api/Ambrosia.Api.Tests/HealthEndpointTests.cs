@@ -1,7 +1,5 @@
 using System.Net;
-using Ambrosia.Api.Startup;
 using Ambrosia.Api.Tests.Harness;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Ambrosia.Api.Tests;
 
@@ -11,8 +9,7 @@ public sealed class HealthEndpointTests(PostgresFixture postgres)
     [Fact]
     public async Task Answers_healthy_when_the_schema_is_up_to_date()
     {
-        var connectionString = await postgres.CreateDatabaseAsync();
-        Assert.Equal(0, await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance));
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
 
         await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
         using var client = factory.CreateClient();
@@ -23,17 +20,15 @@ public sealed class HealthEndpointTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Serves_placeholders_over_http()
+    public async Task Answers_on_the_path_caddy_proxies()
     {
-        var connectionString = await postgres.CreateDatabaseAsync();
-        Assert.Equal(0, await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance));
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
 
         await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/placeholders");
+        var response = await client.GetAsync("/api/health");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("[]", await response.Content.ReadAsStringAsync());
     }
 }

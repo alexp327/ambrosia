@@ -11,9 +11,9 @@ namespace Ambrosia.Api.Startup;
 /// </summary>
 public static class MigratorEntrypoint
 {
-    public const string Flag = "--migrate";
+    public const string MigrateFlag = "--migrate";
 
-    public static bool IsRequested(string[] args) => args.Contains(Flag);
+    public static bool IsRequested(string[] args) => args.Contains(MigrateFlag);
 
     /// <summary>Set on staging so its otherwise empty database renders something.</summary>
     public const string SeedFixturesVariable = "AMBROSIA_SEED_FIXTURES";

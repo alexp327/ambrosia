@@ -4,6 +4,9 @@
 # one place they are created for local work.
 set -euo pipefail
 
+# shellcheck source=lib/credentials.sh
+source "$(dirname "$0")/lib/credentials.sh"
+
 cd "$(dirname "$0")/.."
 
 if [[ -f .env ]]; then
@@ -12,8 +15,7 @@ if [[ -f .env ]]; then
 fi
 
 basic_auth_password="ambrosia"
-# Compose interpolates values read from .env, so $ must be escaped.
-hash="$(docker run --rm caddy:2-alpine caddy hash-password --plaintext "$basic_auth_password" | sed 's/\$/$$/g')"
+hash="$(hash_password "$basic_auth_password")"
 
 cat > .env <<ENV
 POSTGRES_PASSWORD=$(openssl rand -hex 16)
@@ -26,6 +28,6 @@ CADDY_HTTP_PORT=8080
 CADDY_HTTPS_PORT=8443
 ENV
 
-docker network inspect ambrosia-edge >/dev/null 2>&1 || docker network create ambrosia-edge >/dev/null
+ensure_edge_network
 
 echo "Wrote .env. Local basic auth is ambrosia / ${basic_auth_password}."

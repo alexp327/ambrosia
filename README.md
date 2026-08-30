@@ -177,10 +177,14 @@ make test-stack  # health, basic auth, isolation, persistence, migration failure
 
 ### Tests
 
-The only test seam is the HTTP API boundary. Tests boot the real application
-in-process against a real Postgres in a throwaway container and exercise it over
-real HTTP; nothing below HTTP is reached into. There is no repository-level or
-database-level seam, and adding one needs an ADR.
+Application behaviour is tested only through the HTTP API boundary. Tests boot
+the real application in-process against a real Postgres in a throwaway container
+and exercise it over real HTTP. There is no repository-level or service-level
+seam, and adding one needs an ADR.
+
+Startup and schema are the narrow exception: the migrator is invoked through the
+same entrypoint the container uses, and schema assertions read the database with
+SQL, because the schema is what is under test. See ADR-0004.
 
 `scripts/test-stack.sh` covers what in-process tests cannot: that the compose
 stack comes up healthy, that Caddy is the only way in, that data survives a
