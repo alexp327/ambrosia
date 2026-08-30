@@ -1,0 +1,64 @@
+# Ambrosia — Domain Context
+
+A personal music review app. Replaces a spreadsheet.
+
+## Glossary
+
+### Project
+
+A released body of recorded music: an album, EP, mixtape, or single. The unit a
+person reviews.
+
+Facts about a Project are **sourced**, never authored by the user: artist,
+title, type, year, release date, genre. The system of record is MusicBrainz
+(a Project corresponds to a MusicBrainz **release-group**).
+
+Every Project has a MusicBrainz ID. A work MusicBrainz does not know about
+cannot be a Project, and therefore cannot be reviewed. This is a deliberate
+constraint: it keeps identity unambiguous and makes cover art and future
+re-sourcing trivial.
+
+A Project exists independently of whether anyone has reviewed it.
+
+**Type** is stored as MusicBrainz supplies it — a primary type plus zero or
+more secondary types — not as a single collapsed value. The single type a
+person sees ("Mixtape") is derived from both.
+
+- **Not** "Release". In MusicBrainz, a *release* is a specific edition of a
+  release-group (the 2022 CD vs the 2023 vinyl repress). We review the work,
+  not the pressing.
+- **Not** a track or recording. Ambrosia has no track-level entity.
+
+### Review
+
+One person's recorded judgment of a Project. Authored entirely by the user:
+rating, notes, highlights, date reviewed, and the flags below.
+
+A Review belongs to exactly one Project and exactly one user. A user has at
+most one Review per Project: revisiting a Project revises that Review rather
+than adding another. Rating history is not retained.
+
+- **Rating**: integer, 1-10 inclusive.
+- **Highlights**: free text. Standout tracks, written prose-style. Not a
+  structured relation to track entities.
+- **Recommender**: free text — the name of the person who originally
+  recommended the Project. Not a reference to a user or friend entity.
+
+### Redux Review
+
+A flag on a Review marking that the user intends to revisit the Project later.
+It is an intention to relisten, not a second Review — acting on it revises the
+existing Review in place.
+
+## Deliberately absent
+
+Concepts that are **not** in the model, and the reason:
+
+- **Track / Recording** — no track-level reviews. Highlights are prose.
+- **Review history / rating over time** — a Review is revised in place. Past
+  ratings are not kept.
+- **Friend / Recommender entity** — Recommender is text. Social features are
+  post-MVP and must not shape the current model.
+- **Recommendation** — the second spreadsheet tab. Post-MVP, will become its
+  own entity. Until then the `recommender` text field on Review carries it.
+- **Tag / Playlist** — cut. Genre belongs to Project, sourced from MusicBrainz.

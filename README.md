@@ -1,10 +1,216 @@
 # Ambrosia
 
-## Requirements
+A personal music review app. Replaces a spreadsheet.
 
-- reach MVP in 4 hours
-- able to prompt about new features from phone and have claude test, commit, and push those features itself
+Domain vocabulary lives in [`CONTEXT.md`](./CONTEXT.md). Decisions live in
+[`docs/adr/`](./docs/adr/). Read both before changing anything.
 
-## Open Questions
+---
 
-- what is MVP?
+## Ship criterion
+
+The MVP is done when **all of the following are true**:
+
+1. My existing reviews are in the app (rows the importer could not match to
+   MusicBrainz are dropped and backfilled by hand later — this is accepted).
+2. I can add, edit, and delete a Review.
+3. Project metadata comes from MusicBrainz, not from typing.
+4. Cover art is displayed where available.
+5. I have added a Review from my phone's browser and deleted the spreadsheet
+   bookmark.
+
+Nothing else is MVP. Everything below the line in "Explicitly not in MVP" is a
+later weekend.
+
+## What it does
+
+Three screens.
+
+| Screen | Behaviour |
+|---|---|
+| **List** | Every Review, one row: cover thumb, artist, title, year, rating. Sorted by date reviewed, newest first. One client-side text box filtering on artist + title. All rows sent in one response — no pagination. |
+| **Detail / Edit** | One Review, all fields editable in place, plus delete. |
+| **New Review** | MusicBrainz search box → pick a result → fill in the review fields → save. |
+
+## Data model
+
+Two tables. UUID primary keys throughout.
+
+**`projects`** — sourced from MusicBrainz, never authored by the user.
+
+| Column | Notes |
+|---|---|
+| `id` | uuid pk |
+| `musicbrainz_id` | uuid, **NOT NULL**, unique — see ADR-0001 |
+| `artist` | text — denormalised artist credit |
+| `title` | text |
+| `primary_type` | text — MusicBrainz value (Album / EP / Single / …) |
+| `secondary_types` | text[] — MusicBrainz values (Mixtape/Street, Live, …) |
+| `first_release_date` | date — MusicBrainz `first-release-date` |
+| `genres` | text[] |
+
+The single type a user sees is **derived** from `primary_type` +
+`secondary_types` in code, not stored. Raw values are kept so the derivation
+rule can change without a migration.
+
+**`reviews`** — authored entirely by the user.
+
+| Column | Notes |
+|---|---|
+| `id` | uuid pk |
+| `user_id` | uuid — hardcoded single user for now, from config |
+| `project_id` | uuid fk → projects |
+| `rating` | int, 1-10 |
+| `notes` | text |
+| `highlights` | text — standout tracks as prose, not a relation |
+| `recommender` | text — a name, not a foreign key |
+| `date_reviewed` | date |
+| `owns_vinyl` | bool |
+| `needs_redux_review` | bool |
+
+Unique on `(user_id, project_id)`: one Review per Project per user. Revisiting
+a Project revises the Review in place; rating history is not kept.
+
+## Architecture
+
+Four containers, one `docker-compose.yml`, one persistent volume for Postgres.
+
+```
+caddy   → TLS (Let's Encrypt) + basic_auth. The only public surface.
+web     → React SPA
+api     → .NET 10 Web API
+db      → Postgres, persistent volume
+```
+
+Plus a one-shot `migrator` service: same image as `api`, different entrypoint,
+runs EF Core migrations to completion before `api` starts
+(`depends_on: condition: service_completed_successfully`). Migrations never run
+on API startup — a deploy must fail loudly at a named step.
+
+### Repo layout
+
+One repo. Not two — a change touching schema, endpoint, and form must be one PR.
+
+```
+api/          .NET 10 Web API
+api/tools/    one-off importer (never shipped in the app)
+web/          React SPA
+infra/        Caddyfile, compose overrides, CI helpers
+docker-compose.yml
+```
+
+### The MusicBrainz seam
+
+All MusicBrainz vocabulary is confined behind `IProjectCatalog`, returning our
+own `ProjectCandidate` shape. Cover art sits behind a separate
+`ICoverArtSource` (Cover Art Archive, keyed by MBID). **Review-writing code
+must never mention MusicBrainz.** See ADR-0002.
+
+```csharp
+public interface IProjectCatalog {
+    Task<IReadOnlyList<ProjectCandidate>> SearchAsync(string query, CancellationToken ct);
+    Task<ProjectCandidate?> GetAsync(Guid musicBrainzId, CancellationToken ct);
+}
+```
+
+The API implementation must send a contact-bearing User-Agent, stay at ~1
+req/sec, retry 503s with backoff, and cache responses.
+
+### Auth
+
+There is none, by design. Caddy does `basic_auth` with a bcrypt hash from an
+env var; the API trusts every request it receives. `user_id` is a single
+hardcoded UUID from config. No login page, no ASP.NET Identity, no cookie.
+
+## Deployment
+
+One cheap cloud VM. Production runs the same compose file you run locally.
+
+- **prod** — `yourdomain`, deployed from `main`.
+- **staging** — `dev.yourdomain`, same VM, `docker compose -p staging` with its
+  own database and ports, deployed from the PR branch. Seeded with ~10 fixture
+  reviews. Not a copy of prod data.
+
+### Pipeline
+
+1. Push a branch → CI runs tests → images built and pushed to GHCR.
+2. Staging job SSHes to the VM: `docker compose -p staging pull && up -d`.
+3. Review the change on `dev.yourdomain` from your phone.
+4. Merge the PR (branch protection on `main` requires the CI check to pass).
+5. Prod job SSHes to the VM: `docker compose pull && up -d`.
+
+The artifact CI tested is byte-identical to the artifact prod runs. Never build
+on the VM.
+
+### Secrets
+
+GitHub Actions repo secrets: `SSH_HOST`, `SSH_KEY`, `GHCR_TOKEN`.
+
+The VM holds `/srv/ambrosia/.env` and `/srv/ambrosia/.env.staging`, created by
+hand once and never touched by CI: Postgres password, Caddy bcrypt hash,
+`USER_ID` UUID. Rotating a password requires no deploy.
+
+## Working from a phone
+
+Prompt Claude Code from the Claude mobile app, dispatching to a session open on
+the home machine. The agent opens a PR; CI gates it; staging shows it. **The
+human merge is the safety mechanism** — that is the step where you look at
+`dev.yourdomain` on your phone.
+
+### What CI must prove before a PR may merge
+
+1. API integration tests against a real Postgres (Testcontainers) covering
+   create / edit / delete Review and search Project — with `IProjectCatalog`
+   **faked**. CI never hits MusicBrainz.
+2. Migrations apply cleanly from empty **and** from the current prod schema.
+3. `docker compose up` health checks go green.
+
+No React component tests in MVP: low value, high churn.
+
+## The import
+
+A one-off script in `api/tools/`, run from a laptop. Never shipped in the app.
+No upload UI, no match-review screen, no re-import path.
+
+- **Pass 1** — for each spreadsheet row, query MusicBrainz. Auto-match on
+  `score >= 95` plus an artist string match. Write `matched.csv` and
+  `unmatched.csv`.
+- **Manual** — fill MBIDs into `unmatched.csv` by hand via the MusicBrainz web
+  UI. Rows left blank are dropped.
+- **Pass 2** — import both files.
+
+Expect ~20% to need manual attention. Budget an evening.
+
+## Explicitly not in MVP
+
+Each of these was considered and cut. Do not add them without deciding to.
+
+- **Recommendations** (the second spreadsheet tab) — P0 *after* MVP. Until
+  then the `recommender` text field carries it. It will become its own table.
+- **Social** — friends, shared recommendation queues. The only concession made
+  now is `user_id` on `reviews` and UUID keys. Nothing else.
+- **Track-level reviews** — highlights are prose.
+- **Review history / rating over time** — Reviews are revised in place.
+- **Tags / playlists** — cut. Genre belongs to Project.
+- **Local MusicBrainz dump + weekly updater** — ADR-0002. Comes back as a pure
+  optimisation behind `IProjectCatalog` if search latency ever annoys you.
+- **Sort controls, filter by rating/year/genre, stats pages, pagination.**
+- **Per-PR ephemeral environments** — one persistent staging stack instead.
+- **Prod→staging data sync.**
+- **Real authentication, user accounts, login page.**
+- **CSV upload / import UI.**
+
+## Suggested build order
+
+Plumbing before features, but not before something exists to deploy.
+
+1. Compose stack up locally: Postgres + a .NET API returning hardcoded JSON +
+   a React page rendering it. Nothing real.
+2. Domain + `migrator` service + the two tables.
+3. Buy the domain, provision the VM, Caddy with TLS and basic auth, deploy by
+   hand once.
+4. CI: build → GHCR → SSH deploy. Prod first, staging second.
+5. Review CRUD against real data. Now the tests are worth writing.
+6. `IProjectCatalog` + MusicBrainz search + New Review screen.
+7. Cover art.
+8. The importer. Last, because it depends on everything above being stable.
