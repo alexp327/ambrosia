@@ -1,0 +1,86 @@
+name: Deploy
+description: >-
+  Copies the compose file to the VM and runs a pull followed by an up under the
+  named compose project. Images are never built here: the deploy pulls the
+  SHA-tagged images CI already built and smoke-tested.
+
+inputs:
+  environment:
+    description: staging or production
+    required: true
+  image-tag:
+    description: The commit SHA the images are tagged with
+    required: true
+  ssh-host:
+    required: true
+    description: VM hostname
+  ssh-user:
+    required: true
+    description: SSH user on the VM
+  ssh-key:
+    required: true
+    description: Private SSH key authorised on the VM
+  registry-username:
+    required: true
+    description: GHCR username
+  registry-token:
+    required: true
+    description: GHCR read token, used on the VM to pull images
+  repository:
+    required: true
+    description: owner/repo, used to derive image names
+
+runs:
+  using: composite
+  steps:
+    # Every input reaches bash as an environment variable rather than as
+    # interpolated script text, so a value can never be read as shell.
+    - name: Configure SSH
+      shell: bash
+      env:
+        SSH_KEY: ${{ inputs.ssh-key }}
+        SSH_HOST: ${{ inputs.ssh-host }}
+      run: |
+        set -euo pipefail
+        mkdir -p ~/.ssh
+        install -m 600 /dev/stdin ~/.ssh/ambrosia_deploy <<< "$SSH_KEY"
+        ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+    - name: Copy compose file and deploy script
+      shell: bash
+      env:
+        ENVIRONMENT: ${{ inputs.environment }}
+        SSH_HOST: ${{ inputs.ssh-host }}
+        SSH_USER: ${{ inputs.ssh-user }}
+      run: |
+        set -euo pipefail
+        target="/opt/ambrosia/${ENVIRONMENT}"
+        remote="${SSH_USER}@${SSH_HOST}"
+        ssh -i ~/.ssh/ambrosia_deploy "$remote" "mkdir -p ${target}/infra"
+        scp -i ~/.ssh/ambrosia_deploy docker-compose.yml "${remote}:${target}/docker-compose.yml"
+        scp -i ~/.ssh/ambrosia_deploy infra/Caddyfile "${remote}:${target}/infra/Caddyfile"
+        scp -i ~/.ssh/ambrosia_deploy infra/deploy-on-vm.sh "${remote}:${target}/deploy-on-vm.sh"
+
+    - name: Pull and up
+      shell: bash
+      env:
+        ENVIRONMENT: ${{ inputs.environment }}
+        IMAGE_TAG: ${{ inputs.image-tag }}
+        REGISTRY_TOKEN: ${{ inputs.registry-token }}
+        REGISTRY_USERNAME: ${{ inputs.registry-username }}
+        REPOSITORY: ${{ inputs.repository }}
+        SSH_HOST: ${{ inputs.ssh-host }}
+        SSH_USER: ${{ inputs.ssh-user }}
+      run: |
+        set -euo pipefail
+        # The token goes over stdin, never onto a command line that a process
+        # listing or a build log could capture.
+        ssh -i ~/.ssh/ambrosia_deploy "${SSH_USER}@${SSH_HOST}" \
+          "REGISTRY_USERNAME='${REGISTRY_USERNAME}' \
+           bash /opt/ambrosia/${ENVIRONMENT}/deploy-on-vm.sh \
+             '${ENVIRONMENT}' 'ghcr.io/${REPOSITORY}' '${IMAGE_TAG}'" <<< "$REGISTRY_TOKEN"
+
+    - name: Remove the deploy key
+      if: always()
+      shell: bash
+      run: rm -f ~/.ssh/ambrosia_deploy

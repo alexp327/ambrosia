@@ -1,0 +1,13 @@
+# Secrets live outside the repository: locally in a generated .env, on the VM in
+# an environment file created by hand.
+.env
+.env.*
+!.env.example
+
+# .NET
+[Bb]in/
+[Oo]bj/
+
+# Node
+node_modules/
+dist/
