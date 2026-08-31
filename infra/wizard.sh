@@ -114,7 +114,43 @@ if checkpoint "dns:${DOMAIN}" "DNS for ${DOMAIN} and dev.${DOMAIN}"; then
   confirm "Continue?" && mark_done "dns:${DOMAIN}"
 fi
 
-step "4. Install Docker and authorise the CI SSH key"
+step "4. Open the firewall"
+if checkpoint "firewall:${VM_HOST}" "inbound firewall rules on ${VM_HOST}"; then
+  note "Open three inbound ports on the VM's cloud firewall (an AWS security"
+  note "group, a GCP firewall rule, a DigitalOcean cloud firewall):"
+  note ""
+  note "  22   TCP  from 0.0.0.0/0   so GitHub Actions can deploy"
+  note "  80   TCP  from 0.0.0.0/0   so Let's Encrypt can answer the challenge"
+  note "  443  TCP  from 0.0.0.0/0   so your phone can open the site"
+  note ""
+  note "22 has to be open to the world because GitHub-hosted runners have no"
+  note "fixed egress address. The published range is thousands of prefixes, far"
+  note "past any security group's rule limit. The box accepts keys only, which"
+  note "is what makes that acceptable."
+  note ""
+  note "The default in the EC2 launch wizard is SSH from *My IP*. That lets"
+  note "every check in this script pass and fails only in CI, where it reads as"
+  note "a rejected deploy key rather than as a blocked port."
+  confirm "Are 22, 80 and 443 open from anywhere?" || exit 1
+
+  note "Checking from this machine..."
+  for port in 22 80 443; do
+    if timeout 5 bash -c "cat < /dev/null > /dev/tcp/${VM_HOST}/${port}" 2>/dev/null; then
+      note "  ${port} reachable ✓"
+    elif [[ "$port" == 22 ]]; then
+      note "  22 unreachable — nothing else in this script will work."
+      confirm "Continue anyway?" || exit 1
+    else
+      note "  ${port} unreachable (expected: nothing is listening there yet)."
+    fi
+  done
+  note ""
+  note "A pass here only proves the rule allows *this* machine. If the source"
+  note "is still a single IP, the staging deploy is where you will find out."
+  mark_done "firewall:${VM_HOST}"
+fi
+
+step "5. Install Docker and authorise the CI SSH key"
 if checkpoint "vmsetup:${VM_HOST}" "Docker and the deploy key on ${VM_HOST}"; then
   note "This generates a deploy keypair locally and configures the VM over SSH."
   if confirm "Generate a deploy keypair now?"; then
@@ -164,7 +200,7 @@ REMOTE
   mark_done "vmsetup:${VM_HOST}"
 fi
 
-step "5. Write the environment files on the VM"
+step "6. Write the environment files on the VM"
 note "These hold the Postgres password, the Caddy bcrypt hash, and the user"
 note "UUID. They are created here once and never written by CI, so rotating a"
 note "password is an edit on the box rather than a deploy."
@@ -235,7 +271,7 @@ ENV
   fi
 done
 
-step "6. Set the GitHub Actions secrets"
+step "7. Set the GitHub Actions secrets"
 note "CI holds only what it needs to reach the VM and the registry. The database"
 note "password is deliberately not among them."
 if checkpoint "secrets:${REPO}" "repository secrets"; then
@@ -255,12 +291,18 @@ if checkpoint "secrets:${REPO}" "repository secrets"; then
   mark_done "secrets:${REPO}"
 fi
 
-step "7. Protect main"
+step "8. Protect main"
 if checkpoint "protection:${REPO}" "branch protection on main"; then
-  confirm "Require a passing CI check before merging to main?" && {
-    "$(dirname "$0")/protect-main.sh" "$REPO"
-    mark_done "protection:${REPO}"
-  }
+  # GitHub refuses this API on a private repository on the Free plan. That is a
+  # billing decision, not a broken script, so it must not abort a wizard whose
+  # earlier steps have already succeeded.
+  if confirm "Require a passing CI check before merging to main?"; then
+    if "$(dirname "$0")/protect-main.sh" "$REPO"; then
+      mark_done "protection:${REPO}"
+    else
+      note "Not marking this step done; re-run the wizard once it can be applied."
+    fi
+  fi
 fi
 
 bold "Done."

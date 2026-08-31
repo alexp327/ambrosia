@@ -40,11 +40,35 @@ runs:
       env:
         SSH_KEY: ${{ inputs.ssh-key }}
         SSH_HOST: ${{ inputs.ssh-host }}
+        SSH_USER: ${{ inputs.ssh-user }}
       run: |
         set -euo pipefail
         mkdir -p ~/.ssh
         install -m 600 /dev/stdin ~/.ssh/ambrosia_deploy <<< "$SSH_KEY"
-        ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+        # A runner is not the developer's laptop: a cloud firewall that allows
+        # SSH from "my IP" lets every manual check pass and only ever fails
+        # here. Without this the failure is a bare `exit 1` from ssh-keyscan
+        # with its stderr discarded, which reads like a broken key.
+        if ! ssh-keyscan -T 10 -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/tmp/keyscan.err; then
+          cat /tmp/keyscan.err >&2 || true
+          echo "::error::Cannot reach port 22 on the deploy VM from this runner." >&2
+          echo "GitHub-hosted runners have no fixed egress address, so a security" >&2
+          echo "group scoped to a single IP blocks them. Allow inbound 22 from" >&2
+          echo "0.0.0.0/0 (the box accepts keys only), or run infra/wizard.sh," >&2
+          echo "which walks the firewall step." >&2
+          exit 1
+        fi
+
+        # Reachable is not the same as authorised: CI carries only the deploy
+        # key and none of the developer's ssh config.
+        if ! ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
+             -i ~/.ssh/ambrosia_deploy "${SSH_USER}@${SSH_HOST}" true; then
+          echo "::error::Port 22 answers but the deploy key was rejected." >&2
+          echo "Check VM_SSH_USER and that VM_SSH_KEY's public half is in" >&2
+          echo "~/.ssh/authorized_keys on the VM." >&2
+          exit 1
+        fi
 
     - name: Copy compose file and deploy script
       shell: bash
