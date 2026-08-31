@@ -54,8 +54,33 @@ note "Safe to re-run. Completed steps are recorded in ${STATE_FILE}."
 
 DOMAIN="$(ask 'Apex domain (e.g. ambrosia.example.com)')"
 VM_HOST="$(ask 'VM hostname or IP')"
-VM_USER="$(ask 'SSH user on the VM' 'root')"
+VM_USER="$(ask 'SSH user on the VM' 'ubuntu')"
+note "Cloud images (EC2, Lightsail) disable root login and expect the image's"
+note "default user with the keypair the VM was launched with. If your ~/.ssh/config"
+note "only matches a host alias, ssh by IP will not find that key, so name it here."
+# Validated here rather than at the first ssh, where a wrong answer surfaces as
+# "Permission denied (publickey)" and looks like a problem with the VM.
+while true; do
+  VM_LOGIN_KEY="$(ask 'Path to the private key file that already logs into the VM, e.g. ~/.ssh/ambrosia.pem (blank for ssh defaults)' '')"
+  [[ -z "$VM_LOGIN_KEY" ]] && break
+  VM_LOGIN_KEY="${VM_LOGIN_KEY/#\~/$HOME}"
+  # A bare name is a key in ~/.ssh, and .pem is easy to leave off.
+  [[ "$VM_LOGIN_KEY" == */* ]] || VM_LOGIN_KEY="${HOME}/.ssh/${VM_LOGIN_KEY}"
+  [[ -f "$VM_LOGIN_KEY" ]] && break
+  [[ -f "${VM_LOGIN_KEY}.pem" ]] && { VM_LOGIN_KEY="${VM_LOGIN_KEY}.pem"; break; }
+  note "No such file: ${VM_LOGIN_KEY}. Keys in ~/.ssh:"
+  find "${HOME}/.ssh" -maxdepth 1 -type f ! -name '*.pub' ! -name 'config' \
+    ! -name 'known_hosts*' -printf '     %f\n' 2>/dev/null || true
+done
+if [[ -n "$VM_LOGIN_KEY" ]]; then note "Using ${VM_LOGIN_KEY}"; fi
 REPO="$(ask 'GitHub repository (owner/name)' 'alexp327/ambrosia')"
+
+SSH_OPTS=()
+if [[ -n "$VM_LOGIN_KEY" ]]; then SSH_OPTS=(-o "IdentityFile ${VM_LOGIN_KEY}"); fi
+# Every connection in this script goes through here so the login key applies
+# uniformly. Written to survive `set -u` on bash 4.3, where expanding an empty
+# array is an unbound-variable error.
+vm_ssh() { ssh ${SSH_OPTS[@]+"${SSH_OPTS[@]}"} "${VM_USER}@${VM_HOST}" "$@"; }
 
 step "1. Register the domain"
 if checkpoint "domain:${DOMAIN}" "domain ${DOMAIN} registered"; then
@@ -95,20 +120,45 @@ if checkpoint "vmsetup:${VM_HOST}" "Docker and the deploy key on ${VM_HOST}"; th
   if confirm "Generate a deploy keypair now?"; then
     key_path="${HOME}/.ssh/ambrosia_deploy"
     [[ -f "$key_path" ]] || ssh-keygen -t ed25519 -N '' -f "$key_path" -C "ambrosia-ci"
-    ssh-copy-id -i "${key_path}.pub" "${VM_USER}@${VM_HOST}"
+    # Not ssh-copy-id: its "key already installed" probe logs in with whatever
+    # key ssh offers, so it reports success against a box that has none of ours.
+    # Grepping the remote authorized_keys is the check that actually answers it.
+    if vm_ssh "grep -qxF '$(cat "${key_path}.pub")' ~/.ssh/authorized_keys 2>/dev/null"; then
+      note "Deploy key is already authorised on ${VM_HOST}."
+    else
+      vm_ssh 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys' < "${key_path}.pub"
+      note "Deploy key appended to ~/.ssh/authorized_keys on ${VM_HOST}."
+    fi
+    # CI has only this key and no ssh config, so prove it works on its own.
+    if ssh -o BatchMode=yes -o IdentitiesOnly=yes -i "$key_path" \
+         "${VM_USER}@${VM_HOST}" true 2>/dev/null; then
+      note "Verified: ${VM_USER}@${VM_HOST} accepts the deploy key alone."
+    else
+      note "WARNING: the deploy key alone cannot log in. CI will fail until it can."
+      confirm "Continue anyway?" || exit 1
+    fi
     note "Private key to paste into the VM_SSH_KEY secret lives at ${key_path}."
   fi
   if confirm "Install Docker and Compose on the VM now?"; then
-    ssh "${VM_USER}@${VM_HOST}" 'bash -s' <<'REMOTE'
+    vm_ssh 'bash -s' <<'REMOTE'
 set -euo pipefail
+# The image's default user is not root, so everything below needs sudo. When the
+# SSH user *is* root there may be no sudo binary at all; make it a no-op shim.
+if [[ "$(id -u)" -eq 0 ]]; then sudo() { "$@"; }; fi
 if command -v docker >/dev/null 2>&1; then
   echo "Docker already installed."
 else
-  curl -fsSL https://get.docker.com | sh
+  curl -fsSL https://get.docker.com | sudo sh
 fi
-docker compose version
-mkdir -p /opt/ambrosia
-docker network inspect ambrosia-edge >/dev/null 2>&1 || docker network create ambrosia-edge
+sudo docker compose version
+# So CI's non-root deploys can talk to the daemon without sudo. Takes effect on
+# the next login, which is why this script keeps using sudo below.
+sudo usermod -aG docker "$USER"
+# Owned by the SSH user: the environment files and deploys are written over SSH
+# as that user, and CI has no sudo.
+sudo mkdir -p /opt/ambrosia
+sudo chown "$USER:$USER" /opt/ambrosia
+sudo docker network inspect ambrosia-edge >/dev/null 2>&1 || sudo docker network create ambrosia-edge
 REMOTE
   fi
   mark_done "vmsetup:${VM_HOST}"
@@ -123,7 +173,7 @@ note "Both sites' basic auth credentials live in the production file: one Caddy"
 note "per VM serves both hostnames, and it reads that file. See ADR-0003."
 for environment in production staging; do
   if checkpoint "env:${VM_HOST}:${environment}" "${environment} environment file"; then
-    if ssh "${VM_USER}@${VM_HOST}" "test -f /opt/ambrosia/${environment}.env"; then
+    if vm_ssh "test -f /opt/ambrosia/${environment}.env"; then
       note "/opt/ambrosia/${environment}.env already exists."
       confirm "Overwrite it?" || { mark_done "env:${VM_HOST}:${environment}"; continue; }
     fi
@@ -165,7 +215,7 @@ for environment in production staging; do
     fi
     acme_email="$(ask 'Email for Let'"'"'s Encrypt' "admin@${DOMAIN}")"
 
-    ssh "${VM_USER}@${VM_HOST}" "cat > /opt/ambrosia/${environment}.env && chmod 600 /opt/ambrosia/${environment}.env" <<ENV
+    vm_ssh "cat > /opt/ambrosia/${environment}.env && chmod 600 /opt/ambrosia/${environment}.env" <<ENV
 POSTGRES_PASSWORD=${postgres_password}
 AMBROSIA_USER_ID=${user_uuid}
 AMBROSIA_BASIC_AUTH_USER=${basic_auth_user}
