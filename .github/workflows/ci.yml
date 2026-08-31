@@ -3,6 +3,19 @@ name: CI
 on:
   push:
     branches: ["**"]
+  # Production normally deploys only on a merge to main. Two cases need a path
+  # that does not involve inventing a merge: the very first deploy, which has to
+  # happen before staging is reachable at all (one Caddy per VM, and it lives in
+  # the production project — see ADR-0003), and rolling production back to a
+  # known-good commit while something is broken. Deliberately a checkbox and not
+  # a default: dispatching is a repository-write action, so an agent cannot
+  # reach production without the developer clicking it.
+  workflow_dispatch:
+    inputs:
+      deploy-production:
+        description: Deploy this ref to production
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -96,7 +109,7 @@ jobs:
   deploy-staging:
     name: Deploy staging
     needs: images
-    if: github.ref != 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     # One staging stack, one deploy at a time: concurrent branches would
     # otherwise race and leave no way to tell which SHA is live.
@@ -123,7 +136,9 @@ jobs:
   deploy-production:
     name: Deploy production
     needs: images
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.deploy-production)
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-production

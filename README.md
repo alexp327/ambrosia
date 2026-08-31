@@ -143,6 +143,16 @@ One cheap cloud VM. Production runs the same compose file you run locally.
 The artifact CI tested is byte-identical to the artifact prod runs. Never build
 on the VM.
 
+**Bootstrapping, and rollback.** Only one process on the VM can hold `:443` and
+answer the ACME challenge, so there is a single Caddy and it lives in the prod
+project ([ADR-0003](docs/adr/0003-one-public-caddy-per-vm.md)). It serves both
+hostnames. That makes step 3 above depend on prod having deployed at least
+once — on a brand-new VM, `dev.yourdomain` has nothing listening in front of it
+until then. Run the **CI** workflow manually with **Deploy this ref to
+production** ticked to break the cycle. The same button rolls prod back to an
+earlier commit without inventing a merge. It is off by default, and dispatching
+a workflow needs repository write, so an agent cannot reach prod on its own.
+
 ### Secrets
 
 GitHub Actions repo secrets: `VM_SSH_HOST`, `VM_SSH_USER`, `VM_SSH_KEY`,
@@ -156,8 +166,13 @@ Caddy bcrypt hash, user UUID. Rotating a password requires no deploy.
 ### Setting up the VM
 
 `infra/wizard.sh` walks through the parts only a human can do — domain, VM, DNS,
-environment files, repository secrets, branch protection — and is safe to
-re-run: it records what is already done and skips it.
+firewall, environment files, repository secrets, branch protection — and is safe
+to re-run: it records what is already done and skips it.
+
+Do not skip the firewall step. Ports 22, 80 and 443 must be open to
+`0.0.0.0/0`: GitHub-hosted runners have no fixed egress address, so a security
+group scoped to "My IP" — the default in the EC2 launch wizard — passes every
+check you can run from your own machine and fails only in the deploy job.
 
 ## Running it locally
 
