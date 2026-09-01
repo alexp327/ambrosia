@@ -46,8 +46,9 @@ Two tables. UUID primary keys throughout.
 | `title` | text |
 | `primary_type` | text — MusicBrainz value (Album / EP / Single / …) |
 | `secondary_types` | text[] — MusicBrainz values (Mixtape/Street, Live, …) |
-| `first_release_date` | date — MusicBrainz `first-release-date` |
+| `first_release_date` | text — MusicBrainz `first-release-date`, which is partial: `1994`, `1994-09` and `1994-09-13` are all valid and the precision is kept |
 | `genres` | text[] |
+| `cover_art_url` | text, nullable — null until the catalogue spec fetches art; a Project without it still has to render |
 
 The single type a user sees is **derived** from `primary_type` +
 `secondary_types` in code, not stored. Raw values are kept so the derivation

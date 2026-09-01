@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { AlreadyReviewedError, createReview, fetchProjects, type Project } from "../api";
 import { releaseYear } from "./format";
+import { useLoaded } from "../useLoaded";
+import { matchesText } from "./matches";
 import { ReviewForm } from "./ReviewForm";
 import { emptyReview } from "./values";
 
@@ -15,21 +17,9 @@ import { emptyReview } from "./values";
  */
 export function NewReview() {
   const navigate = useNavigate();
-  const [projects, setProjects] = useState<Project[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { value: projects, error } = useLoaded<Project[]>(fetchProjects);
   const [chosen, setChosen] = useState<Project | null>(null);
   const [filter, setFilter] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchProjects(controller.signal)
-      .then(setProjects)
-      .catch((cause: unknown) => {
-        if (controller.signal.aborted) return;
-        setError(cause instanceof Error ? cause.message : String(cause));
-      });
-    return () => controller.abort();
-  }, []);
 
   if (error !== null) return <p role="alert">Could not load projects: {error}</p>;
   if (projects === null) return <p>Loading…</p>;
@@ -41,7 +31,7 @@ export function NewReview() {
           ← Pick something else
         </button>
         <h1>{chosen.title}</h1>
-        <p className="detail-artist">{chosen.artistCredit}</p>
+        <p className="detail-artist">{chosen.artist}</p>
         <ReviewForm
           initial={emptyReview()}
           submitLabel="Save review"
@@ -65,9 +55,7 @@ export function NewReview() {
     );
   }
 
-  const matching = projects.filter(({ artistCredit, title }) =>
-    `${artistCredit} ${title}`.toLowerCase().includes(filter.trim().toLowerCase()),
-  );
+  const matching = projects.filter((project) => matchesText(project, filter));
 
   return (
     <>
@@ -88,7 +76,7 @@ export function NewReview() {
             <button type="button" className="chooser-row" onClick={() => setChosen(project)}>
               <span className="review-row-title">{project.title}</span>
               <span className="review-row-artist">
-                {[project.artistCredit, project.type, releaseYear(project.firstReleaseDate)]
+                {[project.artist, project.type, releaseYear(project.firstReleaseDate)]
                   .filter(Boolean)
                   .join(" · ")}
               </span>

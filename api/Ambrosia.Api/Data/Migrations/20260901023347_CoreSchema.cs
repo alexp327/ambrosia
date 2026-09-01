@@ -20,13 +20,14 @@ namespace Ambrosia.Api.Data.Migrations
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
-                    musicbrainz_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false),
-                    artist_credit = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    musicbrainz_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    artist = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                     title = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                     primary_type = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
                     secondary_types = table.Column<List<string>>(type: "text[]", nullable: false),
                     first_release_date = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: true),
-                    genres = table.Column<List<string>>(type: "text[]", nullable: false)
+                    genres = table.Column<List<string>>(type: "text[]", nullable: false),
+                    cover_art_url = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true)
                 },
                 constraints: table =>
                 {

@@ -12,7 +12,7 @@ export function ReviewRow({ review }: { review: Review }) {
     <article className="review-row">
       <CoverArt url={project.coverArtUrl} title={project.title} />
       <div className="review-row-text">
-        <p className="review-row-artist">{project.artistCredit}</p>
+        <p className="review-row-artist">{project.artist}</p>
         <h2 className="review-row-title">{project.title}</h2>
         <p className="review-row-facts">
           {[project.type, releaseYear(project.firstReleaseDate)].filter(Boolean).join(" · ")}

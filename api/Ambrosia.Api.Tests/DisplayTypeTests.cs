@@ -4,7 +4,9 @@ namespace Ambrosia.Api.Tests;
 
 /// <summary>
 /// A pure function over stored values, covered directly: its input
-/// combinations are cheap to enumerate here and awkward to set up through HTTP.
+/// combinations are cheap to enumerate here and awkward to set up through
+/// HTTP, where each case costs a Project, a Review and a request. The three
+/// combinations the spec names are covered through the API as well. ADR-0005.
 /// </summary>
 public sealed class DisplayTypeTests
 {

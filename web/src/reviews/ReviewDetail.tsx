@@ -1,29 +1,21 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { deleteReview, fetchReview, updateReview, type Review } from "../api";
 import { releaseYear } from "./format";
 import { ReviewForm } from "./ReviewForm";
+import { useLoaded } from "../useLoaded";
 import { valuesOf } from "./values";
 
 /** Everything the reviewer recorded about one Project, so they can re-read it. */
 export function ReviewDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [review, setReview] = useState<Review | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-
-  useEffect(() => {
-    if (id === undefined) return;
-    const controller = new AbortController();
-    fetchReview(id, controller.signal)
-      .then(setReview)
-      .catch((cause: unknown) => {
-        if (controller.signal.aborted) return;
-        setError(cause instanceof Error ? cause.message : String(cause));
-      });
-    return () => controller.abort();
-  }, [id]);
+  const load = useCallback(
+    (signal: AbortSignal) => fetchReview(id ?? "", signal),
+    [id],
+  );
+  const { value: review, error, setValue: setReview } = useLoaded<Review>(load);
 
   if (error !== null) return <p role="alert">Could not load this review: {error}</p>;
   if (review === null) return <p>Loading…</p>;
@@ -34,7 +26,7 @@ export function ReviewDetail() {
     <article>
       <Link to="/">← All reviews</Link>
       <h1>{project.title}</h1>
-      <p className="detail-artist">{project.artistCredit}</p>
+      <p className="detail-artist">{project.artist}</p>
       <p className="detail-facts">
         {[project.type, releaseYear(project.firstReleaseDate), ...project.genres]
           .filter(Boolean)

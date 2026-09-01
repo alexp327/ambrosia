@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { fetchReviews, type Review } from "../api";
+import { useLoaded } from "../useLoaded";
+import { matchesText } from "./matches";
 import { ReviewRow } from "./ReviewRow";
 
 /**
@@ -9,22 +11,13 @@ import { ReviewRow } from "./ReviewRow";
  * populated page — and filtering can happen in the browser.
  */
 export function ReviewList() {
-  const [reviews, setReviews] = useState<Review[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { value: reviews, error } = useLoaded<Review[]>(fetchReviews);
   const [filter, setFilter] = useState("");
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchReviews(controller.signal)
-      .then(setReviews)
-      .catch((cause: unknown) => {
-        if (controller.signal.aborted) return;
-        setError(cause instanceof Error ? cause.message : String(cause));
-      });
-    return () => controller.abort();
-  }, []);
-
-  const matching = useMemo(() => matches(reviews ?? [], filter), [reviews, filter]);
+  const matching = useMemo(
+    () => (reviews ?? []).filter((review) => matchesText(review.project, filter)),
+    [reviews, filter],
+  );
 
   if (error !== null) return <p role="alert">Could not load your reviews: {error}</p>;
   if (reviews === null) return <p>Loading…</p>;
@@ -36,6 +29,7 @@ export function ReviewList() {
         New review
       </Link>
       {reviews.length === 0 && <p>No reviews yet.</p>}
+      {reviews.length > 0 && matching.length === 0 && <p>Nothing matches “{filter}”.</p>}
       <input
         className="filter-box"
         type="search"
@@ -44,7 +38,6 @@ export function ReviewList() {
         placeholder="Filter by artist or title"
         aria-label="Filter by artist or title"
       />
-      {matching.length === 0 && <p>Nothing matches “{filter}”.</p>}
       <ul className="review-list">
         {matching.map((review) => (
           <li key={review.id}>
@@ -55,18 +48,5 @@ export function ReviewList() {
         ))}
       </ul>
     </>
-  );
-}
-
-/**
- * Case-insensitive substring across artist and title, over the Reviews already
- * in memory: no request, no page load, and nothing to debounce.
- */
-function matches(reviews: Review[], filter: string): Review[] {
-  const needle = filter.trim().toLowerCase();
-  if (needle === "") return reviews;
-
-  return reviews.filter(({ project }) =>
-    `${project.artistCredit} ${project.title}`.toLowerCase().includes(needle),
   );
 }

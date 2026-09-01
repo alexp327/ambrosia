@@ -26,6 +26,15 @@ export function ReviewForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+
+    // An empty or half-typed rating reaches here as NaN, which serialises to
+    // null — and null means "leave this field alone" to the API, so saving it
+    // would silently keep the old rating and report success.
+    if (!Number.isInteger(values.rating) || values.rating < 1 || values.rating > 10) {
+      setError("A rating must be a whole number between 1 and 10.");
+      return;
+    }
+
     setSaving(true);
     setError(null);
     try {

@@ -16,8 +16,8 @@ public static class FixtureData
         new()
         {
             Id = Guid.Parse("8f0d4a3c-1b2e-4c6d-9a70-0c1b2d3e4f50"),
-            MusicBrainzId = "f5093c06-23e3-404f-aeaa-40f72885ee3a",
-            ArtistCredit = "Fixture Artist",
+            MusicBrainzId = Guid.Parse("f5093c06-23e3-404f-aeaa-40f72885ee3a"),
+            Artist = "Fixture Artist",
             Title = "Fixture Album",
             PrimaryType = "Album",
             SecondaryTypes = [],
@@ -30,8 +30,8 @@ public static class FixtureData
         new()
         {
             Id = Guid.Parse("9a1e5b4d-2c3f-4d7e-8b81-1d2c3e4f5a61"),
-            MusicBrainzId = "0b0a2c1d-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
-            ArtistCredit = "Fixture Artist",
+            MusicBrainzId = Guid.Parse("0b0a2c1d-3e4f-4a5b-8c6d-7e8f9a0b1c2d"),
+            Artist = "Fixture Artist",
             Title = "Fixture Mixtape",
             PrimaryType = "Album",
             SecondaryTypes = ["Mixtape"],
@@ -42,8 +42,8 @@ public static class FixtureData
         new()
         {
             Id = Guid.Parse("ab2c6d5e-3d40-4e8f-9c92-2e3d4f5a6b72"),
-            MusicBrainzId = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
-            ArtistCredit = "Another Fixture Artist",
+            MusicBrainzId = Guid.Parse("1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"),
+            Artist = "Another Fixture Artist",
             Title = "Fixture EP",
             PrimaryType = "EP",
             SecondaryTypes = [],

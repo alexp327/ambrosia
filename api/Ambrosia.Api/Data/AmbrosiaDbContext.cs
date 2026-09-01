@@ -15,8 +15,8 @@ public sealed class AmbrosiaDbContext(DbContextOptions<AmbrosiaDbContext> option
             entity.ToTable("projects");
             entity.HasKey(p => p.Id);
             entity.Property(p => p.Id).HasColumnName("id").ValueGeneratedNever();
-            entity.Property(p => p.MusicBrainzId).HasColumnName("musicbrainz_id").HasMaxLength(36);
-            entity.Property(p => p.ArtistCredit).HasColumnName("artist_credit").HasMaxLength(500);
+            entity.Property(p => p.MusicBrainzId).HasColumnName("musicbrainz_id");
+            entity.Property(p => p.Artist).HasColumnName("artist").HasMaxLength(500);
             entity.Property(p => p.Title).HasColumnName("title").HasMaxLength(500);
             entity.Property(p => p.PrimaryType).HasColumnName("primary_type").HasMaxLength(50);
             entity.Property(p => p.SecondaryTypes).HasColumnName("secondary_types");

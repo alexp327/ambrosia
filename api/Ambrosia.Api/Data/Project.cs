@@ -10,10 +10,13 @@ public sealed class Project
 {
     public Guid Id { get; init; }
 
-    /// <summary>The release-group MBID. Non-null and unique, per ADR-0001.</summary>
-    public required string MusicBrainzId { get; init; }
+    /// <summary>
+    /// The release-group MBID: a UUID, non-null and unique, per ADR-0001.
+    /// </summary>
+    public required Guid MusicBrainzId { get; init; }
 
-    public required string ArtistCredit { get; set; }
+    /// <summary>The denormalised artist credit, as MusicBrainz renders it.</summary>
+    public required string Artist { get; set; }
 
     public required string Title { get; set; }
 

@@ -18,7 +18,7 @@ public static class ProjectEndpoints
         {
             var projects = await db.Projects
                 .AsNoTracking()
-                .OrderBy(p => p.ArtistCredit)
+                .OrderBy(p => p.Artist)
                 .ThenBy(p => p.Title)
                 .ToListAsync(cancellationToken);
 

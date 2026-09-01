@@ -10,8 +10,8 @@ namespace Ambrosia.Api.Reviews;
 /// </summary>
 public sealed record ProjectResponse(
     Guid Id,
-    string MusicBrainzId,
-    string ArtistCredit,
+    Guid MusicBrainzId,
+    string Artist,
     string Title,
     // The single word a reviewer thinks in, derived from both raw MusicBrainz
     // values, which are sent alongside it.
@@ -25,7 +25,7 @@ public sealed record ProjectResponse(
     public static ProjectResponse From(Project project) => new(
         project.Id,
         project.MusicBrainzId,
-        project.ArtistCredit,
+        project.Artist,
         project.Title,
         DisplayType.For(project.PrimaryType, project.SecondaryTypes),
         project.PrimaryType,

@@ -1,7 +1,7 @@
 export type Project = {
   id: string;
   musicBrainzId: string;
-  artistCredit: string;
+  artist: string;
   title: string;
   /** The single word to show. Derived by the API from both raw MusicBrainz values. */
   type: string | null;
@@ -58,8 +58,9 @@ async function failure(response: Response): Promise<Error> {
 }
 
 /**
- * The API is same-origin: Caddy serves the SPA and proxies /api to the API, and
- * `npm run dev` proxies the same path. There is no base URL to configure.
+ * The API is same-origin: Caddy proxies /api to the API and everything else to
+ * the nginx that serves this SPA, and `npm run dev` proxies the same path.
+ * There is no base URL to configure.
  */
 export async function fetchReviews(signal?: AbortSignal): Promise<Review[]> {
   return await request<Review[]>("/api/reviews", { signal });

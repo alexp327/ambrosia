@@ -35,7 +35,7 @@ public sealed class ReviewListTests(PostgresFixture postgres)
         Assert.Equal(FixtureData.Projects.Count, reviews!.Length);
 
         var project = reviews[0].GetProperty("project");
-        Assert.Equal("Fixture Artist", project.GetProperty("artistCredit").GetString());
+        Assert.Equal("Fixture Artist", project.GetProperty("artist").GetString());
         Assert.Equal("Fixture Album", project.GetProperty("title").GetString());
         Assert.Equal("1994-09-13", project.GetProperty("firstReleaseDate").GetString());
         Assert.Equal(9, reviews[0].GetProperty("rating").GetInt32());

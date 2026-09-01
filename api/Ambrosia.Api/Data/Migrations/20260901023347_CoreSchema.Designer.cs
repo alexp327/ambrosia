@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Ambrosia.Api.Data.Migrations
 {
     [DbContext(typeof(AmbrosiaDbContext))]
-    [Migration("20260901021907_ProjectCoverArt")]
-    partial class ProjectCoverArt
+    [Migration("20260901023347_CoreSchema")]
+    partial class CoreSchema
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -32,11 +32,11 @@ namespace Ambrosia.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("ArtistCredit")
+                    b.Property<string>("Artist")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
-                        .HasColumnName("artist_credit");
+                        .HasColumnName("artist");
 
                     b.Property<string>("CoverArtUrl")
                         .HasMaxLength(2000)
@@ -53,10 +53,8 @@ namespace Ambrosia.Api.Data.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("genres");
 
-                    b.Property<string>("MusicBrainzId")
-                        .IsRequired()
-                        .HasMaxLength(36)
-                        .HasColumnType("character varying(36)")
+                    b.Property<Guid>("MusicBrainzId")
+                        .HasColumnType("uuid")
                         .HasColumnName("musicbrainz_id");
 
                     b.Property<string>("PrimaryType")
