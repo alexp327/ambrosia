@@ -17,7 +17,8 @@ public sealed class MigrationTests(PostgresFixture postgres)
         var exitCode = await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance);
 
         Assert.Equal(0, exitCode);
-        Assert.True(await TableExistsAsync(connectionString, "placeholders"));
+        Assert.True(await TableExistsAsync(connectionString, "projects"));
+        Assert.True(await TableExistsAsync(connectionString, "reviews"));
     }
 
     [Fact]
@@ -27,6 +28,14 @@ public sealed class MigrationTests(PostgresFixture postgres)
 
         Assert.Equal(0, await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance));
         Assert.Equal(0, await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance));
+    }
+
+    [Fact]
+    public async Task Leave_no_trace_of_the_plumbing_placeholder()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+
+        Assert.False(await TableExistsAsync(connectionString, "placeholders"));
     }
 
     [Fact]
@@ -53,17 +62,22 @@ public sealed class MigrationTests(PostgresFixture postgres)
     {
         var connectionString = await postgres.CreateDatabaseAsync();
 
-        Assert.Equal(0, await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance, seedFixtures: true));
-        Assert.Equal(0, await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance, seedFixtures: true));
+        var userId = Guid.Parse(AmbrosiaApiFactory.DefaultUserId);
 
-        Assert.Equal(FixtureData.Placeholders.Count, await RowCountAsync(connectionString));
+        Assert.Equal(0, await MigratorEntrypoint.RunAsync(
+            connectionString, NullLogger.Instance, seedFixtures: true, fixtureUserId: userId));
+        Assert.Equal(0, await MigratorEntrypoint.RunAsync(
+            connectionString, NullLogger.Instance, seedFixtures: true, fixtureUserId: userId));
+
+        Assert.Equal(FixtureData.Projects.Count, await RowCountAsync(connectionString, "projects"));
+        Assert.Equal(FixtureData.ReviewsFor(userId).Count, await RowCountAsync(connectionString, "reviews"));
     }
 
-    private static async Task<int> RowCountAsync(string connectionString)
+    private static async Task<int> RowCountAsync(string connectionString, string table)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand("SELECT count(*) FROM placeholders", connection);
+        await using var command = new NpgsqlCommand($"SELECT count(*) FROM {table}", connection);
         return (int)(long)(await command.ExecuteScalarAsync())!;
     }
 

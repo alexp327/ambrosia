@@ -1,0 +1,32 @@
+export type Project = {
+  id: string;
+  musicBrainzId: string;
+  artistCredit: string;
+  title: string;
+  primaryType: string | null;
+  secondaryTypes: string[];
+  firstReleaseDate: string | null;
+  genres: string[];
+};
+
+export type Review = {
+  id: string;
+  rating: number;
+  notes: string;
+  highlights: string;
+  recommender: string;
+  dateReviewed: string;
+  ownsVinyl: boolean;
+  needsReduxReview: boolean;
+  project: Project;
+};
+
+/**
+ * The API is same-origin: Caddy serves the SPA and proxies /api to the API, and
+ * `npm run dev` proxies the same path. There is no base URL to configure.
+ */
+export async function fetchReviews(signal?: AbortSignal): Promise<Review[]> {
+  const response = await fetch("/api/reviews", { signal });
+  if (!response.ok) throw new Error(`The API responded ${response.status}.`);
+  return (await response.json()) as Review[];
+}

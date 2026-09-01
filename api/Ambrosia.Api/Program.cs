@@ -1,5 +1,6 @@
 using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Data;
+using Ambrosia.Api.Reviews;
 using Ambrosia.Api.Startup;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,10 +13,15 @@ var connectionString = AmbrosiaConfiguration.ReadConnectionString(builder.Config
 if (MigratorEntrypoint.IsRequested(args))
 {
     using var migratorLoggerFactory = LoggerFactory.Create(logging => logging.AddConsole());
+    var seedFixtures = MigratorEntrypoint.SeedFixturesRequested(builder.Configuration);
+
     return await MigratorEntrypoint.RunAsync(
         connectionString,
         migratorLoggerFactory.CreateLogger("Migrator"),
-        MigratorEntrypoint.SeedFixturesRequested(builder.Configuration));
+        seedFixtures,
+        // Fixture Reviews belong to the deployment's user, or staging would
+        // filter every one of them out as somebody else's.
+        seedFixtures ? AmbrosiaConfiguration.ReadOptions(builder.Configuration).UserId : null);
 }
 
 builder.Services.AddSingleton(AmbrosiaConfiguration.ReadOptions(builder.Configuration));
@@ -31,11 +37,7 @@ app.MapHealthChecks("/health");
 // Also reachable through Caddy, which only proxies /api/* to this service.
 app.MapHealthChecks("/api/health");
 
-app.MapGet("/api/placeholders", async (AmbrosiaDbContext db, CancellationToken cancellationToken) =>
-    await db.Placeholders
-        .OrderBy(p => p.CreatedAt)
-        .Select(p => new { p.Id, p.Label, p.CreatedAt })
-        .ToListAsync(cancellationToken));
+app.MapReviewEndpoints();
 
 await app.RunAsync();
 return 0;
