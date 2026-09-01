@@ -1,3 +1,6 @@
+using Ambrosia.Api.Data;
+using Ambrosia.Api.Projects;
+
 namespace Ambrosia.Api.Reviews;
 
 /// <summary>
@@ -10,10 +13,27 @@ public sealed record ProjectResponse(
     string MusicBrainzId,
     string ArtistCredit,
     string Title,
+    // The single word a reviewer thinks in, derived from both raw MusicBrainz
+    // values, which are sent alongside it.
+    string? Type,
     string? PrimaryType,
     IReadOnlyList<string> SecondaryTypes,
     string? FirstReleaseDate,
-    IReadOnlyList<string> Genres);
+    IReadOnlyList<string> Genres,
+    string? CoverArtUrl)
+{
+    public static ProjectResponse From(Project project) => new(
+        project.Id,
+        project.MusicBrainzId,
+        project.ArtistCredit,
+        project.Title,
+        DisplayType.For(project.PrimaryType, project.SecondaryTypes),
+        project.PrimaryType,
+        project.SecondaryTypes,
+        project.FirstReleaseDate,
+        project.Genres,
+        project.CoverArtUrl);
+}
 
 public sealed record ReviewResponse(
     Guid Id,

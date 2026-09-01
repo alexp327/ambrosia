@@ -2,14 +2,94 @@
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+
+  --gap: 0.75rem;
+  --muted: color-mix(in srgb, currentColor 60%, transparent);
+  --line: color-mix(in srgb, currentColor 15%, transparent);
+  --tile: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 body {
   margin: 0;
 }
 
+/* Phone first: one column, full width, nothing that needs a wide viewport. */
 main {
   margin: 0 auto;
   max-width: 40rem;
-  padding: 2rem 1rem;
+  padding: 1rem;
+}
+
+a {
+  color: inherit;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+/* Lists */
+
+.review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.review-list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.review-row {
+  align-items: center;
+  display: flex;
+  gap: var(--gap);
+  padding: var(--gap) 0;
+}
+
+.cover-art {
+  border-radius: 4px;
+  flex: none;
+  height: 3.5rem;
+  object-fit: cover;
+  width: 3.5rem;
+}
+
+.cover-art-missing {
+  background: var(--tile);
+}
+
+.review-row-text {
+  /* Long titles truncate rather than pushing the rating off a narrow screen. */
+  min-width: 0;
+}
+
+.review-row-text > * {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-row-artist,
+.review-row-facts {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.review-row-title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.review-row-rating {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  margin: 0 0 0 auto;
+  padding-left: var(--gap);
+}
+
+.review-row-rating-scale {
+  color: var(--muted);
+  font-size: 0.8rem;
 }

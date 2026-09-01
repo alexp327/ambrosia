@@ -41,13 +41,5 @@ public static class ReviewEndpoints
         review.DateReviewed,
         review.OwnsVinyl,
         review.NeedsReduxReview,
-        new ProjectResponse(
-            review.Project.Id,
-            review.Project.MusicBrainzId,
-            review.Project.ArtistCredit,
-            review.Project.Title,
-            review.Project.PrimaryType,
-            review.Project.SecondaryTypes,
-            review.Project.FirstReleaseDate,
-            review.Project.Genres));
+        ProjectResponse.From(review.Project));
 }

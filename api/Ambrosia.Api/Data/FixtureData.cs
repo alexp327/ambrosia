@@ -23,6 +23,9 @@ public static class FixtureData
             SecondaryTypes = [],
             FirstReleaseDate = "1994-09-13",
             Genres = ["hip hop"],
+            // Cover art is fetched by the catalogue spec; a fixture carries a
+            // URL so staging shows a row with art next to rows without.
+            CoverArtUrl = "https://coverartarchive.org/release-group/f5093c06-23e3-404f-aeaa-40f72885ee3a/front-250",
         },
         new()
         {

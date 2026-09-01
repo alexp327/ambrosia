@@ -22,6 +22,7 @@ public sealed class AmbrosiaDbContext(DbContextOptions<AmbrosiaDbContext> option
             entity.Property(p => p.SecondaryTypes).HasColumnName("secondary_types");
             entity.Property(p => p.FirstReleaseDate).HasColumnName("first_release_date").HasMaxLength(10);
             entity.Property(p => p.Genres).HasColumnName("genres");
+            entity.Property(p => p.CoverArtUrl).HasColumnName("cover_art_url").HasMaxLength(2000);
 
             // ADR-0001: the MBID is the Project's identity, so one row per MBID.
             entity.HasIndex(p => p.MusicBrainzId).IsUnique();

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchReviews, type Review } from "../api";
+import { ReviewRow } from "./ReviewRow";
 
 /**
  * Every Review on one page, most recently reviewed first. The API sends the
@@ -29,7 +30,7 @@ export function ReviewList() {
     <ul className="review-list">
       {reviews.map((review) => (
         <li key={review.id}>
-          {review.project.artistCredit} — {review.project.title} ({review.rating}/10)
+          <ReviewRow review={review} />
         </li>
       ))}
     </ul>

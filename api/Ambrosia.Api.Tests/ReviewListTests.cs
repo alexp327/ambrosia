@@ -56,6 +56,42 @@ public sealed class ReviewListTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Serialise_a_project_that_has_no_cover_art_without_error()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+
+        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = factory.CreateClient();
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+
+        var withoutArt = reviews!.Single(r =>
+            r.GetProperty("project").GetProperty("title").GetString() == "Fixture EP");
+
+        Assert.Equal(JsonValueKind.Null, withoutArt.GetProperty("project").GetProperty("coverArtUrl").ValueKind);
+        Assert.Equal(JsonValueKind.Null, withoutArt.GetProperty("project").GetProperty("firstReleaseDate").ValueKind);
+    }
+
+    [Fact]
+    public async Task Send_the_projects_type_as_the_single_word_a_reviewer_thinks_in()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+
+        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = factory.CreateClient();
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+
+        var types = reviews!.ToDictionary(
+            r => r.GetProperty("project").GetProperty("title").GetString()!,
+            r => r.GetProperty("project").GetProperty("type").GetString());
+
+        Assert.Equal("Album", types["Fixture Album"]);
+        Assert.Equal("Mixtape", types["Fixture Mixtape"]);
+        Assert.Equal("EP", types["Fixture EP"]);
+    }
+
+    [Fact]
     public async Task Return_nothing_that_belongs_to_a_different_user()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);

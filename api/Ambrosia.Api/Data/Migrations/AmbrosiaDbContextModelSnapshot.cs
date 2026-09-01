@@ -35,6 +35,11 @@ namespace Ambrosia.Api.Data.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("artist_credit");
 
+                    b.Property<string>("CoverArtUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("cover_art_url");
+
                     b.Property<string>("FirstReleaseDate")
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")

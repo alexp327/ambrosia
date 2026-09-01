@@ -38,4 +38,10 @@ public sealed class Project
     public string? FirstReleaseDate { get; set; }
 
     public List<string> Genres { get; set; } = [];
+
+    /// <summary>
+    /// Null until the catalogue spec fetches cover art. A row for a Project
+    /// without one still has to render, so nothing may treat this as present.
+    /// </summary>
+    public string? CoverArtUrl { get; set; }
 }

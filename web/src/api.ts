@@ -3,10 +3,13 @@ export type Project = {
   musicBrainzId: string;
   artistCredit: string;
   title: string;
+  /** The single word to show. Derived by the API from both raw MusicBrainz values. */
+  type: string | null;
   primaryType: string | null;
   secondaryTypes: string[];
   firstReleaseDate: string | null;
   genres: string[];
+  coverArtUrl: string | null;
 };
 
 export type Review = {
