@@ -105,3 +105,53 @@ h1 {
   color: var(--muted);
   font-size: 0.8rem;
 }
+
+.review-link {
+  color: inherit;
+  display: block;
+  text-decoration: none;
+}
+
+/* Detail */
+
+.detail-artist {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.detail-facts,
+.detail-empty {
+  color: var(--muted);
+}
+
+.detail-facts {
+  font-size: 0.85rem;
+  margin: 0.25rem 0 0;
+}
+
+.detail-rating {
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  margin: var(--gap) 0;
+}
+
+.detail-fields {
+  margin: 0;
+}
+
+.detail-fields dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.detail-fields dd {
+  margin: 0.15rem 0 var(--gap);
+  /* Notes are prose and can be long: wrap them rather than truncating. */
+  white-space: pre-wrap;
+}
+
+h1 {
+  margin-bottom: 0.25rem;
+}

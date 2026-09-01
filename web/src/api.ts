@@ -29,7 +29,15 @@ export type Review = {
  * `npm run dev` proxies the same path. There is no base URL to configure.
  */
 export async function fetchReviews(signal?: AbortSignal): Promise<Review[]> {
-  const response = await fetch("/api/reviews", { signal });
+  return await request<Review[]>("/api/reviews", { signal });
+}
+
+export async function fetchReview(id: string, signal?: AbortSignal): Promise<Review> {
+  return await request<Review>(`/api/reviews/${id}`, { signal });
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, init);
   if (!response.ok) throw new Error(`The API responded ${response.status}.`);
-  return (await response.json()) as Review[];
+  return (await response.json()) as T;
 }

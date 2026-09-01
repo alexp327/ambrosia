@@ -30,7 +30,32 @@ public static class ReviewEndpoints
 
             return reviews.Select(ToResponse);
         });
+
+        app.MapGet("/api/reviews/{id:guid}", async (
+            Guid id,
+            AmbrosiaDbContext db,
+            AmbrosiaOptions options,
+            CancellationToken cancellationToken) =>
+        {
+            var review = await FindAsync(db, options, id, cancellationToken);
+
+            // Someone else's Review is not found rather than forbidden: this
+            // API has no notion of another user to refuse on behalf of.
+            return review is null
+                ? Results.NotFound()
+                : Results.Ok(ToResponse(review));
+        });
     }
+
+    private static Task<Review?> FindAsync(
+        AmbrosiaDbContext db,
+        AmbrosiaOptions options,
+        Guid id,
+        CancellationToken cancellationToken) =>
+        db.Reviews
+            .AsNoTracking()
+            .Include(r => r.Project)
+            .SingleOrDefaultAsync(r => r.Id == id && r.UserId == options.UserId, cancellationToken);
 
     private static ReviewResponse ToResponse(Review review) => new(
         review.Id,

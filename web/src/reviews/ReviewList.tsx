@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router";
 import { fetchReviews, type Review } from "../api";
 import { ReviewRow } from "./ReviewRow";
 
@@ -27,10 +28,11 @@ export function ReviewList() {
 
   if (error !== null) return <p role="alert">Could not load your reviews: {error}</p>;
   if (reviews === null) return <p>Loading…</p>;
-  if (reviews.length === 0) return <p>No reviews yet.</p>;
 
   return (
     <>
+      <h1>Ambrosia</h1>
+      {reviews.length === 0 && <p>No reviews yet.</p>}
       <input
         className="filter-box"
         type="search"
@@ -43,7 +45,9 @@ export function ReviewList() {
       <ul className="review-list">
         {matching.map((review) => (
           <li key={review.id}>
-            <ReviewRow review={review} />
+            <Link className="review-link" to={`/reviews/${review.id}`}>
+              <ReviewRow review={review} />
+            </Link>
           </li>
         ))}
       </ul>
