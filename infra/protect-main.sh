@@ -38,12 +38,17 @@ fi
 if grep -qi 'not accessible by personal access token' "$response"; then
   cat >&2 <<EOF
 Cannot protect ${REPO}:main — the token gh is using cannot administer the
-repository. Branch protection needs Administration: write on a fine-grained
-token, or the classic \`repo\` scope.
+repository. Branch protection needs Administration: write.
 
-  gh auth refresh -h github.com -s repo -s admin:repo_hook
+If gh is using a fine-grained token (it starts \`github_pat_\`, which
+\`gh auth status\` will show), grant it at
+https://github.com/settings/personal-access-tokens — Repository permissions →
+Administration → Read and write. \`gh auth refresh\` cannot widen a
+fine-grained token: its scope flags apply only to classic OAuth tokens.
 
-or edit the token at https://github.com/settings/tokens and re-run.
+Otherwise re-authenticate with a classic token carrying \`repo\`:
+
+  gh auth refresh -h github.com -s repo
 EOF
   exit 1
 fi

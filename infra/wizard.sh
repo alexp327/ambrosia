@@ -135,7 +135,10 @@ if checkpoint "firewall:${VM_HOST}" "inbound firewall rules on ${VM_HOST}"; then
 
   note "Checking from this machine..."
   for port in 22 80 443; do
-    if timeout 5 bash -c "cat < /dev/null > /dev/tcp/${VM_HOST}/${port}" 2>/dev/null; then
+    # Host and port go in as arguments, not as interpolated script text, so an
+    # answer typed at the prompt above can never be read as shell.
+    if timeout 5 bash -c 'cat < /dev/null > /dev/tcp/"$0"/"$1"' \
+         "$VM_HOST" "$port" 2>/dev/null; then
       note "  ${port} reachable ✓"
     elif [[ "$port" == 22 ]]; then
       note "  22 unreachable — nothing else in this script will work."
