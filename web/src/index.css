@@ -28,6 +28,18 @@ h1 {
   font-size: 1.5rem;
 }
 
+.filter-box {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-sizing: border-box;
+  /* 16px keeps iOS from zooming the page when the box takes focus. */
+  font: inherit;
+  font-size: 1rem;
+  margin-bottom: var(--gap);
+  padding: 0.6rem 0.75rem;
+  width: 100%;
+}
+
 /* Lists */
 
 .review-list {

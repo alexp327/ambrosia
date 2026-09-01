@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchReviews, type Review } from "../api";
 import { ReviewRow } from "./ReviewRow";
 
 /**
  * Every Review on one page, most recently reviewed first. The API sends the
  * whole list in one response, so there is no pagination and no partially
- * populated page.
+ * populated page — and filtering can happen in the browser.
  */
 export function ReviewList() {
   const [reviews, setReviews] = useState<Review[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -22,17 +23,43 @@ export function ReviewList() {
     return () => controller.abort();
   }, []);
 
+  const matching = useMemo(() => matches(reviews ?? [], filter), [reviews, filter]);
+
   if (error !== null) return <p role="alert">Could not load your reviews: {error}</p>;
   if (reviews === null) return <p>Loading…</p>;
   if (reviews.length === 0) return <p>No reviews yet.</p>;
 
   return (
-    <ul className="review-list">
-      {reviews.map((review) => (
-        <li key={review.id}>
-          <ReviewRow review={review} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <input
+        className="filter-box"
+        type="search"
+        value={filter}
+        onChange={(event) => setFilter(event.target.value)}
+        placeholder="Filter by artist or title"
+        aria-label="Filter by artist or title"
+      />
+      {matching.length === 0 && <p>Nothing matches “{filter}”.</p>}
+      <ul className="review-list">
+        {matching.map((review) => (
+          <li key={review.id}>
+            <ReviewRow review={review} />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/**
+ * Case-insensitive substring across artist and title, over the Reviews already
+ * in memory: no request, no page load, and nothing to debounce.
+ */
+function matches(reviews: Review[], filter: string): Review[] {
+  const needle = filter.trim().toLowerCase();
+  if (needle === "") return reviews;
+
+  return reviews.filter(({ project }) =>
+    `${project.artistCredit} ${project.title}`.toLowerCase().includes(needle),
   );
 }
