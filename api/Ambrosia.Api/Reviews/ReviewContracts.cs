@@ -45,3 +45,17 @@ public sealed record ReviewResponse(
     bool OwnsVinyl,
     bool NeedsReduxReview,
     ProjectResponse Project);
+
+/// <summary>
+/// A partial update: a field left out is a field left alone. Free text is
+/// cleared by sending an empty string rather than a null, which keeps "not
+/// supplied" and "cleared" apart without a wrapper type on every property.
+/// </summary>
+public sealed record UpdateReviewRequest(
+    int? Rating,
+    string? Notes,
+    string? Highlights,
+    string? Recommender,
+    DateOnly? DateReviewed,
+    bool? OwnsVinyl,
+    bool? NeedsReduxReview);

@@ -25,6 +25,22 @@ export type Review = {
 };
 
 /**
+ * A failed request has to say something a person can act on, so a validation
+ * problem is unwrapped into its messages rather than reported as a status code.
+ */
+async function failure(response: Response): Promise<Error> {
+  const problem = (await response.json().catch(() => null)) as {
+    errors?: Record<string, string[]>;
+    title?: string;
+  } | null;
+
+  const messages = Object.values(problem?.errors ?? {}).flat();
+  if (messages.length > 0) return new Error(messages.join(" "));
+
+  return new Error(problem?.title ?? `The API responded ${response.status}.`);
+}
+
+/**
  * The API is same-origin: Caddy serves the SPA and proxies /api to the API, and
  * `npm run dev` proxies the same path. There is no base URL to configure.
  */
@@ -36,8 +52,27 @@ export async function fetchReview(id: string, signal?: AbortSignal): Promise<Rev
   return await request<Review>(`/api/reviews/${id}`, { signal });
 }
 
+/** A partial update: a field left out is a field left alone. */
+export type ReviewEdit = {
+  rating?: number;
+  notes?: string;
+  highlights?: string;
+  recommender?: string;
+  dateReviewed?: string;
+  ownsVinyl?: boolean;
+  needsReduxReview?: boolean;
+};
+
+export async function updateReview(id: string, edit: ReviewEdit): Promise<Review> {
+  return await request<Review>(`/api/reviews/${id}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(edit),
+  });
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
-  if (!response.ok) throw new Error(`The API responded ${response.status}.`);
+  if (!response.ok) throw await failure(response);
   return (await response.json()) as T;
 }

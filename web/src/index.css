@@ -155,3 +155,78 @@ h1 {
 h1 {
   margin-bottom: 0.25rem;
 }
+
+/* Forms */
+
+.review-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  margin-top: var(--gap);
+}
+
+.review-form label {
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  font-size: 0.8rem;
+  gap: 0.25rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.review-form input,
+.review-form textarea,
+.review-form select {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-sizing: border-box;
+  color: inherit;
+  font: inherit;
+  /* 16px keeps iOS from zooming the page when a field takes focus. */
+  font-size: 1rem;
+  padding: 0.6rem 0.75rem;
+  width: 100%;
+}
+
+.review-form label.checkbox {
+  align-items: center;
+  color: inherit;
+  flex-direction: row;
+  font-size: 1rem;
+  gap: 0.5rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.review-form label.checkbox input {
+  height: 1.15rem;
+  width: 1.15rem;
+}
+
+.actions {
+  display: flex;
+  gap: var(--gap);
+  margin: var(--gap) 0;
+}
+
+.actions button {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--tile);
+  color: inherit;
+  font: inherit;
+  /* Comfortably tappable on a phone. */
+  min-height: 2.75rem;
+  padding: 0 1rem;
+}
+
+.error {
+  color: #b3261e;
+}
+
+@media (prefers-color-scheme: dark) {
+  .error {
+    color: #f2b8b5;
+  }
+}
