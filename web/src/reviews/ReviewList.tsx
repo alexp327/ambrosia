@@ -32,6 +32,9 @@ export function ReviewList() {
   return (
     <>
       <h1>Ambrosia</h1>
+      <Link className="new-review" to="/reviews/new">
+        New review
+      </Link>
       {reviews.length === 0 && <p>No reviews yet.</p>}
       <input
         className="filter-box"

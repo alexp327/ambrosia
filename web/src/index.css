@@ -230,3 +230,34 @@ h1 {
     color: #f2b8b5;
   }
 }
+
+/* The chooser reuses the list's shape, so its rows have to look like rows
+   rather than like buttons. */
+.chooser-row {
+  background: none;
+  border: 0;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  gap: 0.15rem;
+  min-height: 2.75rem;
+  padding: var(--gap) 0;
+  text-align: left;
+  width: 100%;
+}
+
+.new-review {
+  display: inline-block;
+  margin-bottom: var(--gap);
+}
+
+button.link {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+}

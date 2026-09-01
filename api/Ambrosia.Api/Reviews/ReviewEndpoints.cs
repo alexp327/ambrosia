@@ -46,6 +46,63 @@ public static class ReviewEndpoints
                 : Results.Ok(ToResponse(review));
         });
 
+        app.MapPost("/api/reviews", async (
+            CreateReviewRequest request,
+            AmbrosiaDbContext db,
+            AmbrosiaOptions options,
+            CancellationToken cancellationToken) =>
+        {
+            if (!RatingIsInRange(request.Rating))
+            {
+                return RatingOutOfRange(request.Rating);
+            }
+
+            var project = await db.Projects
+                .SingleOrDefaultAsync(p => p.Id == request.ProjectId, cancellationToken);
+
+            if (project is null)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["projectId"] = ["No such project."],
+                });
+            }
+
+            var existing = await db.Reviews.SingleOrDefaultAsync(
+                r => r.UserId == options.UserId && r.ProjectId == request.ProjectId,
+                cancellationToken);
+
+            // One Review per Project per user: revisiting revises the existing
+            // one, so a second is a conflict that names where to go instead.
+            if (existing is not null)
+            {
+                return Results.Conflict(new AlreadyReviewedResponse(
+                    existing.Id,
+                    $"You have already reviewed {project.Title}."));
+            }
+
+            var review = new Review
+            {
+                Id = Guid.NewGuid(),
+                // Never from the client: the identity is configuration.
+                UserId = options.UserId,
+                ProjectId = request.ProjectId,
+                Rating = request.Rating,
+                Notes = request.Notes ?? string.Empty,
+                Highlights = request.Highlights ?? string.Empty,
+                Recommender = request.Recommender ?? string.Empty,
+                DateReviewed = request.DateReviewed,
+                OwnsVinyl = request.OwnsVinyl,
+                NeedsReduxReview = request.NeedsReduxReview,
+                Project = project,
+            };
+
+            db.Reviews.Add(review);
+            await db.SaveChangesAsync(cancellationToken);
+
+            return Results.Created($"/api/reviews/{review.Id}", ToResponse(review));
+        });
+
         app.MapPatch("/api/reviews/{id:guid}", async (
             Guid id,
             UpdateReviewRequest request,

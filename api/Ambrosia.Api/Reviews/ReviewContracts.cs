@@ -59,3 +59,25 @@ public sealed record UpdateReviewRequest(
     DateOnly? DateReviewed,
     bool? OwnsVinyl,
     bool? NeedsReduxReview);
+
+/// <summary>
+/// A new Review against a Project that already exists. There is no way to
+/// create a Project here: its MusicBrainz identifier is mandatory (ADR-0001)
+/// and the catalogue that supplies one is the next spec.
+/// </summary>
+public sealed record CreateReviewRequest(
+    Guid ProjectId,
+    int Rating,
+    string? Notes,
+    string? Highlights,
+    string? Recommender,
+    DateOnly DateReviewed,
+    bool OwnsVinyl,
+    bool NeedsReduxReview);
+
+/// <summary>
+/// The answer to "you have already reviewed this". It names the existing
+/// Review so the client can take the reviewer there rather than showing them
+/// a dead end.
+/// </summary>
+public sealed record AlreadyReviewedResponse(Guid ExistingReviewId, string Detail);

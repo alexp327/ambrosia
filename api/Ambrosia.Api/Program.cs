@@ -1,5 +1,6 @@
 using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Data;
+using Ambrosia.Api.Projects;
 using Ambrosia.Api.Reviews;
 using Ambrosia.Api.Startup;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +38,7 @@ app.MapHealthChecks("/health");
 // Also reachable through Caddy, which only proxies /api/* to this service.
 app.MapHealthChecks("/api/health");
 
+app.MapProjectEndpoints();
 app.MapReviewEndpoints();
 
 await app.RunAsync();
