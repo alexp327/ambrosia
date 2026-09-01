@@ -103,6 +103,11 @@ export async function updateReview(id: string, edit: ReviewEdit): Promise<Review
   });
 }
 
+export async function deleteReview(id: string): Promise<void> {
+  const response = await fetch(`/api/reviews/${id}`, { method: "DELETE" });
+  if (!response.ok) throw await failure(response);
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
   if (!response.ok) throw await failure(response);

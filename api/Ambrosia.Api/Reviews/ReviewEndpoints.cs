@@ -135,6 +135,26 @@ public static class ReviewEndpoints
 
             return Results.Ok(ToResponse(review));
         });
+        app.MapDelete("/api/reviews/{id:guid}", async (
+            Guid id,
+            AmbrosiaDbContext db,
+            AmbrosiaOptions options,
+            CancellationToken cancellationToken) =>
+        {
+            var review = await FindAsync(db, options, id, cancellationToken, tracked: true);
+
+            if (review is null)
+            {
+                return Results.NotFound();
+            }
+
+            // Only the Review: a Project exists independently of whether anyone
+            // has reviewed it.
+            db.Reviews.Remove(review);
+            await db.SaveChangesAsync(cancellationToken);
+
+            return Results.NoContent();
+        });
     }
 
     /// <summary>
