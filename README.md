@@ -143,15 +143,20 @@ One cheap cloud VM. Production runs the same compose file you run locally.
 The artifact CI tested is byte-identical to the artifact prod runs. Never build
 on the VM.
 
-**Bootstrapping, and rollback.** Only one process on the VM can hold `:443` and
-answer the ACME challenge, so there is a single Caddy and it lives in the prod
-project ([ADR-0003](docs/adr/0003-one-public-caddy-per-vm.md)). It serves both
-hostnames. That makes step 3 above depend on prod having deployed at least
-once — on a brand-new VM, `dev.yourdomain` has nothing listening in front of it
-until then. Run the **CI** workflow manually with **Deploy this ref to
-production** ticked to break the cycle. The same button rolls prod back to an
-earlier commit without inventing a merge. It is off by default, and dispatching
-a workflow needs repository write, so an agent cannot reach prod on its own.
+**A new VM deploys production first.** Only one process can hold `:443` and
+answer the ACME challenge, so there is a single Caddy and it lives in the
+production project ([ADR-0003](docs/adr/0003-one-public-caddy-per-vm.md)),
+serving both hostnames. So step 3 depends on production having deployed at least
+once: on a fresh VM, `dev.yourdomain` has nothing listening in front of it until
+`main` has been merged and deployed. Bring the box up in that order.
+
+**Redeploying production.** The CI workflow can be run manually with **Redeploy
+main to production** ticked — for re-running a deploy that failed halfway, or
+restoring the box after a rebuild. It is off by default and the job refuses any
+ref but `main`, so it is not a way around the merge: to put a given commit in
+production, that commit has to be on `main`. Rolling back therefore means
+reverting on `main`, not dispatching an old SHA — `workflow_dispatch` only
+accepts a branch or tag anyway.
 
 ### Secrets
 

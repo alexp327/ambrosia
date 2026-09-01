@@ -3,22 +3,22 @@ name: CI
 on:
   push:
     branches: ["**"]
-  # Production normally deploys only on a merge to main. Two cases need a path
-  # that does not involve inventing a merge: the very first deploy, which has to
-  # happen before staging is reachable at all (one Caddy per VM, and it lives in
-  # the production project — see ADR-0003), and rolling production back to a
-  # known-good commit while something is broken. Deliberately a checkbox and not
-  # a default: dispatching is a repository-write action, so an agent cannot
-  # reach production without the developer clicking it.
+  # Redeploying main without pushing a commit to it: re-running a deploy that
+  # failed halfway, or restoring production after the box was rebuilt. The job
+  # below refuses any ref but main, so this is not a route around the merge.
   workflow_dispatch:
     inputs:
       deploy-production:
-        description: Deploy this ref to production
+        description: Redeploy main to production (ignored on any other branch)
         type: boolean
         default: false
 
+# Keyed on the event too: a manual redeploy of main would otherwise land in the
+# same group as the push run for the same ref and cancel it mid-deploy. The
+# job-level group on deploy-production does not help — a workflow-level cancel
+# kills the job regardless of its own cancel-in-progress: false.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 env:
@@ -136,9 +136,15 @@ jobs:
   deploy-production:
     name: Deploy production
     needs: images
+    # `inputs.deploy-production` and not `github.event.inputs.deploy-production`:
+    # the latter is the string "false", which is truthy. Do not "simplify" it.
+    # The ref guard is the point of the whole condition — without it any branch,
+    # including an agent's unmerged PR branch, reaches production, which is the
+    # merge gate this project deliberately keeps.
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_dispatch' && inputs.deploy-production)
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.deploy-production))
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-production
