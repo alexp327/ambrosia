@@ -41,8 +41,9 @@ than adding another. Rating history is not retained.
 - **Rating**: integer, 1-10 inclusive.
 - **Highlights**: free text. Standout tracks, written prose-style. Not a
   structured relation to track entities.
-- **Recommender**: free text — the name of the person who originally
-  recommended the Project. Not a reference to a user or friend entity.
+- **Recommender**: free text — where the Project came from. Usually a person's
+  name, but real values also include an occasion and "new release". Not a
+  reference to a user or friend entity.
 
 ### Redux Review
 

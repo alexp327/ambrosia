@@ -91,7 +91,7 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -u "wrong:credentials" "$BASE/")"
 pass "wrong credentials return 401"
 
 body="$(curl -sf -u "${USER_NAME}:${PASSWORD}" "$BASE/")" || fail "authenticated request to the SPA failed"
-grep -q "<title>Ambrosia</title>" <<<"$body" || fail "the SPA placeholder was not served"
+grep -q "<title>Ambrosia</title>" <<<"$body" || fail "the SPA was not served"
 pass "authenticated request reaches the SPA"
 
 code="$(curl -s -o /dev/null -w '%{http_code}' -u "${USER_NAME}:${PASSWORD}" "$BASE/api/health")"
@@ -100,12 +100,13 @@ pass "API routes reach the API"
 
 echo "==> Postgres data survives a restart"
 compose exec -T db psql -U ambrosia -d ambrosia -c \
-  "INSERT INTO placeholders (id, label, created_at) VALUES ('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', 'survives-restart', now());" >/dev/null \
+  "INSERT INTO projects (id, musicbrainz_id, artist, title, primary_type, secondary_types, first_release_date, genres) \
+   VALUES ('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff', 'Survivor', 'Survives A Restart', 'Album', '{}', '2026', '{}');" >/dev/null \
   || fail "could not write a row"
 compose stop >/dev/null
 compose up -d --wait --wait-timeout 300 >/dev/null || fail "stack did not come back up"
 rows="$(compose exec -T db psql -U ambrosia -d ambrosia -tAc \
-  "SELECT count(*) FROM placeholders WHERE label = 'survives-restart';")"
+  "SELECT count(*) FROM projects WHERE musicbrainz_id = 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff';")"
 [[ "${rows//[$'\r\n ']/}" == "1" ]] || fail "the row did not survive a restart"
 pass "data persists on the named volume"
 

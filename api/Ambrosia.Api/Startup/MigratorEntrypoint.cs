@@ -21,7 +21,11 @@ public static class MigratorEntrypoint
     public static bool SeedFixturesRequested(IConfiguration configuration) =>
         string.Equals(configuration[SeedFixturesVariable], "true", StringComparison.OrdinalIgnoreCase);
 
-    public static async Task<int> RunAsync(string connectionString, ILogger logger, bool seedFixtures = false)
+    public static async Task<int> RunAsync(
+        string connectionString,
+        ILogger logger,
+        bool seedFixtures = false,
+        Guid? fixtureUserId = null)
     {
         try
         {
@@ -40,7 +44,8 @@ public static class MigratorEntrypoint
 
             if (seedFixtures)
             {
-                await SeedFixturesAsync(db, logger);
+                await SeedFixturesAsync(db, logger, fixtureUserId ?? throw new InvalidOperationException(
+                    "Seeding fixtures needs the configured user identifier; none was supplied."));
             }
 
             return 0;
@@ -52,19 +57,27 @@ public static class MigratorEntrypoint
         }
     }
 
-    private static async Task SeedFixturesAsync(AmbrosiaDbContext db, ILogger logger)
+    private static async Task SeedFixturesAsync(AmbrosiaDbContext db, ILogger logger, Guid userId)
     {
-        var existing = await db.Placeholders.Select(p => p.Id).ToListAsync();
-        var missing = FixtureData.Placeholders.Where(p => !existing.Contains(p.Id)).ToArray();
+        var existingProjects = await db.Projects.Select(p => p.Id).ToListAsync();
+        var missingProjects = FixtureData.Projects.Where(p => !existingProjects.Contains(p.Id)).ToArray();
 
-        if (missing.Length == 0)
+        var reviews = FixtureData.ReviewsFor(userId);
+        var existingReviews = await db.Reviews.Select(r => r.Id).ToListAsync();
+        var missingReviews = reviews.Where(r => !existingReviews.Contains(r.Id)).ToArray();
+
+        if (missingProjects.Length == 0 && missingReviews.Length == 0)
         {
             logger.LogInformation("Fixtures already present.");
             return;
         }
 
-        db.Placeholders.AddRange(missing);
+        db.Projects.AddRange(missingProjects);
+        db.Reviews.AddRange(missingReviews);
         await db.SaveChangesAsync();
-        logger.LogInformation("Seeded {Count} fixture row(s).", missing.Length);
+        logger.LogInformation(
+            "Seeded {Projects} fixture Project(s) and {Reviews} fixture Review(s).",
+            missingProjects.Length,
+            missingReviews.Length);
     }
 }
