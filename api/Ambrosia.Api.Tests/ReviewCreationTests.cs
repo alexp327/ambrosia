@@ -163,7 +163,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         var projects = await client.GetFromJsonAsync<JsonElement[]>("/api/projects");
 
         Assert.Equal(FixtureData.Projects.Count, projects!.Length);
-        Assert.Contains(projects, p => p.GetProperty("title").GetString() == "Fixture Mixtape"
+        Assert.Contains(projects, p => p.GetProperty("title").GetString() == FixtureData.Projects[1].Title
             && p.GetProperty("type").GetString() == "Mixtape");
     }
 

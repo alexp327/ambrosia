@@ -8,6 +8,13 @@ namespace Ambrosia.Api.Projects;
 /// </summary>
 public static class DisplayType
 {
+    /// <summary>
+    /// What MusicBrainz calls the classification. The reviewer's word for it is
+    /// just "Mixtape", but the stored value is MusicBrainz's own, and getting
+    /// this wrong shows a mixtape as an album.
+    /// </summary>
+    private const string MixtapeSecondaryType = "Mixtape/Street";
+
     private const string Mixtape = "Mixtape";
 
     /// <summary>
@@ -17,7 +24,7 @@ public static class DisplayType
     /// which may be nothing at all.
     /// </summary>
     public static string? For(string? primaryType, IEnumerable<string> secondaryTypes) =>
-        secondaryTypes.Any(type => string.Equals(type, Mixtape, StringComparison.OrdinalIgnoreCase))
+        secondaryTypes.Any(type => string.Equals(type, MixtapeSecondaryType, StringComparison.OrdinalIgnoreCase))
             ? Mixtape
             : primaryType;
 }

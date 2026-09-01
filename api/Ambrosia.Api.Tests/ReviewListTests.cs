@@ -34,10 +34,12 @@ public sealed class ReviewListTests(PostgresFixture postgres)
 
         Assert.Equal(FixtureData.Projects.Count, reviews!.Length);
 
+        var seeded = FixtureData.Projects[0];
         var project = reviews[0].GetProperty("project");
-        Assert.Equal("Fixture Artist", project.GetProperty("artist").GetString());
-        Assert.Equal("Fixture Album", project.GetProperty("title").GetString());
-        Assert.Equal("1994-09-13", project.GetProperty("firstReleaseDate").GetString());
+        Assert.Equal(seeded.Artist, project.GetProperty("artist").GetString());
+        Assert.Equal(seeded.Title, project.GetProperty("title").GetString());
+        Assert.Equal(seeded.FirstReleaseDate, project.GetProperty("firstReleaseDate").GetString());
+        Assert.Equal(seeded.MusicBrainzId, project.GetProperty("musicBrainzId").GetGuid());
         Assert.Equal(9, reviews[0].GetProperty("rating").GetInt32());
     }
 
@@ -66,7 +68,7 @@ public sealed class ReviewListTests(PostgresFixture postgres)
         var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
 
         var withoutArt = reviews!.Single(r =>
-            r.GetProperty("project").GetProperty("title").GetString() == "Fixture EP");
+            r.GetProperty("project").GetProperty("title").GetString() == FixtureData.Projects[2].Title);
 
         Assert.Equal(JsonValueKind.Null, withoutArt.GetProperty("project").GetProperty("coverArtUrl").ValueKind);
         Assert.Equal(JsonValueKind.Null, withoutArt.GetProperty("project").GetProperty("firstReleaseDate").ValueKind);
@@ -86,9 +88,11 @@ public sealed class ReviewListTests(PostgresFixture postgres)
             r => r.GetProperty("project").GetProperty("title").GetString()!,
             r => r.GetProperty("project").GetProperty("type").GetString());
 
-        Assert.Equal("Album", types["Fixture Album"]);
-        Assert.Equal("Mixtape", types["Fixture Mixtape"]);
-        Assert.Equal("EP", types["Fixture EP"]);
+        // The stored classifications are MusicBrainz's own; these are the words
+        // the reviewer reads.
+        Assert.Equal("Album", types[FixtureData.Projects[0].Title]);
+        Assert.Equal("Mixtape", types[FixtureData.Projects[1].Title]);
+        Assert.Equal("EP", types[FixtureData.Projects[2].Title]);
     }
 
     [Fact]

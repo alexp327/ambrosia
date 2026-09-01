@@ -20,11 +20,11 @@ public sealed class DisplayTypeTests
 
     [Fact]
     public void An_album_with_a_mixtape_secondary_type_displays_as_mixtape() =>
-        Assert.Equal("Mixtape", DisplayType.For("Album", ["Mixtape"]));
+        Assert.Equal("Mixtape", DisplayType.For("Album", ["Mixtape/Street"]));
 
     [Fact]
     public void Mixtape_wins_however_many_other_secondary_types_there_are() =>
-        Assert.Equal("Mixtape", DisplayType.For("Album", ["Live", "Mixtape", "Compilation"]));
+        Assert.Equal("Mixtape", DisplayType.For("Album", ["Live", "Mixtape/Street", "Compilation"]));
 
     [Fact]
     public void Secondary_types_that_are_not_mixtape_leave_the_primary_type_alone() =>
@@ -32,7 +32,13 @@ public sealed class DisplayTypeTests
 
     [Fact]
     public void The_mixtape_classification_is_matched_whatever_its_casing() =>
-        Assert.Equal("Mixtape", DisplayType.For("Album", ["mixtape"]));
+        Assert.Equal("Mixtape", DisplayType.For("Album", ["mixtape/street"]));
+
+    // The reviewer's word for it is not MusicBrainz's, and only MusicBrainz's
+    // value is ever stored.
+    [Fact]
+    public void The_reviewers_own_word_is_not_the_stored_classification() =>
+        Assert.Equal("Album", DisplayType.For("Album", ["Mixtape"]));
 
     [Fact]
     public void A_release_group_with_no_primary_type_displays_as_nothing() =>
