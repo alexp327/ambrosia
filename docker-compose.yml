@@ -1,0 +1,126 @@
+# The same file runs locally, on staging, and in production. Environments are
+# separate compose projects: separate volumes, separate databases, separate
+# published ports.
+name: ${COMPOSE_PROJECT_NAME:-ambrosia}
+
+x-api-environment: &api-environment
+  ConnectionStrings__Ambrosia: Host=db;Port=5432;Database=ambrosia;Username=ambrosia;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+  Ambrosia__UserId: ${AMBROSIA_USER_ID:?AMBROSIA_USER_ID is required}
+  AMBROSIA_SEED_FIXTURES: ${AMBROSIA_SEED_FIXTURES:-false}
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ambrosia
+      POSTGRES_USER: ambrosia
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ambrosia -d ambrosia"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # One-shot: applies migrations and exits. A schema failure stops here, as a
+  # named failed container, instead of becoming an API that crash-loops.
+  migrator:
+    image: ${API_IMAGE:-ambrosia-api:dev}
+    build:
+      context: ./api
+    command: ["--migrate"]
+    environment: *api-environment
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: ${API_IMAGE:-ambrosia-api:dev}
+    build:
+      context: ./api
+    environment: *api-environment
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks:
+      default:
+      edge:
+        aliases:
+          - ${EDGE_ALIAS_PREFIX:-local}-api
+    restart: unless-stopped
+
+  web:
+    image: ${WEB_IMAGE:-ambrosia-web:dev}
+    build:
+      context: ./web
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      default:
+      edge:
+        aliases:
+          - ${EDGE_ALIAS_PREFIX:-local}-web
+    restart: unless-stopped
+
+  # The only service publishing ports. Terminates TLS, enforces basic auth.
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      AMBROSIA_SITE_ADDRESS: ${AMBROSIA_SITE_ADDRESS:-:80}
+      AMBROSIA_BASIC_AUTH_USER: ${AMBROSIA_BASIC_AUTH_USER:?AMBROSIA_BASIC_AUTH_USER is required}
+      AMBROSIA_BASIC_AUTH_HASH: ${AMBROSIA_BASIC_AUTH_HASH:?AMBROSIA_BASIC_AUTH_HASH is required}
+      AMBROSIA_STAGING_SITE_ADDRESS: ${AMBROSIA_STAGING_SITE_ADDRESS:-:81}
+      # Staging has its own credentials on the VM. Where none are configured the
+      # block still has to parse, so it falls back to this site's own hash: a
+      # placeholder string is not a valid bcrypt hash and Caddy refuses to start.
+      AMBROSIA_STAGING_BASIC_AUTH_USER: ${AMBROSIA_STAGING_BASIC_AUTH_USER:-${AMBROSIA_BASIC_AUTH_USER}}
+      AMBROSIA_STAGING_BASIC_AUTH_HASH: ${AMBROSIA_STAGING_BASIC_AUTH_HASH:-${AMBROSIA_BASIC_AUTH_HASH}}
+      AMBROSIA_ACME_EMAIL: ${AMBROSIA_ACME_EMAIL:-admin@example.com}
+    ports:
+      - "${CADDY_HTTP_PORT:-8080}:80"
+      - "${CADDY_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2019/config/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      default:
+      edge:
+    restart: unless-stopped
+
+networks:
+  default:
+  # Shared by every compose project on the VM so the one public Caddy can reach
+  # the staging stack's containers. Created once by the wizard; locally the
+  # scripts create it.
+  edge:
+    name: ambrosia-edge
+    external: true
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

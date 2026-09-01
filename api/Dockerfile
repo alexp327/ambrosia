@@ -1,0 +1,21 @@
+# The api and migrator run this same image; only the entrypoint differs.
+FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
+WORKDIR /src
+
+COPY Ambrosia.Api/Ambrosia.Api.csproj Ambrosia.Api/
+RUN dotnet restore Ambrosia.Api/Ambrosia.Api.csproj
+
+COPY Ambrosia.Api/ Ambrosia.Api/
+RUN dotnet publish Ambrosia.Api/Ambrosia.Api.csproj -c Release -o /app
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
+WORKDIR /app
+
+RUN apk add --no-cache curl krb5-libs
+COPY --from=build /app .
+
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+USER $APP_UID
+
+ENTRYPOINT ["dotnet", "Ambrosia.Api.dll"]

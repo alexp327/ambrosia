@@ -92,10 +92,11 @@ on API startup — a deploy must fail loudly at a named step.
 One repo. Not two — a change touching schema, endpoint, and form must be one PR.
 
 ```
-api/          .NET 10 Web API
+api/          .NET 10 Web API + integration tests
 api/tools/    one-off importer (never shipped in the app)
 web/          React SPA
-infra/        Caddyfile, compose overrides, CI helpers
+infra/        Caddyfile, deploy script, setup wizard
+scripts/      local env generation, stack test, image smoke test
 docker-compose.yml
 ```
 
@@ -142,13 +143,70 @@ One cheap cloud VM. Production runs the same compose file you run locally.
 The artifact CI tested is byte-identical to the artifact prod runs. Never build
 on the VM.
 
+**Bootstrapping, and rollback.** Only one process on the VM can hold `:443` and
+answer the ACME challenge, so there is a single Caddy and it lives in the prod
+project ([ADR-0003](docs/adr/0003-one-public-caddy-per-vm.md)). It serves both
+hostnames. That makes step 3 above depend on prod having deployed at least
+once — on a brand-new VM, `dev.yourdomain` has nothing listening in front of it
+until then. Run the **CI** workflow manually with **Deploy this ref to
+production** ticked to break the cycle. The same button rolls prod back to an
+earlier commit without inventing a merge. It is off by default, and dispatching
+a workflow needs repository write, so an agent cannot reach prod on its own.
+
 ### Secrets
 
-GitHub Actions repo secrets: `SSH_HOST`, `SSH_KEY`, `GHCR_TOKEN`.
+GitHub Actions repo secrets: `VM_SSH_HOST`, `VM_SSH_USER`, `VM_SSH_KEY`,
+`GHCR_READ_TOKEN`. Nothing else — a compromised Actions token cannot reach the
+database password.
 
-The VM holds `/srv/ambrosia/.env` and `/srv/ambrosia/.env.staging`, created by
-hand once and never touched by CI: Postgres password, Caddy bcrypt hash,
-`USER_ID` UUID. Rotating a password requires no deploy.
+The VM holds `/opt/ambrosia/production.env` and `/opt/ambrosia/staging.env`,
+written once by `infra/wizard.sh` and never touched by CI: Postgres password,
+Caddy bcrypt hash, user UUID. Rotating a password requires no deploy.
+
+### Setting up the VM
+
+`infra/wizard.sh` walks through the parts only a human can do — domain, VM, DNS,
+firewall, environment files, repository secrets, branch protection — and is safe
+to re-run: it records what is already done and skips it.
+
+Do not skip the firewall step. Ports 22, 80 and 443 must be open to
+`0.0.0.0/0`: GitHub-hosted runners have no fixed egress address, so a security
+group scoped to "My IP" — the default in the EC2 launch wizard — passes every
+check you can run from your own machine and fails only in the deploy job.
+
+## Running it locally
+
+Docker is the only prerequisite for the stack; `dotnet` and `node` are needed
+only to work on the code directly.
+
+```
+make up          # generates local credentials if absent, then compose up
+                 # http://localhost:8080, basic auth ambrosia / ambrosia
+make test        # API integration tests, then the full stack test
+make test-api    # the app in-process against a throwaway Postgres, over HTTP
+make test-stack  # health, basic auth, isolation, persistence, migration failure
+```
+
+`.env` is generated, gitignored, and holds the only credentials on the machine.
+`.env.example` documents every variable.
+
+### Tests
+
+Application behaviour is tested only through the HTTP API boundary. Tests boot
+the real application in-process against a real Postgres in a throwaway container
+and exercise it over real HTTP. There is no repository-level or service-level
+seam, and adding one needs an ADR.
+
+Startup and schema are the narrow exception: the migrator is invoked through the
+same entrypoint the container uses, and schema assertions read the database with
+SQL, because the schema is what is under test. See ADR-0004.
+
+`scripts/test-stack.sh` covers what in-process tests cannot: that the compose
+stack comes up healthy, that Caddy is the only way in, that data survives a
+restart, and that a failing migration stops the API from ever starting.
+
+`scripts/smoke-test-image.sh` runs a built image the way production runs it, so
+that a green build means the artifact works and not merely that the source did.
 
 ## Working from a phone
 

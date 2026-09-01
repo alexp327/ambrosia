@@ -1,0 +1,38 @@
+{
+	# Bound to the container only; the compose health check reads it.
+	admin :2019
+	email {$AMBROSIA_ACME_EMAIL:admin@example.com}
+}
+
+# Both sites are the same shape: basic auth in front, /api/* to the API,
+# everything else to the SPA. Only the credentials and upstreams differ.
+(site) {
+	basic_auth {
+		{args[0]} {args[1]}
+	}
+
+	handle /api/* {
+		reverse_proxy {args[2]}
+	}
+
+	handle {
+		reverse_proxy {args[3]}
+	}
+}
+
+# Locally this is `:80` (plain HTTP, any host). In production and staging it is
+# a real hostname, which is what makes Caddy obtain a certificate for it.
+{$AMBROSIA_SITE_ADDRESS::80} {
+	import site {$AMBROSIA_BASIC_AUTH_USER} {$AMBROSIA_BASIC_AUTH_HASH} api:8080 web:80
+}
+
+# The dev subdomain, served by this same public Caddy from the staging compose
+# project's containers over the shared edge network. One Caddy per VM: only one
+# process can hold :443 and answer the ACME challenge for both hostnames. See
+# ADR-0003. Staging has its own credentials, which live in this Caddy's
+# environment file because this is the process that checks them.
+# Unset (the local default) this is an unpublished internal port and does
+# nothing.
+{$AMBROSIA_STAGING_SITE_ADDRESS::81} {
+	import site {$AMBROSIA_STAGING_BASIC_AUTH_USER} {$AMBROSIA_STAGING_BASIC_AUTH_HASH} staging-api:8080 staging-web:80
+}

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Ambrosia.Api.Tests/Ambrosia.Api.Tests.csproj" />
+  <Project Path="Ambrosia.Api/Ambrosia.Api.csproj" />
+</Solution>
