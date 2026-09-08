@@ -45,3 +45,30 @@ because those are the surfaces a stack exposes.
   set up review data is still a violation; a test that runs the migrator is not.
 - Adding a second migration makes "migrations apply on top of the deployed
   schema" testable in the same category, as the plumbing spec anticipated.
+
+## Amendment (ADR-0006, ADR-0008)
+
+Introducing handlers that return `Result<T>` creates a seam below HTTP that did
+not exist when this ADR was written: a handler can now be exercised without a
+web host and without catching exceptions for control flow. The rule is amended
+rather than superseded, because the reason for it is unchanged — coverage
+should stay anchored to real behaviour against a real database.
+
+**HTTP remains the primary seam.** Every endpoint keeps its integration test.
+No existing test moves.
+
+**A handler may be unit-tested with a faked repository only when it has two or
+more branches.** Today exactly one qualifies: creating a Review branches on
+whether the Project exists and on whether a Review already exists. Every other
+handler is one repository call and a mapping, and a unit test would assert the
+mapping against itself.
+
+This cap is the whole amendment. Without it the second seam becomes the
+default, fakes replace Postgres, and the coverage this ADR was written to
+protect rots. Widening it needs its own ADR.
+
+Two further seams are added by [#25](https://github.com/alexp327/ambrosia/issues/25)
+and are outside the "application behaviour" category this ADR governs, in the
+same way `scripts/test-stack.sh` already is: Playwright drives the deployed
+compose stack through a browser, and Vitest covers the web app's pure
+derivations — the frontend counterpart to ADR-0005's rule for `DisplayType`.

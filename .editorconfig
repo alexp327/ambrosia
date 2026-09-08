@@ -1,0 +1,43 @@
+# Style for the whole repository. Shared build settings are in
+# api/Directory.Build.props; this file is what an editor and `dotnet format`
+# read, so that formatting is configured rather than remembered.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{cs,csproj,props,targets}]
+indent_size = 4
+
+[*.cs]
+# File-scoped namespaces and `sealed` by default are house rules; these are the
+# ones an editor can apply without being asked.
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_using_directive_placement = outside_namespace:warning
+dotnet_sort_system_directives_first = false
+csharp_prefer_braces = true:warning
+csharp_style_var_for_built_in_types = false:silent
+csharp_style_var_when_type_is_apparent = true:silent
+dotnet_style_require_accessibility_modifiers = for_non_interface_members:warning
+dotnet_style_readonly_field = true:warning
+csharp_style_expression_bodied_methods = when_on_single_line:silent
+csharp_new_line_before_open_brace = all
+csharp_indent_case_contents = true
+dotnet_naming_rule.private_fields_underscore.severity = warning
+dotnet_naming_rule.private_fields_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_underscore.style = underscore_prefixed
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_style.underscore_prefixed.required_prefix = _
+dotnet_naming_style.underscore_prefixed.capitalization = camel_case
+
+[*.{ts,tsx,js,jsx,json,yml,yaml,css,html}]
+indent_size = 2

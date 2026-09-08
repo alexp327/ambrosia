@@ -1,0 +1,138 @@
+using Ambrosia.Api.Abstractions;
+
+namespace Ambrosia.Api.Models;
+
+/// <summary>
+/// One person's recorded judgment of a Project — everything the user authors.
+/// A user has at most one Review per Project: revisiting revises this row
+/// rather than adding another, which is what the unique index enforces.
+///
+/// Not a property bag: the rating rule is enforced here, so no code path can
+/// construct or leave behind a Review that breaks it. ADR-0008.
+/// </summary>
+public sealed class Review
+{
+    /// <summary>
+    /// EF materialises through this and writes the private setters directly.
+    /// Everything else goes through <see cref="Create"/> and <see cref="Revise"/>.
+    /// </summary>
+    private Review()
+    {
+    }
+
+    public Guid Id { get; private set; }
+
+    /// <summary>
+    /// Never accepted from the client. It comes from configuration on every
+    /// request, so introducing real users later changes where this value is
+    /// read from rather than every query.
+    /// </summary>
+    public Guid UserId { get; private set; }
+
+    public Guid ProjectId { get; private set; }
+
+    /// <summary>
+    /// Populated only by a read that asked for it. A Review loaded to be
+    /// written does not need its Project, and attaching an untracked one would
+    /// make EF try to insert it again.
+    /// </summary>
+    public Project Project { get; private set; } = null!;
+
+    /// <summary>1–10 inclusive. See <see cref="RatingWithin"/>.</summary>
+    public int Rating { get; private set; }
+
+    public string Notes { get; private set; } = string.Empty;
+
+    /// <summary>Standout tracks as prose. Never a relation to track entities.</summary>
+    public string Highlights { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Free text: a person, an occasion, or "new release". Never a foreign key
+    /// — that is the social feature, and it is post-MVP.
+    /// </summary>
+    public string Recommender { get; private set; } = string.Empty;
+
+    public DateOnly DateReviewed { get; private set; }
+
+    public bool OwnsVinyl { get; private set; }
+
+    /// <summary>An intention to relisten, not a second Review.</summary>
+    public bool NeedsReduxReview { get; private set; }
+
+    public static Result<Review> Create(
+        Guid id,
+        Guid userId,
+        Guid projectId,
+        int rating,
+        string? notes,
+        string? highlights,
+        string? recommender,
+        DateOnly dateReviewed,
+        bool ownsVinyl,
+        bool needsReduxReview)
+    {
+        if (RatingOutOfRange(rating) is { } error)
+        {
+            return error;
+        }
+
+        return new Review
+        {
+            Id = id,
+            UserId = userId,
+            ProjectId = projectId,
+            Rating = rating,
+            Notes = notes ?? string.Empty,
+            Highlights = highlights ?? string.Empty,
+            Recommender = recommender ?? string.Empty,
+            DateReviewed = dateReviewed,
+            OwnsVinyl = ownsVinyl,
+            NeedsReduxReview = needsReduxReview,
+        };
+    }
+
+    /// <summary>
+    /// A partial revision: an argument left null is a field left alone. Nothing
+    /// is written until every supplied value is accepted, so a rejected rating
+    /// cannot leave half an edit behind.
+    /// </summary>
+    public Result<Review> Revise(
+        int? rating,
+        string? notes,
+        string? highlights,
+        string? recommender,
+        DateOnly? dateReviewed,
+        bool? ownsVinyl,
+        bool? needsReduxReview)
+    {
+        if (rating is { } supplied && RatingOutOfRange(supplied) is { } error)
+        {
+            return error;
+        }
+
+        Rating = rating ?? Rating;
+        Notes = notes ?? Notes;
+        Highlights = highlights ?? Highlights;
+        Recommender = recommender ?? Recommender;
+        DateReviewed = dateReviewed ?? DateReviewed;
+        OwnsVinyl = ownsVinyl ?? OwnsVinyl;
+        NeedsReduxReview = needsReduxReview ?? NeedsReduxReview;
+
+        return this;
+    }
+
+    /// <summary>
+    /// 1–10 inclusive, so ratings stay comparable. The database carries the
+    /// same rule as a check constraint; this is the half that can explain
+    /// itself to whoever typed the number.
+    /// </summary>
+    private static Error? RatingOutOfRange(int rating) =>
+        RatingWithin(rating)
+            ? null
+            : Error.Validation(
+                "review.rating_out_of_range",
+                $"A rating must be between 1 and 10; got {rating}.",
+                "rating");
+
+    private static bool RatingWithin(int rating) => rating is >= 1 and <= 10;
+}

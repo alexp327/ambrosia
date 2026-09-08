@@ -1,4 +1,4 @@
-# Source MusicBrainz over the web API, behind an interface, not the database dump
+# ADR-0002: Source MusicBrainz over the web API, behind an interface, not the database dump
 
 Project metadata is fetched from the MusicBrainz web service API at the moment
 a Review is created, and then **denormalised onto our own `projects` table**.

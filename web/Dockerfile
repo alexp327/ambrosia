@@ -1,6 +1,10 @@
 FROM node:24-alpine AS build
 WORKDIR /src
 
+# The image build only needs to compile the app. Playwright would otherwise
+# pull a browser into it that nothing here runs.
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+
 COPY package.json package-lock.json ./
 RUN npm ci
 

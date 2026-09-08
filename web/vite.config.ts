@@ -1,10 +1,17 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 // The dev server proxies /api so `npm run dev` sees the same paths the
 // deployed SPA sees through Caddy.
 export default defineConfig({
   plugins: [react()],
+  // Vitest covers the pure modules only — matching, formatting and value
+  // handling. There are no component tests: assertions about markup change
+  // whenever the UI does, and Playwright already proves the screen works.
+  test: {
+    include: ["src/**/*.test.ts"],
+    environment: "node",
+  },
   server: {
     proxy: {
       "/api": {
