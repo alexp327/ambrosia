@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 /**
  * The journeys a reviewer actually performs, against seeded fixture data: the
@@ -13,6 +13,15 @@ test.describe.configure({ mode: "serial" });
 // Seeded by the migrator. See Ambrosia.Api/Data/FixtureData.cs.
 const illmatic = { artist: "Nas", title: "Illmatic" };
 const acidRap = { artist: "Chance the Rapper", title: "Acid Rap" };
+
+/**
+ * A row is found by the title a reviewer reads, not by the link's accessible
+ * name: the link wraps an `<article>`, and a browser computes no name for it.
+ * That is worth fixing in the app; until it is, naming the link here would be
+ * asserting something no screen reader can see either.
+ */
+const rowFor = (page: Page, title: string) =>
+  page.getByRole("link").filter({ has: page.getByRole("heading", { name: title }) });
 
 test("the list shows the seeded reviews", async ({ page }) => {
   await page.goto("/");
@@ -33,7 +42,7 @@ test("filtering narrows the list to what was typed", async ({ page }) => {
 
 test("editing a review shows the new rating straight away", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: new RegExp(illmatic.title) }).click();
+  await rowFor(page, illmatic.title).click();
 
   await page.getByRole("button", { name: "Edit" }).click();
   await page.getByLabel("Rating").fill("7");
@@ -43,12 +52,12 @@ test("editing a review shows the new rating straight away", async ({ page }) => 
 
   // And the list it came from, which the edit invalidated.
   await page.getByRole("link", { name: "← All reviews" }).click();
-  await expect(page.getByRole("link", { name: new RegExp(illmatic.title) })).toContainText("7");
+  await expect(rowFor(page, illmatic.title)).toContainText("7");
 });
 
 test("deleting a review asks first, then removes it from the list", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: new RegExp(illmatic.title) }).click();
+  await rowFor(page, illmatic.title).click();
 
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("alert")).toContainText("This cannot be undone.");
@@ -67,7 +76,7 @@ test("creating a review lands back in a list that already contains it", async ({
   await page.getByRole("button", { name: "Save review" }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("link", { name: new RegExp(illmatic.title) })).toContainText("10");
+  await expect(rowFor(page, illmatic.title)).toContainText("10");
 });
 
 test("reviewing something twice takes the reviewer to the review they wrote", async ({ page }) => {
