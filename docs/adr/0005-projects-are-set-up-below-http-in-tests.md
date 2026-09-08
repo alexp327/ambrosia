@@ -49,3 +49,11 @@ three the spec names.
 - "Pure derivation" is a narrow licence. A function that touches the database,
   the clock, or configuration does not qualify, and reaching for one is a sign
   the behaviour belongs behind HTTP.
+
+## Amendment (ADR-0009)
+
+The catalogue spec added the creation path this ADR was waiting for: a Project
+comes into existence when a Review of a candidate is saved. `ProjectSeed` is
+gone and tests create Projects the way the application does, exactly as the
+first consequence above said they should. The rule for pure derivations is
+unchanged.

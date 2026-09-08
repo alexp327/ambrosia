@@ -16,8 +16,10 @@ at all, because it teaches you to search anyway.
 Ambrosia.Api/
 ├── Features/<Feature>/   one file per use case, plus one endpoint file
 ├── Models/               entities and pure domain derivations, no EF Core
-├── Abstractions/         repository interfaces, markers, Result, Error
+├── Abstractions/         repository and outbound interfaces, Result, Error
 ├── Repositories/         concrete repositories, shared across slices
+├── Catalog/              the outbound services, and the only files that know
+│                         MusicBrainz exists
 ├── Data/                 DbContext, entity configurations, migrations, fixtures
 ├── Dispatch/             dispatcher and pipeline behaviours
 ├── Startup/
@@ -54,6 +56,21 @@ these rules exist to prevent.
 Pipeline behaviours are **validation and logging, and nothing else**. Unhandled
 exceptions belong to ASP.NET's exception handler; do not add a behaviour that
 also maps throws to responses.
+
+### Outbound services
+
+Everything outside this application is behind an interface in `Abstractions/`
+and implemented in `Catalog/`, which — with its options in `Configuration/` — is
+the only place that knows their addresses, their JSON or their status codes. The
+MusicBrainz *identifier* is domain vocabulary and stays (ADR-0001); everything
+else about MusicBrainz does not leave those files. Metadata and artwork are two
+interfaces, never one: they fail independently and a caller has to be able to
+tell which is down.
+
+Outbound calls happen at search time only. Nothing that renders a page may make
+one — that is what keeps reviews readable through an outage — and retries,
+backoff and pacing are `DelegatingHandler`s on the client rather than something
+an implementation calls, so none can forget them. ADR-0002, ADR-0009.
 
 ### Data access
 
@@ -169,6 +186,7 @@ short, by seam:
 | Handler with faked repository | Only handlers with ≥2 branches. |
 | Playwright vs. compose stack | Full journeys through Caddy and basic auth. |
 | Vitest on pure modules | Frontend derivations only. |
+| Stubbed `HttpMessageHandler` | Outbound behaviour only: retry, pacing, identification, caching, and which tags count as genres. ADR-0009. |
 
 A good test asserts externally observable behaviour: a status code, a response
 body, what a reviewer sees. It does not assert that a handler was called, that
@@ -179,6 +197,11 @@ replace Postgres and real coverage rots.
 
 No component tests. Assertions about markup change whenever the UI does, and
 Playwright already proves the screen works.
+
+The catalogue and cover art are replaced with fakes in every API test and with
+the fixture implementations in every stack, so nothing in CI can contact
+MusicBrainz. A suite that depends on a service failing one call in four is a
+suite that fails at random.
 
 Playwright specs run against seeded fixture data and must not assume an empty
 database. `scripts/test-stack.sh` runs them against the stack it already has

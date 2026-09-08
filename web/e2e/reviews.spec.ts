@@ -13,6 +13,9 @@ test.describe.configure({ mode: "serial" });
 // Seeded by the migrator. See Ambrosia.Api/Data/FixtureData.cs.
 const illmatic = { artist: "Nas", title: "Illmatic" };
 const acidRap = { artist: "Chance the Rapper", title: "Acid Rap" };
+// Offered by the fixture catalogue, with no Project of its own until a journey
+// below saves one. See Catalog/FixtureCatalog.cs.
+const unreviewed = { artist: "Fixture Ensemble", title: "Something Nobody Has Reviewed" };
 
 /**
  * A row is found by the title a reviewer reads, not by the link's accessible
@@ -67,10 +70,21 @@ test("deleting a review asks first, then removes it from the list", async ({ pag
   await expect(page.getByRole("heading", { name: illmatic.title })).toBeHidden();
 });
 
+/**
+ * The stack answers searches from the fixture catalogue, not MusicBrainz: a
+ * journey that depended on a service failing one call in four would fail at
+ * random. See ADR-0009 and AMBROSIA_CATALOG_SOURCE in docker-compose.yml.
+ */
+const search = async (page: Page, text: string) => {
+  await page.getByLabel("Search by artist or title").fill(text);
+  await page.getByRole("button", { name: "Search" }).click();
+};
+
 test("creating a review lands back in a list that already contains it", async ({ page }) => {
   await page.goto("/reviews/new");
 
   // Free again, because the journey above deleted its Review.
+  await search(page, illmatic.title);
   await page.getByRole("button", { name: new RegExp(illmatic.title) }).click();
   await page.getByLabel("Rating").fill("10");
   await page.getByRole("button", { name: "Save review" }).click();
@@ -79,14 +93,30 @@ test("creating a review lands back in a list that already contains it", async ({
   await expect(rowFor(page, illmatic.title)).toContainText("10");
 });
 
-test("reviewing something twice takes the reviewer to the review they wrote", async ({ page }) => {
+test("reviewing something the catalogue has no project for creates one", async ({ page }) => {
   await page.goto("/reviews/new");
 
-  await page.getByRole("button", { name: new RegExp(acidRap.title) }).click();
+  await search(page, unreviewed.title);
+  await page.getByRole("button", { name: new RegExp(unreviewed.title) }).click();
+  await page.getByLabel("Rating").fill("6");
   await page.getByRole("button", { name: "Save review" }).click();
 
-  // Not a dead end: the conflict names the existing Review, and the app goes
-  // there rather than reporting a failure.
+  // No Project existed for this until the moment it was saved: the metadata on
+  // the row is the candidate's, copied at save time.
+  await expect(rowFor(page, unreviewed.title)).toContainText(unreviewed.artist);
+});
+
+test("something already reviewed is offered as the review that exists", async ({ page }) => {
+  await page.goto("/reviews/new");
+
+  await search(page, acidRap.title);
+
+  // Not a dead end and not an error: the chooser says so while the reviewer can
+  // still change their mind, and takes them to what they already wrote.
+  const existing = page.getByRole("link", { name: new RegExp(acidRap.title) });
+  await expect(existing).toContainText("Already reviewed");
+  await existing.click();
+
   await expect(page).toHaveURL(/\/reviews\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: acidRap.title })).toBeVisible();
 });

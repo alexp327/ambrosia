@@ -39,16 +39,15 @@ public sealed class ReviewDeletionTests(PostgresFixture postgres) : IDisposable
 
         await client.DeleteAsync($"/api/reviews/{FixtureData.ReviewsFor(UserId)[0].Id}");
 
-        var projects = await client.GetFromJsonAsync<JsonElement[]>("/api/projects");
-        Assert.Equal(FixtureData.Projects.Count, projects!.Length);
+        var recreated = await client.PostAsJsonAsync(
+            "/api/reviews", NewReview.Of(FakeCatalog.FixtureCandidates[0]));
 
-        var recreated = await client.PostAsJsonAsync("/api/reviews", new
-        {
-            projectId = FixtureData.Projects[0].Id,
-            rating = 5,
-            dateReviewed = "2026-04-01",
-        });
         Assert.Equal(HttpStatusCode.Created, recreated.StatusCode);
+
+        // The same Project row, not a second one: deleting a Review leaves the
+        // Project it was about, and its identifier is its identity (ADR-0001).
+        var project = (await recreated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("project");
+        Assert.Equal(FixtureData.Projects[0].Id, project.GetProperty("id").GetGuid());
     }
 
     [Fact]

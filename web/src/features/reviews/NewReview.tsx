@@ -1,92 +1,136 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { useProjects } from "../projects/queries";
-import type { Project } from "../../lib/api";
+import { candidateFacts, reviewedProject } from "../projects/candidate";
+import { useProjectSearch } from "../projects/queries";
+import type { ProjectCandidate } from "../../lib/api";
 import { AlreadyReviewedError } from "../../lib/problem";
-import { releaseYear } from "./format";
-import { matchesText } from "../../lib/matches";
 import { useCreateReview } from "./queries";
 import { ReviewForm } from "./ReviewForm";
 import { emptyReview } from "./values";
 
 /**
- * Pick a Project, fill in the Review, save, and land back in a list that
- * already contains it.
- *
- * The chooser reads Projects already in the database, because this spec cannot
- * create one from user input: a MusicBrainz identifier is mandatory (ADR-0001).
- * The next spec replaces where the chooser's options come from, not the screen.
+ * Search the catalogue, pick the right result, write the review. No metadata is
+ * typed: the picked candidate is posted with the Review and stored as a Project
+ * at that moment, which is what lets every other screen work while the
+ * catalogue is down. ADR-0002.
  */
 export function NewReview() {
-  const navigate = useNavigate();
-  const { data: projects, error } = useProjects();
-  const create = useCreateReview();
-  const [chosen, setChosen] = useState<Project | null>(null);
-  const [filter, setFilter] = useState("");
-
-  if (error !== null) return <p role="alert">Could not load projects: {error.message}</p>;
-  if (projects === undefined) return <p>Loading…</p>;
+  const [query, setQuery] = useState("");
+  const [searched, setSearched] = useState("");
+  const [chosen, setChosen] = useState<ProjectCandidate | null>(null);
 
   if (chosen !== null) {
-    return (
-      <article>
-        <button type="button" className="link" onClick={() => setChosen(null)}>
-          ← Pick something else
-        </button>
-        <h1>{chosen.title}</h1>
-        <p className="detail-artist">{chosen.artist}</p>
-        <ReviewForm
-          initial={emptyReview()}
-          submitLabel="Save review"
-          onSubmit={async (values) => {
-            try {
-              await create.mutateAsync({ projectId: chosen.id, values });
-              // Back to the list, which the mutation has already invalidated.
-              await navigate("/");
-            } catch (cause: unknown) {
-              // Already reviewed: take them to the Review they wrote before,
-              // which is the one they meant to revise.
-              if (cause instanceof AlreadyReviewedError) {
-                await navigate(`/reviews/${cause.existingReviewId}`);
-                return;
-              }
-              throw cause;
-            }
-          }}
-        />
-      </article>
-    );
+    return <WriteReview candidate={chosen} onBack={() => setChosen(null)} />;
   }
 
-  const matching = projects.filter((project) => matchesText(project, filter));
+  function search(event: FormEvent) {
+    // Searching on submit rather than on every keystroke: each one is a request
+    // against a rate-limited free service, and half a word matches nothing.
+    event.preventDefault();
+    setSearched(query.trim());
+  }
 
   return (
     <>
       <Link to="/">← All reviews</Link>
       <h1>New review</h1>
-      <input
-        className="filter-box"
-        type="search"
-        value={filter}
-        onChange={(event) => setFilter(event.target.value)}
-        placeholder="Find a project"
-        aria-label="Find a project"
-      />
-      {projects.length === 0 && <p>No projects to review yet.</p>}
-      <ul className="review-list">
-        {matching.map((project) => (
-          <li key={project.id}>
-            <button type="button" className="chooser-row" onClick={() => setChosen(project)}>
-              <span className="review-row-title">{project.title}</span>
-              <span className="review-row-artist">
-                {[project.artist, project.type, releaseYear(project.firstReleaseDate)]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <form onSubmit={search}>
+        <input
+          className="filter-box"
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search by artist or title"
+          aria-label="Search by artist or title"
+        />
+        <button type="submit">Search</button>
+      </form>
+      <Results query={searched} onPick={setChosen} />
     </>
+  );
+}
+
+/**
+ * Every state a search can be in, said plainly: a reviewer has to be able to
+ * tell "nothing matched" from "still loading", and an outage from a broken app.
+ */
+function Results({
+  query,
+  onPick,
+}: {
+  query: string;
+  onPick: (candidate: ProjectCandidate) => void;
+}) {
+  const { data: candidates, error, isFetching } = useProjectSearch(query);
+
+  if (query === "") return <p>Search for something you have been listening to.</p>;
+  // The API answers a catalogue outage with a message that says it is transient,
+  // and this is the screen it was written for.
+  if (error !== null) return <p role="alert">{error.message}</p>;
+  if (candidates === undefined || isFetching) return <p>Searching…</p>;
+  if (candidates.length === 0) return <p>Nothing matched “{query}”. Try different words.</p>;
+
+  return (
+    <ul className="review-list">
+      {candidates.map((candidate) => (
+        <li key={candidate.musicBrainzId}>
+          {candidate.existingReviewId === null ? (
+            <button type="button" className="chooser-row" onClick={() => onPick(candidate)}>
+              <span className="review-row-title">{candidate.title}</span>
+              <span className="review-row-artist">{candidateFacts(candidate)}</span>
+            </button>
+          ) : (
+            // Already reviewed: not an error and not a dead end. The chooser
+            // offers the Review they wrote, which is the one they meant.
+            <Link className="chooser-row" to={`/reviews/${candidate.existingReviewId}`}>
+              <span className="review-row-title">{candidate.title}</span>
+              <span className="review-row-artist">
+                {candidateFacts(candidate)} · Already reviewed
+              </span>
+            </Link>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function WriteReview({
+  candidate,
+  onBack,
+}: {
+  candidate: ProjectCandidate;
+  onBack: () => void;
+}) {
+  const navigate = useNavigate();
+  const create = useCreateReview();
+
+  return (
+    <article>
+      <button type="button" className="link" onClick={onBack}>
+        ← Pick something else
+      </button>
+      <h1>{candidate.title}</h1>
+      <p className="detail-artist">{candidateFacts(candidate)}</p>
+      <ReviewForm
+        initial={emptyReview()}
+        submitLabel="Save review"
+        onSubmit={async (values) => {
+          try {
+            await create.mutateAsync({ project: reviewedProject(candidate), values });
+            // Back to the list, which the mutation has already invalidated.
+            await navigate("/");
+          } catch (cause: unknown) {
+            // Already reviewed: take them to the Review they wrote before,
+            // which is the one they meant to revise.
+            if (cause instanceof AlreadyReviewedError) {
+              await navigate(`/reviews/${cause.existingReviewId}`);
+              return;
+            }
+            throw cause;
+          }
+        }}
+      />
+    </article>
   );
 }

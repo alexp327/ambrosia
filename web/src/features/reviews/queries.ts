@@ -6,6 +6,7 @@ import {
   fetchReviews,
   updateReview,
   type NewReview,
+  type ReviewedProject,
   type ReviewEdit,
 } from "../../lib/api";
 
@@ -43,8 +44,8 @@ export function useCreateReview() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ projectId, values }: { projectId: string; values: NewReview }) =>
-      createReview(projectId, values),
+    mutationFn: ({ project, values }: { project: ReviewedProject; values: NewReview }) =>
+      createReview(project, values),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: reviewKeys.list() });
     },

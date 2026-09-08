@@ -9,6 +9,12 @@ import { failure } from "./problem";
 export type Project = components["schemas"]["ProjectResponse"];
 export type Review = components["schemas"]["ReviewResponse"];
 
+/** A release the catalogue offered, before anyone has reviewed it. */
+export type ProjectCandidate = components["schemas"]["ProjectCandidateResponse"];
+
+/** The picked candidate, as it travels with the Review that creates it. */
+export type ReviewedProject = components["schemas"]["ReviewedProject"];
+
 /**
  * A partial update: a field left out is a field left alone, which is why every
  * property of the published request is optional here.
@@ -16,7 +22,7 @@ export type Review = components["schemas"]["ReviewResponse"];
 export type ReviewEdit = Partial<components["schemas"]["UpdateReviewRequest"]>;
 
 /** Everything a new Review needs, minus the Project the caller picked. */
-export type NewReview = Omit<components["schemas"]["CreateReview"], "projectId">;
+export type NewReview = Omit<components["schemas"]["CreateReview"], "project">;
 
 /**
  * The API is same-origin: Caddy proxies /api to the API and everything else to
@@ -31,15 +37,28 @@ export async function fetchReview(id: string, signal?: AbortSignal): Promise<Rev
   return await request<Review>(`/api/reviews/${id}`, { signal });
 }
 
-export async function fetchProjects(signal?: AbortSignal): Promise<Project[]> {
-  return await request<Project[]>("/api/projects", { signal });
+/**
+ * The only outbound-facing read in the app: everything else is served from the
+ * API's own rows, which is why the rest of the screens keep working when the
+ * catalogue is down.
+ */
+export async function searchProjects(query: string, signal?: AbortSignal): Promise<ProjectCandidate[]> {
+  return await request<ProjectCandidate[]>(
+    `/api/projects/search?query=${encodeURIComponent(query)}`,
+    { signal },
+  );
 }
 
-export async function createReview(projectId: string, review: NewReview): Promise<Review> {
+/**
+ * The picked candidate is posted with the Review. The API stores it as a
+ * Project of its own at that moment, so nothing rendered later depends on the
+ * catalogue answering.
+ */
+export async function createReview(project: ReviewedProject, review: NewReview): Promise<Review> {
   return await request<Review>("/api/reviews", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ projectId, ...review }),
+    body: JSON.stringify({ project, ...review }),
   });
 }
 

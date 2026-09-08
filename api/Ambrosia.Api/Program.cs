@@ -1,4 +1,5 @@
 using Ambrosia.Api.Abstractions;
+using Ambrosia.Api.Catalog;
 using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Data;
 using Ambrosia.Api.Dispatch;
@@ -50,6 +51,12 @@ else
 builder.Services.AddDispatch();
 builder.Services.AddScoped<IReviewRepository, ReviewRepository>();
 builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
+
+// The two outbound services, both behind interfaces the rest of the app sees
+// instead of them. Read at search time only: nothing that renders a page
+// touches either, which is what keeps reviews readable through an outage.
+// ADR-0002.
+builder.Services.AddCatalog(AmbrosiaConfiguration.ReadCatalogOptions(builder.Configuration));
 
 // The contract the web app's types are generated from. Written to
 // api/Ambrosia.Api/openapi.json at build and committed, so a change to an

@@ -23,6 +23,9 @@ public static class ErrorResults
         ErrorType.NotFound => Results.NotFound(),
         ErrorType.Validation => Problem(error, StatusCodes.Status400BadRequest),
         ErrorType.Conflict => Problem(error, StatusCodes.Status409Conflict),
+        // Not our fault and not permanent: the status says "ask again later",
+        // which is exactly what the search screen tells the reviewer.
+        ErrorType.Unavailable => Problem(error, StatusCodes.Status503ServiceUnavailable),
         _ => Problem(error, StatusCodes.Status500InternalServerError),
     };
 
