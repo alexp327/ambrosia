@@ -13,7 +13,7 @@ PROJECT="ambrosia-stacktest"
 PORT="${STACK_TEST_PORT:-18080}"
 BASE="http://localhost:${PORT}"
 USER_NAME="ambrosia"
-PASSWORD="stack-test"
+PASSWORD="$(random_password)"
 
 compose() {
   docker compose -p "$PROJECT" --env-file "$ENV_FILE" "$@"
@@ -33,7 +33,7 @@ pass() {
 ENV_FILE="$(mktemp)"
 HASH="$(hash_password "$PASSWORD")"
 cat > "$ENV_FILE" <<ENV
-POSTGRES_PASSWORD=stack-test-password
+POSTGRES_PASSWORD=$(random_password)
 AMBROSIA_USER_ID=11111111-2222-3333-4444-555555555555
 # The browser journeys below are written against these rows rather than an
 # empty database.

@@ -4,9 +4,12 @@
 # the app in-process, so this is the only check that the artifact itself works.
 set -euo pipefail
 
+# shellcheck source=lib/credentials.sh
+source "$(dirname "$0")/lib/credentials.sh"
+
 IMAGE="${1:?usage: smoke-test-image.sh <image>}"
 NETWORK="ambrosia-smoke-$$"
-PASSWORD="smoke-test-password"
+PASSWORD="$(random_password)"
 CONNECTION="Host=db;Port=5432;Database=ambrosia;Username=ambrosia;Password=${PASSWORD}"
 
 cleanup() {

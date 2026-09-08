@@ -31,7 +31,7 @@ source "$(dirname "$0")/lib/credentials.sh"
 PROJECT="ambrosia-e2e"
 PORT="${E2E_PORT:-18081}"
 USER_NAME="ambrosia"
-PASSWORD="e2e-test"
+PASSWORD="$(random_password)"
 
 compose() {
   docker compose -p "$PROJECT" --env-file "$ENV_FILE" "$@"
@@ -47,7 +47,7 @@ fail() {
 ENV_FILE="$(mktemp)"
 HASH="$(hash_password "$PASSWORD")"
 cat > "$ENV_FILE" <<ENV
-POSTGRES_PASSWORD=e2e-test-password
+POSTGRES_PASSWORD=$(random_password)
 AMBROSIA_USER_ID=11111111-2222-3333-4444-555555555555
 # The specs are written against these rows rather than an empty database.
 AMBROSIA_SEED_FIXTURES=true
