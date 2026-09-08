@@ -1,0 +1,93 @@
+namespace Ambrosia.Api.Models;
+
+/// <summary>
+/// A released body of recorded music, as MusicBrainz describes it. Every field
+/// here is sourced and never authored by a user, which is why this spec has no
+/// creation path: the MusicBrainz identifier is mandatory (ADR-0001), so
+/// Projects arrive from tests and fixtures until the catalogue spec lands.
+/// </summary>
+public sealed class Project
+{
+    /// <summary>
+    /// EF materialises through this and writes the private setters directly.
+    /// Everything else goes through <see cref="Create"/>.
+    /// </summary>
+    private Project()
+    {
+    }
+
+    public Guid Id { get; private set; }
+
+    /// <summary>
+    /// The release-group MBID: a UUID, non-null and unique, per ADR-0001.
+    /// </summary>
+    public Guid MusicBrainzId { get; private set; }
+
+    /// <summary>The denormalised artist credit, as MusicBrainz renders it.</summary>
+    public string Artist { get; private set; } = string.Empty;
+
+    public string Title { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// MusicBrainz's primary type ("Album", "EP", …). Nullable because a
+    /// release-group is allowed to have none.
+    /// </summary>
+    public string? PrimaryType { get; private set; }
+
+    /// <summary>
+    /// MusicBrainz's secondary types ("Mixtape", "Live", …). Stored raw
+    /// alongside the primary type; the single word a reviewer sees is derived
+    /// from both rather than stored collapsed.
+    /// </summary>
+    public List<string> SecondaryTypes { get; private set; } = [];
+
+    /// <summary>
+    /// Text, not a date, because MusicBrainz release dates are partial: "1994",
+    /// "1994-09", and "1994-09-13" are all valid and the precision is worth
+    /// keeping. Parsing it into a date would invent a day we do not know.
+    /// </summary>
+    public string? FirstReleaseDate { get; private set; }
+
+    public List<string> Genres { get; private set; } = [];
+
+    /// <summary>
+    /// Null until the catalogue spec fetches cover art. A row for a Project
+    /// without one still has to render, so nothing may treat this as present.
+    /// </summary>
+    public string? CoverArtUrl { get; private set; }
+
+    /// <summary>
+    /// The single word a reviewer thinks in, derived rather than stored. Here
+    /// rather than in the feature that renders it, because it is a rule about
+    /// what a Project *is*.
+    /// </summary>
+    public string? DisplayType => Models.DisplayType.For(PrimaryType, SecondaryTypes);
+
+    /// <summary>
+    /// No <c>Result</c>: every value is sourced from MusicBrainz rather than
+    /// authored, so there is no user input here that could be invalid. The one
+    /// rule — an MBID is required — is carried by the parameter's type.
+    /// </summary>
+    public static Project Create(
+        Guid id,
+        Guid musicBrainzId,
+        string artist,
+        string title,
+        string? primaryType,
+        List<string> secondaryTypes,
+        string? firstReleaseDate,
+        List<string> genres,
+        string? coverArtUrl) =>
+        new()
+        {
+            Id = id,
+            MusicBrainzId = musicBrainzId,
+            Artist = artist,
+            Title = title,
+            PrimaryType = primaryType,
+            SecondaryTypes = secondaryTypes,
+            FirstReleaseDate = firstReleaseDate,
+            Genres = genres,
+            CoverArtUrl = coverArtUrl,
+        };
+}

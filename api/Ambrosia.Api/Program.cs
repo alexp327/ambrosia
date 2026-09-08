@@ -1,7 +1,10 @@
+using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Data;
-using Ambrosia.Api.Projects;
-using Ambrosia.Api.Reviews;
+using Ambrosia.Api.Dispatch;
+using Ambrosia.Api.Features.Projects;
+using Ambrosia.Api.Features.Reviews;
+using Ambrosia.Api.Repositories;
 using Ambrosia.Api.Startup;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,12 +28,37 @@ if (MigratorEntrypoint.IsRequested(args))
         seedFixtures ? AmbrosiaConfiguration.ReadOptions(builder.Configuration).UserId : null);
 }
 
+// Writing the contract boots the app to read its routes back, but serves
+// nothing; the schema guard below is about serving, so it is left out of that
+// run rather than made to reach a database that is not there.
+var writingOpenApi = OpenApiEntrypoint.IsRequested(args);
+
 builder.Services.AddSingleton(AmbrosiaConfiguration.ReadOptions(builder.Configuration));
 builder.Services.AddDbContext<AmbrosiaDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddHealthChecks().AddDbContextCheck<AmbrosiaDbContext>();
-builder.Services.AddHostedService<PendingMigrationGuard>();
+if (!writingOpenApi)
+{
+    builder.Services.AddHostedService<PendingMigrationGuard>();
+}
+else
+{
+    OpenApiEntrypoint.Configure(builder);
+}
+
+// Handlers and validators are found by scan; the repositories they read
+// through are the only data access in the app. ADR-0006, ADR-0007.
+builder.Services.AddDispatch();
+builder.Services.AddScoped<IReviewRepository, ReviewRepository>();
+builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
+
+// The contract the web app's types are generated from. Written to
+// api/Ambrosia.Api/openapi.json at build and committed, so a change to an
+// endpoint appears in a diff rather than at runtime.
+builder.Services.AddAmbrosiaOpenApi();
 
 var app = builder.Build();
+
+app.MapOpenApi();
 
 // TLS is terminated by Caddy, the only service with published ports; the API
 // only ever speaks plain HTTP on the compose network.
@@ -38,8 +66,17 @@ app.MapHealthChecks("/health");
 // Also reachable through Caddy, which only proxies /api/* to this service.
 app.MapHealthChecks("/api/health");
 
+// Explicit, one call per feature: the HTTP surface must be readable without
+// running the app. ADR-0006.
 app.MapProjectEndpoints();
 app.MapReviewEndpoints();
+
+// The document is written from the mapped routes, so it has to be produced
+// after every MapXEndpoints call above and before anything starts serving.
+if (writingOpenApi)
+{
+    return await OpenApiEntrypoint.RunAsync(app, OpenApiEntrypoint.PathFrom(args));
+}
 
 await app.RunAsync();
 return 0;

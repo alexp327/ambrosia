@@ -1,4 +1,4 @@
-using Ambrosia.Api.Projects;
+using Ambrosia.Api.Models;
 
 namespace Ambrosia.Api.Tests;
 

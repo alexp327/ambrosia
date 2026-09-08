@@ -2,11 +2,16 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
 WORKDIR /src
 
+# Shared build settings, including warnings-as-errors and the target framework.
+COPY Directory.Build.props ./
 COPY Ambrosia.Api/Ambrosia.Api.csproj Ambrosia.Api/
 RUN dotnet restore Ambrosia.Api/Ambrosia.Api.csproj
 
 COPY Ambrosia.Api/ Ambrosia.Api/
-RUN dotnet publish Ambrosia.Api/Ambrosia.Api.csproj -c Release -o /app
+# The OpenAPI document is committed, not shipped, and writing it would boot the
+# app inside the build for no benefit.
+RUN dotnet publish Ambrosia.Api/Ambrosia.Api.csproj -c Release -o /app \
+    -p:GenerateOpenApiDocumentOnBuild=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
 WORKDIR /app

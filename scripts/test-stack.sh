@@ -13,7 +13,7 @@ PROJECT="ambrosia-stacktest"
 PORT="${STACK_TEST_PORT:-18080}"
 BASE="http://localhost:${PORT}"
 USER_NAME="ambrosia"
-PASSWORD="stack-test"
+PASSWORD="$(random_password)"
 
 compose() {
   docker compose -p "$PROJECT" --env-file "$ENV_FILE" "$@"
@@ -33,8 +33,11 @@ pass() {
 ENV_FILE="$(mktemp)"
 HASH="$(hash_password "$PASSWORD")"
 cat > "$ENV_FILE" <<ENV
-POSTGRES_PASSWORD=stack-test-password
+POSTGRES_PASSWORD=$(random_password)
 AMBROSIA_USER_ID=11111111-2222-3333-4444-555555555555
+# The browser journeys below are written against these rows rather than an
+# empty database.
+AMBROSIA_SEED_FIXTURES=true
 AMBROSIA_BASIC_AUTH_USER=${USER_NAME}
 AMBROSIA_BASIC_AUTH_HASH=${HASH}
 AMBROSIA_SITE_ADDRESS=
@@ -109,6 +112,14 @@ rows="$(compose exec -T db psql -U ambrosia -d ambrosia -tAc \
   "SELECT count(*) FROM projects WHERE musicbrainz_id = 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff';")"
 [[ "${rows//[$'\r\n ']/}" == "1" ]] || fail "the row did not survive a restart"
 pass "data persists on the named volume"
+
+# After the restart above, and before the failing migration below: the journeys
+# revise the seeded rows, and re-running the migrator over a fixture Review the
+# reviewer replaced is a conflict this stack cannot restart through. Running
+# here rather than in a job of their own is what keeps the stack booting once.
+echo "==> End-to-end journeys through the browser"
+E2E_BASE_URL="$BASE" E2E_USER="$USER_NAME" E2E_PASSWORD="$PASSWORD" \
+  ./scripts/test-e2e.sh || fail "the end-to-end journeys did not pass"
 
 echo "==> A failing migration stops the API from starting"
 compose down >/dev/null

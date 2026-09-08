@@ -1,7 +1,16 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router";
-import { NewReview } from "./reviews/NewReview";
-import { ReviewDetail } from "./reviews/ReviewDetail";
-import { ReviewList } from "./reviews/ReviewList";
+import { NewReview } from "./features/reviews/NewReview";
+import { ReviewDetail } from "./features/reviews/ReviewDetail";
+import { ReviewList } from "./features/reviews/ReviewList";
+
+/**
+ * One client for the app. Reads are cheap and the data is one person's, so a
+ * short staleness window is enough to stop a back-navigation refetching.
+ */
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
+});
 
 /**
  * Three routes and nothing else: the list, one Review, and the new-review
@@ -9,14 +18,16 @@ import { ReviewList } from "./reviews/ReviewList";
  */
 export function App() {
   return (
-    <BrowserRouter>
-      <main>
-        <Routes>
-          <Route path="/" element={<ReviewList />} />
-          <Route path="/reviews/new" element={<NewReview />} />
-          <Route path="/reviews/:id" element={<ReviewDetail />} />
-        </Routes>
-      </main>
-    </BrowserRouter>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <main>
+          <Routes>
+            <Route path="/" element={<ReviewList />} />
+            <Route path="/reviews/new" element={<NewReview />} />
+            <Route path="/reviews/:id" element={<ReviewDetail />} />
+          </Routes>
+        </main>
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }

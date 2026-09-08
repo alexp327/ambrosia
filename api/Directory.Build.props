@@ -1,0 +1,19 @@
+<Project>
+
+  <!--
+    Settings every project in the solution shares. They live here rather than in
+    each .csproj so that adding a project cannot quietly opt out of them.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!--
+      The one standard that can enforce itself. A nullability warning left to
+      accumulate is a nullability bug waiting for a null.
+    -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+</Project>

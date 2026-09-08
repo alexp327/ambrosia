@@ -1,4 +1,5 @@
 using Ambrosia.Api.Data;
+using Ambrosia.Api.Models;
 using Npgsql;
 
 namespace Ambrosia.Api.Tests.Harness;

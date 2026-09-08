@@ -1,0 +1,187 @@
+# Coding standards
+
+How code in this repo is written. The *why* lives in `docs/adr/`; this document
+is the day-to-day reference.
+
+The driving principle is **navigability**. These patterns are here so that
+finding code is a matter of pattern rather than search. That makes consistency
+the whole point: a rule applied to four of five endpoints is worse than no rule
+at all, because it teaches you to search anyway.
+
+## Backend
+
+### Layout
+
+```
+Ambrosia.Api/
+├── Features/<Feature>/   one file per use case, plus one endpoint file
+├── Models/               entities and pure domain derivations, no EF Core
+├── Abstractions/         repository interfaces, markers, Result, Error
+├── Repositories/         concrete repositories, shared across slices
+├── Data/                 DbContext, entity configurations, migrations, fixtures
+├── Dispatch/             dispatcher and pipeline behaviours
+├── Startup/
+└── Configuration/
+```
+
+`Models/` and `Abstractions/` depend on nothing outward. Everything else may
+depend on them.
+
+### One file per use case
+
+A use case's file is named for the use case — `CreateReview.cs`, not
+`ReviewCommands.cs` — and holds its request record, its specification, its
+handler, its response record and its validator. Everything the use case touches
+is on one screen.
+
+The feature's endpoint file maps its routes and is called explicitly from
+`Program.cs`. Handlers are found by assembly scan; endpoints never are, because
+the HTTP surface must be readable without running the app.
+
+Two things sit beside the use cases rather than inside one, and nothing else
+may: a **response record every use case of the feature returns**
+(`ReviewResponse`, `ProjectResponse`), and the **errors more than one of them
+returns** (`ReviewErrors`). Four copies of a response record are four places for
+the contract to drift. A response record used by exactly one use case belongs in
+that use case's file.
+
+### Dispatch
+
+Commands and queries both go through the dispatcher, with the same shape. There
+is no "this one's simple enough to do inline" — that exception is the thing
+these rules exist to prevent.
+
+Pipeline behaviours are **validation and logging, and nothing else**. Unhandled
+exceptions belong to ASP.NET's exception handler; do not add a behaviour that
+also maps throws to responses.
+
+### Data access
+
+Handlers never touch `AmbrosiaDbContext`. Reads and writes go through
+`IReviewRepository` / `IProjectRepository`, built on `Ardalis.Specification`.
+
+- Repositories return **entities**. Handlers map to response records in memory.
+- **Projection specifications are forbidden.** No `ISpecification<T, TResult>`.
+- Specifications are declared **in the use-case file** that uses them — one
+  per use case, even where two would read alike. A specification shared across
+  slices grows flags to serve them, and its query stops being on one screen.
+- **Commands perform a single write.** Repository methods commit on call, so a
+  command with two writes has no rollback between them. See ADR-0007.
+- A repository method beyond the Ardalis base set is a smell. Reach for a
+  specification first.
+
+### Domain model
+
+Entities are not property bags. Rules that must always hold live in the entity:
+private setters, and a static factory returning `Result<T>` where construction
+can fail. EF materialises through private setters, which it supports natively.
+
+EF mapping lives in one `IEntityTypeConfiguration<T>` per entity under `Data/`.
+Nothing in `Models/` references EF Core.
+
+Pure derivations over domain data — `DisplayType`, for instance — belong in
+`Models/`, not in the feature that happens to render them.
+
+### Errors
+
+Handlers return `Result<T>` and never reference HTTP types. Expected failure is
+a returned `Error`; exceptions are for the unexpected.
+
+`Error` carries a type, a code, a message and an optional payload. Use the
+payload when the caller needs data to recover — the duplicate-review conflict
+returns the existing Review's id so the reviewer can be taken there. One
+extension method maps a failed result to ProblemDetails.
+
+Validation splits by kind:
+
+| Kind | Example | Where |
+|---|---|---|
+| Shape | Is a rating supplied? | FluentValidation, in the pipeline |
+| Invariant | Is the rating 1–10? | The entity, in `Models/` |
+| Requires I/O | Does the Project exist? | The handler |
+
+**Async validators that hit the database are forbidden.** They are a second,
+invisible handler, and they cannot return the data a recovery path needs.
+
+### C# style
+
+- File-scoped namespaces. `sealed` by default. Records for DTOs.
+- `required` for data that is sourced rather than authored.
+- `CancellationToken` on every async method, passed all the way down.
+- Nullable reference types on. Warnings are errors.
+- XML doc comments explain **why**, not what. The existing codebase does this
+  well; match it. A comment restating the method name is noise, a comment
+  explaining why `FirstReleaseDate` is a string is worth its lines.
+- Shared settings live in `Directory.Build.props`; style lives in
+  `.editorconfig`. Both are checked in.
+
+### API contract
+
+Endpoints declare their success schema with `.Produces<T>()`. Errors are
+uniform ProblemDetails and are not declared per endpoint.
+
+`api/Ambrosia.Api/openapi.json` is generated at build and committed. The app
+writes it itself, from the routes it mapped, under `--write-openapi`. CI fails
+if it is stale — a contract that is not diffable is a contract that drifts.
+
+## Frontend
+
+### Layout
+
+```
+web/src/
+├── features/<feature>/   components, hooks and pure helpers for one feature
+├── lib/                  API client, generated types, shared utilities
+└── main.tsx, App.tsx
+```
+
+The `features/` segment mirrors the API's `Features/`, so both halves of a
+change are found the same way.
+
+### Data fetching
+
+TanStack Query, all of it. Every read is a `useQuery`; every write is a
+`useMutation` that invalidates the queries it affects. Query keys are defined
+in a per-feature factory object, never assembled inline at a call site.
+
+There is no hand-rolled fetching hook. Optimistic updates are deliberately not
+used — a rollback path is not worth maintaining for a single-user app on a
+local network.
+
+### Types
+
+Response types are **generated** from `openapi.json` into `src/lib/api-types.ts`
+by `npm run generate:types`, and committed. Do not hand-write a type that
+mirrors a C# record; a renamed property should break the build, not surface as
+`undefined` at runtime. CI fails if the generated file is stale.
+
+The ProblemDetails error shape is the exception: written by hand exactly once,
+because it is identical for every endpoint.
+
+## Testing
+
+The rules and their reasoning are in ADR-0004 (as amended) and ADR-0005. In
+short, by seam:
+
+| Seam | What it covers |
+|---|---|
+| HTTP, in-process, real Postgres | **Primary.** Every endpoint's behaviour. |
+| Handler with faked repository | Only handlers with ≥2 branches. |
+| Playwright vs. compose stack | Full journeys through Caddy and basic auth. |
+| Vitest on pure modules | Frontend derivations only. |
+
+A good test asserts externally observable behaviour: a status code, a response
+body, what a reviewer sees. It does not assert that a handler was called, that
+a specification was constructed, or that a repository method ran.
+
+The handler seam's two-branch cap is a rule, not a guideline. Without it, fakes
+replace Postgres and real coverage rots.
+
+No component tests. Assertions about markup change whenever the UI does, and
+Playwright already proves the screen works.
+
+Playwright specs run against seeded fixture data and must not assume an empty
+database. `scripts/test-stack.sh` runs them against the stack it already has
+up, before the assertions that deliberately break it, so CI boots the compose
+stack once. Image publishing is gated on that job. `scripts/test-e2e.sh` can
+also boot a stack of its own, for running the journeys alone.

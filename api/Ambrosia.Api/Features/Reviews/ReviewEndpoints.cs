@@ -1,0 +1,78 @@
+using Ambrosia.Api.Abstractions;
+using Ambrosia.Api.Dispatch;
+
+namespace Ambrosia.Api.Features.Reviews;
+
+/// <summary>
+/// The REST surface over Reviews. Every route is one dispatch and one mapping;
+/// nothing decides anything here, because a slice that keeps logic in its
+/// endpoint file is the asymmetry ADR-0006 exists to prevent.
+///
+/// Errors are uniform ProblemDetails and so are not declared per endpoint.
+/// </summary>
+public static class ReviewEndpoints
+{
+    public static void MapReviewEndpoints(this WebApplication app)
+    {
+        app.MapGet("/api/reviews", async (
+                IDispatcher dispatcher,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await dispatcher.SendAsync(new ListReviews(), cancellationToken);
+
+                return result.ToHttp(reviews => Results.Ok(reviews));
+            })
+            .WithName("ListReviews")
+            .Produces<IReadOnlyList<ReviewResponse>>();
+
+        app.MapGet("/api/reviews/{id:guid}", async (
+                Guid id,
+                IDispatcher dispatcher,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await dispatcher.SendAsync(new GetReview(id), cancellationToken);
+
+                return result.ToHttp(review => Results.Ok(review));
+            })
+            .WithName("GetReview")
+            .Produces<ReviewResponse>();
+
+        app.MapPost("/api/reviews", async (
+                CreateReview request,
+                IDispatcher dispatcher,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await dispatcher.SendAsync(request, cancellationToken);
+
+                return result.ToHttp(review =>
+                    Results.Created($"/api/reviews/{review.Id}", review));
+            })
+            .WithName("CreateReview")
+            .Produces<ReviewResponse>(StatusCodes.Status201Created);
+
+        app.MapPatch("/api/reviews/{id:guid}", async (
+                Guid id,
+                UpdateReviewRequest body,
+                IDispatcher dispatcher,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await dispatcher.SendAsync(body.For(id), cancellationToken);
+
+                return result.ToHttp(review => Results.Ok(review));
+            })
+            .WithName("UpdateReview")
+            .Produces<ReviewResponse>();
+
+        app.MapDelete("/api/reviews/{id:guid}", async (
+                Guid id,
+                IDispatcher dispatcher,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await dispatcher.SendAsync(new DeleteReview(id), cancellationToken);
+
+                return result.ToHttp(_ => Results.NoContent());
+            })
+            .WithName("DeleteReview")
+            .Produces(StatusCodes.Status204NoContent);
+    }
+}

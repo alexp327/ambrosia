@@ -1,12 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <!--
+      The committed contract. Generated at build and copied into the source tree
+      so a change to an endpoint shows up as a diff; CI fails when it is stale.
+      The generator names the file after the project, hence the copy.
+    -->
+    <!-- Set to false where the contract is not wanted: the Docker build only
+         needs the app, and the document is committed rather than shipped. -->
+    <GenerateOpenApiDocumentOnBuild Condition=" '$(GenerateOpenApiDocumentOnBuild)' == '' ">true</GenerateOpenApiDocumentOnBuild>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Ardalis.Specification" Version="9.3.1" />
+    <PackageReference Include="Ardalis.Specification.EntityFrameworkCore" Version="9.3.1" />
+    <PackageReference Include="FluentValidation" Version="12.1.1" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.11" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.11">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -15,5 +24,17 @@
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.11" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
   </ItemGroup>
+
+
+  <!--
+    The app writes its own contract, using the routes it actually mapped. The
+    configuration below is placeholder: this run builds the pipeline, writes the
+    file and exits, so nothing connects to a database.
+  -->
+  <Target Name="WriteOpenApiDocument" AfterTargets="Build"
+          Condition=" '$(GenerateOpenApiDocumentOnBuild)' == 'true' ">
+    <Exec Command="dotnet &quot;$(TargetPath)&quot; --write-openapi &quot;$(MSBuildProjectDirectory)/openapi.json&quot;"
+          EnvironmentVariables="ConnectionStrings__Ambrosia=Host=openapi-document-generation;Ambrosia__UserId=00000000-0000-0000-0000-000000000000" />
+  </Target>
 
 </Project>

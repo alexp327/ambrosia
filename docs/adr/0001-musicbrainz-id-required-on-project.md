@@ -1,4 +1,4 @@
-# Every Project must have a MusicBrainz ID
+# ADR-0001: Every Project must have a MusicBrainz ID
 
 A Project's identity is its MusicBrainz release-group MBID: the column is
 non-nullable and uniquely indexed. Music MusicBrainz does not know about
