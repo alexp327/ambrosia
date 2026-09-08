@@ -52,7 +52,7 @@ builder.Services.AddScoped<IReviewRepository, ReviewRepository>();
 builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
 
 // The contract the web app's types are generated from. Written to
-// api/Ambrosia.Api/Ambrosia.Api.json at build and committed, so a change to an
+// api/Ambrosia.Api/openapi.json at build and committed, so a change to an
 // endpoint appears in a diff rather than at runtime.
 builder.Services.AddAmbrosiaOpenApi();
 

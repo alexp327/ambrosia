@@ -21,19 +21,15 @@ public static class ErrorResults
     {
         // Nothing to say: a 404 body would only repeat the URL.
         ErrorType.NotFound => Results.NotFound(),
-        _ => Results.Problem(
-            detail: error.Message,
-            statusCode: StatusFor(error.Type),
-            // The payload is what makes an Error worth more than an exception:
-            // the duplicate-review conflict names the Review to go to instead.
-            extensions: error.Payload is null ? null : new Dictionary<string, object?>(error.Payload)),
+        ErrorType.Validation => Problem(error, StatusCodes.Status400BadRequest),
+        ErrorType.Conflict => Problem(error, StatusCodes.Status409Conflict),
+        _ => Problem(error, StatusCodes.Status500InternalServerError),
     };
 
-    private static int StatusFor(ErrorType type) => type switch
-    {
-        ErrorType.NotFound => StatusCodes.Status404NotFound,
-        ErrorType.Validation => StatusCodes.Status400BadRequest,
-        ErrorType.Conflict => StatusCodes.Status409Conflict,
-        _ => StatusCodes.Status500InternalServerError,
-    };
+    private static IResult Problem(Error error, int statusCode) => Results.Problem(
+        detail: error.Message,
+        statusCode: statusCode,
+        // The payload is what makes an Error worth more than an exception: the
+        // duplicate-review conflict names the Review to go to instead.
+        extensions: error.Payload is null ? null : new Dictionary<string, object?>(error.Payload));
 }

@@ -35,6 +35,9 @@ HASH="$(hash_password "$PASSWORD")"
 cat > "$ENV_FILE" <<ENV
 POSTGRES_PASSWORD=stack-test-password
 AMBROSIA_USER_ID=11111111-2222-3333-4444-555555555555
+# The browser journeys below are written against these rows rather than an
+# empty database.
+AMBROSIA_SEED_FIXTURES=true
 AMBROSIA_BASIC_AUTH_USER=${USER_NAME}
 AMBROSIA_BASIC_AUTH_HASH=${HASH}
 AMBROSIA_SITE_ADDRESS=
@@ -97,6 +100,13 @@ pass "authenticated request reaches the SPA"
 code="$(curl -s -o /dev/null -w '%{http_code}' -u "${USER_NAME}:${PASSWORD}" "$BASE/api/health")"
 [[ "$code" == "200" ]] || fail "API health through Caddy returned $code"
 pass "API routes reach the API"
+
+# Before anything below breaks this stack on purpose, and while it is the
+# stack a reviewer would actually use. Running here rather than in a job of
+# their own is what keeps the compose stack booting once.
+echo "==> End-to-end journeys through the browser"
+E2E_BASE_URL="$BASE" E2E_USER="$USER_NAME" E2E_PASSWORD="$PASSWORD" \
+  ./scripts/test-e2e.sh || fail "the end-to-end journeys did not pass"
 
 echo "==> Postgres data survives a restart"
 compose exec -T db psql -U ambrosia -d ambrosia -c \

@@ -1,5 +1,7 @@
 using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Configuration;
+using Ambrosia.Api.Models;
+using Ardalis.Specification;
 
 namespace Ambrosia.Api.Features.Reviews;
 
@@ -9,6 +11,16 @@ namespace Ambrosia.Api.Features.Reviews;
 /// </summary>
 public sealed record DeleteReview(Guid Id) : ICommand<Nothing>;
 
+/// <summary>
+/// Tracked, and without the Project: a Review being deleted has nothing to
+/// render, and loading the Project would only be work to throw away.
+/// </summary>
+internal sealed class ReviewToDelete : Specification<Review>
+{
+    public ReviewToDelete(Guid id, Guid userId) =>
+        Query.Where(r => r.Id == id && r.UserId == userId);
+}
+
 public sealed class DeleteReviewHandler(IReviewRepository reviews, AmbrosiaOptions options)
     : IHandler<DeleteReview, Nothing>
 {
@@ -17,8 +29,7 @@ public sealed class DeleteReviewHandler(IReviewRepository reviews, AmbrosiaOptio
         CancellationToken cancellationToken)
     {
         var review = await reviews.FirstOrDefaultAsync(
-            new ReviewByIdForUser(request.Id, options.UserId, withProject: false, tracked: true),
-            cancellationToken);
+            new ReviewToDelete(request.Id, options.UserId), cancellationToken);
 
         if (review is null)
         {

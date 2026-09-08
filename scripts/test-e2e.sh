@@ -3,15 +3,30 @@
 # frontend and a real Postgres seeded with fixtures. Everything below the
 # browser is the artifact that ships, which is the whole reason this exists.
 #
-# Runs as a step of the same CI job as test-stack.sh, on the same runner and the
-# same image cache. It brings up its own stack because test-stack.sh deliberately
-# breaks the one it built as its last assertion.
+# Called with E2E_BASE_URL already set — which is how test-stack.sh calls it, and
+# how CI reaches it — this drives the stack that is already up, so the compose
+# stack is built and booted exactly once per run. Called with nothing set, it
+# brings up a stack of its own, so the journeys can be run on their own.
 set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+run_specs() {
+  cd web
+  [[ -d node_modules ]] || npm ci
+  E2E_BASE_URL="$1" E2E_USER="$2" E2E_PASSWORD="$3" npx playwright test "${@:4}"
+}
+
+if [[ -n "${E2E_BASE_URL:-}" ]]; then
+  echo "==> Running the end-to-end journeys against ${E2E_BASE_URL}"
+  run_specs "$E2E_BASE_URL" "${E2E_USER:?E2E_USER is required}" "${E2E_PASSWORD:?E2E_PASSWORD is required}" "$@"
+  echo
+  echo "End-to-end journeys passed."
+  exit 0
+fi
 
 # shellcheck source=lib/credentials.sh
 source "$(dirname "$0")/lib/credentials.sh"
-
-cd "$(dirname "$0")/.."
 
 PROJECT="ambrosia-e2e"
 PORT="${E2E_PORT:-18081}"
@@ -55,12 +70,7 @@ echo "==> Building and starting the stack"
 compose up -d --build --wait --wait-timeout 300 || fail "stack did not come up healthy"
 
 echo "==> Running the end-to-end journeys"
-cd web
-[[ -d node_modules ]] || npm ci
-E2E_BASE_URL="http://localhost:${PORT}" \
-E2E_USER="${USER_NAME}" \
-E2E_PASSWORD="${PASSWORD}" \
-  npx playwright test "$@"
+run_specs "http://localhost:${PORT}" "$USER_NAME" "$PASSWORD" "$@"
 
 echo
 echo "End-to-end journeys passed."

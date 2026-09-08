@@ -13,21 +13,14 @@ public sealed record GetReview(Guid Id) : IQuery<ReviewResponse>;
 /// forbidden: this API has no notion of another user to refuse on behalf of,
 /// and saying "forbidden" would disclose that the Review exists.
 /// </summary>
-internal sealed class ReviewByIdForUser : Specification<Review>
+internal sealed class ReviewToRead : Specification<Review>
 {
-    public ReviewByIdForUser(Guid id, Guid userId, bool withProject = true, bool tracked = false)
+    public ReviewToRead(Guid id, Guid userId)
     {
         Query.Where(r => r.Id == id && r.UserId == userId);
-
-        if (withProject)
-        {
-            Query.Include(r => r.Project);
-        }
-
-        if (!tracked)
-        {
-            Query.AsNoTracking();
-        }
+        // The screen shows the Project alongside the Review.
+        Query.Include(r => r.Project);
+        Query.AsNoTracking();
     }
 }
 
@@ -39,7 +32,7 @@ public sealed class GetReviewHandler(IReviewRepository reviews, AmbrosiaOptions 
         CancellationToken cancellationToken)
     {
         var review = await reviews.FirstOrDefaultAsync(
-            new ReviewByIdForUser(request.Id, options.UserId), cancellationToken);
+            new ReviewToRead(request.Id, options.UserId), cancellationToken);
 
         return review is null
             ? ReviewErrors.NotFound

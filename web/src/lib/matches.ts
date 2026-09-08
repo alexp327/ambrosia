@@ -1,4 +1,4 @@
-import type { Project } from "../../lib/api";
+import type { Project } from "./api";
 
 /**
  * The one way this app searches: a case-insensitive substring across artist

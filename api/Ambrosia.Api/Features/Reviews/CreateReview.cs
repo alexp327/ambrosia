@@ -31,9 +31,10 @@ public sealed class CreateReviewValidator : AbstractValidator<CreateReview>
 {
     public CreateReviewValidator()
     {
-        RuleFor(request => request.ProjectId).NotEmpty();
-        // The columns these land in are bounded, so an absurd value is rejected
-        // with a message rather than by the database with a 500.
+        // The column this lands in is bounded, so an absurd value is rejected
+        // with a message rather than by the database with a 500. Whether the
+        // Project exists is not here: that needs the database, and the handler
+        // is the only place that can answer it. ADR-0008.
         RuleFor(request => request.Recommender).MaximumLength(200);
     }
 }
@@ -67,6 +68,27 @@ public sealed class CreateReviewHandler(
         CreateReview request,
         CancellationToken cancellationToken)
     {
+        // Built first, so an out-of-range rating is rejected before anything is
+        // looked up: a bad rating is a bad rating whether or not the Project
+        // exists or has been reviewed already.
+        var review = Review.Create(
+            Guid.NewGuid(),
+            // Never from the client: the identity is configuration.
+            options.UserId,
+            request.ProjectId,
+            request.Rating,
+            request.Notes,
+            request.Highlights,
+            request.Recommender,
+            request.DateReviewed,
+            request.OwnsVinyl,
+            request.NeedsReduxReview);
+
+        if (!review.IsSuccess)
+        {
+            return review.Error;
+        }
+
         var project = await projects.FirstOrDefaultAsync(
             new ProjectById(request.ProjectId), cancellationToken);
 
@@ -88,24 +110,6 @@ public sealed class CreateReviewHandler(
                 "review.already_reviewed",
                 $"You have already reviewed {project.Title}.",
                 new Dictionary<string, object?> { ["existingReviewId"] = existing.Id });
-        }
-
-        var review = Review.Create(
-            Guid.NewGuid(),
-            // Never from the client: the identity is configuration.
-            options.UserId,
-            request.ProjectId,
-            request.Rating,
-            request.Notes,
-            request.Highlights,
-            request.Recommender,
-            request.DateReviewed,
-            request.OwnsVinyl,
-            request.NeedsReduxReview);
-
-        if (!review.IsSuccess)
-        {
-            return review.Error;
         }
 
         // The single write this command performs. ADR-0007.

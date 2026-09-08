@@ -4,7 +4,7 @@ import { useProjects } from "../projects/queries";
 import type { Project } from "../../lib/api";
 import { AlreadyReviewedError } from "../../lib/problem";
 import { releaseYear } from "./format";
-import { matchesText } from "./matches";
+import { matchesText } from "../../lib/matches";
 import { useCreateReview } from "./queries";
 import { ReviewForm } from "./ReviewForm";
 import { emptyReview } from "./values";

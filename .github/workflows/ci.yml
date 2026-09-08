@@ -79,12 +79,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # Health, basic auth, isolation, persistence, and a failing migration —
-      # the things an in-process test cannot reach. Runs on the runner, never
-      # on the VM.
-      - name: Full compose stack
-        run: ./scripts/test-stack.sh
-
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -97,11 +91,12 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
 
-      # The journeys a reviewer performs, through Caddy and basic auth against
-      # the built frontend. Publishing is gated on this job, so a broken journey
-      # cannot reach production.
-      - name: End-to-end journeys
-        run: ./scripts/test-e2e.sh
+      # Health, basic auth, isolation, persistence and a failing migration, plus
+      # the browser journeys through Caddy against the built frontend — one
+      # script, so the compose stack is built and booted once. Publishing is
+      # gated on this job, so a broken journey cannot reach production.
+      - name: Full compose stack
+        run: ./scripts/test-stack.sh
 
       - name: Upload Playwright artifacts
         if: failure()

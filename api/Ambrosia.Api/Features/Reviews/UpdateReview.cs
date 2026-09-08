@@ -1,5 +1,7 @@
 using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Configuration;
+using Ambrosia.Api.Models;
+using Ardalis.Specification;
 using FluentValidation;
 
 namespace Ambrosia.Api.Features.Reviews;
@@ -42,6 +44,20 @@ public sealed class UpdateReviewValidator : AbstractValidator<UpdateReview>
         RuleFor(request => request.Recommender).MaximumLength(200);
 }
 
+/// <summary>
+/// Tracked, because this Review is about to be written, and with its Project,
+/// because the response carries it. Scoped by user as well as id: someone
+/// else's Review is not found rather than forbidden.
+/// </summary>
+internal sealed class ReviewToRevise : Specification<Review>
+{
+    public ReviewToRevise(Guid id, Guid userId)
+    {
+        Query.Where(r => r.Id == id && r.UserId == userId);
+        Query.Include(r => r.Project);
+    }
+}
+
 public sealed class UpdateReviewHandler(IReviewRepository reviews, AmbrosiaOptions options)
     : IHandler<UpdateReview, ReviewResponse>
 {
@@ -50,7 +66,7 @@ public sealed class UpdateReviewHandler(IReviewRepository reviews, AmbrosiaOptio
         CancellationToken cancellationToken)
     {
         var review = await reviews.FirstOrDefaultAsync(
-            new ReviewByIdForUser(request.Id, options.UserId, tracked: true), cancellationToken);
+            new ReviewToRevise(request.Id, options.UserId), cancellationToken);
 
         if (review is null)
         {

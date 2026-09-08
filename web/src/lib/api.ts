@@ -15,6 +15,9 @@ export type Review = components["schemas"]["ReviewResponse"];
  */
 export type ReviewEdit = Partial<components["schemas"]["UpdateReviewRequest"]>;
 
+/** Everything a new Review needs, minus the Project the caller picked. */
+export type NewReview = Omit<components["schemas"]["CreateReview"], "projectId">;
+
 /**
  * The API is same-origin: Caddy proxies /api to the API and everything else to
  * the nginx that serves this SPA, and `npm run dev` proxies the same path.
@@ -32,10 +35,7 @@ export async function fetchProjects(signal?: AbortSignal): Promise<Project[]> {
   return await request<Project[]>("/api/projects", { signal });
 }
 
-export async function createReview(
-  projectId: string,
-  review: Required<ReviewEdit>,
-): Promise<Review> {
+export async function createReview(projectId: string, review: NewReview): Promise<Review> {
   return await request<Review>("/api/reviews", {
     method: "POST",
     headers: { "content-type": "application/json" },

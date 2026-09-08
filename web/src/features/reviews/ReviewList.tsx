@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { matchesText } from "./matches";
+import { matchesText } from "../../lib/matches";
 import { useReviews } from "./queries";
 import { ReviewRow } from "./ReviewRow";
 

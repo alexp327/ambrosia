@@ -38,6 +38,13 @@ The feature's endpoint file maps its routes and is called explicitly from
 `Program.cs`. Handlers are found by assembly scan; endpoints never are, because
 the HTTP surface must be readable without running the app.
 
+Two things sit beside the use cases rather than inside one, and nothing else
+may: a **response record every use case of the feature returns**
+(`ReviewResponse`, `ProjectResponse`), and the **errors more than one of them
+returns** (`ReviewErrors`). Four copies of a response record are four places for
+the contract to drift. A response record used by exactly one use case belongs in
+that use case's file.
+
 ### Dispatch
 
 Commands and queries both go through the dispatcher, with the same shape. There
@@ -55,7 +62,9 @@ Handlers never touch `AmbrosiaDbContext`. Reads and writes go through
 
 - Repositories return **entities**. Handlers map to response records in memory.
 - **Projection specifications are forbidden.** No `ISpecification<T, TResult>`.
-- Specifications are declared **in the use-case file** that uses them.
+- Specifications are declared **in the use-case file** that uses them — one
+  per use case, even where two would read alike. A specification shared across
+  slices grows flags to serve them, and its query stops being on one screen.
 - **Commands perform a single write.** Repository methods commit on call, so a
   command with two writes has no rollback between them. See ADR-0007.
 - A repository method beyond the Ardalis base set is a smell. Reach for a
@@ -172,7 +181,7 @@ No component tests. Assertions about markup change whenever the UI does, and
 Playwright already proves the screen works.
 
 Playwright specs run against seeded fixture data and must not assume an empty
-database. They run as steps of the existing CI stack job — same runner, same
-image cache — rather than a job of their own, and image publishing is gated on
-them. `scripts/test-e2e.sh` brings up its own stack because `test-stack.sh`
-deliberately breaks the one it built as its final assertion.
+database. `scripts/test-stack.sh` runs them against the stack it already has
+up, before the assertions that deliberately break it, so CI boots the compose
+stack once. Image publishing is gated on that job. `scripts/test-e2e.sh` can
+also boot a stack of its own, for running the journeys alone.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Project } from "../../lib/api";
+import type { Project } from "./api";
 import { matchesText } from "./matches";
 
 const illmatic = {
