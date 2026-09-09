@@ -32,9 +32,9 @@ public sealed class Review
     public Guid ProjectId { get; private set; }
 
     /// <summary>
-    /// Populated only by a read that asked for it. A Review loaded to be
-    /// written does not need its Project, and attaching an untracked one would
-    /// make EF try to insert it again.
+    /// Populated by a read that asked for it, or by the factory below when the
+    /// Project is new. Attaching an untracked Project that already exists would
+    /// make EF try to insert it again, so it is set in that one case only.
     /// </summary>
     public Project Project { get; private set; } = null!;
 
@@ -89,6 +89,40 @@ public sealed class Review
             OwnsVinyl = ownsVinyl,
             NeedsReduxReview = needsReduxReview,
         };
+    }
+
+    /// <summary>
+    /// A Review of a Project, given the Project itself.
+    ///
+    /// When the Project is new it rides along on the navigation, so that adding
+    /// the Review inserts both in one write — ADR-0007 allows a command exactly
+    /// one, and a Project with no Review is not a state this application has any
+    /// way to reach. When it is not, only its identifier is taken: the row was
+    /// read untracked, and attaching it would ask EF to insert it again.
+    /// </summary>
+    public static Result<Review> Create(
+        Guid id,
+        Guid userId,
+        Project project,
+        int rating,
+        string? notes,
+        string? highlights,
+        string? recommender,
+        DateOnly dateReviewed,
+        bool ownsVinyl,
+        bool needsReduxReview,
+        bool projectIsNew)
+    {
+        var review = Create(
+            id, userId, project.Id, rating, notes, highlights, recommender,
+            dateReviewed, ownsVinyl, needsReduxReview);
+
+        if (review.IsSuccess && projectIsNew)
+        {
+            review.Value.Project = project;
+        }
+
+        return review;
     }
 
     /// <summary>

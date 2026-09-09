@@ -48,7 +48,7 @@ Two tables. UUID primary keys throughout.
 | `secondary_types` | text[] — MusicBrainz values (Mixtape/Street, Live, …) |
 | `first_release_date` | text — MusicBrainz `first-release-date`, which is partial: `1994`, `1994-09` and `1994-09-13` are all valid and the precision is kept |
 | `genres` | text[] |
-| `cover_art_url` | text, nullable — null until the catalogue spec fetches art; a Project without it still has to render |
+| `cover_art_url` | text, nullable — resolved once when the Project is first saved; a Project without it still has to render |
 
 The single type a user sees is **derived** from `primary_type` +
 `secondary_types` in code, not stored. Raw values are kept so the derivation
@@ -94,7 +94,7 @@ One repo. Not two — a change touching schema, endpoint, and form must be one P
 
 ```
 api/          .NET 10 Web API + integration tests
-api/tools/    one-off importer (never shipped in the app)
+tools/        one-off importer (its own solution, never shipped in the app)
 web/          React SPA
 infra/        Caddyfile, deploy script, setup wizard
 scripts/      local env generation, stack test, image smoke test
@@ -110,13 +110,18 @@ must never mention MusicBrainz.** See ADR-0002.
 
 ```csharp
 public interface IProjectCatalog {
-    Task<IReadOnlyList<ProjectCandidate>> SearchAsync(string query, CancellationToken ct);
-    Task<ProjectCandidate?> GetAsync(Guid musicBrainzId, CancellationToken ct);
+    Task<Result<IReadOnlyList<ProjectCandidate>>> SearchAsync(string query, CancellationToken ct);
+    Task<Result<ProjectCandidate?>> LookupAsync(Guid musicBrainzId, CancellationToken ct);
 }
 ```
 
-The API implementation must send a contact-bearing User-Agent, stay at ~1
-req/sec, retry 503s with backoff, and cache responses.
+An outage is a returned failure rather than an exception, because it happens
+often enough to be part of the contract. The implementation sends a
+contact-bearing User-Agent, stays at ~1 req/sec, retries 503s with backoff and
+caches responses; retrying and pacing are handlers on its HTTP client, so no
+implementation can forget them. Which implementation answers is configuration —
+`Ambrosia__Catalog__Source`, `musicbrainz` or `fixture` — and every stack under
+test uses the fixture one. ADR-0009.
 
 ### Auth
 
@@ -233,7 +238,8 @@ No React component tests in MVP: low value, high churn.
 
 ## The import
 
-A one-off script in `api/tools/`, run from a laptop. Never shipped in the app.
+A one-off tool in `tools/Ambrosia.Import/`, run from a laptop — see its README
+for the columns it reads and the two commands. Never shipped in the app.
 No upload UI, no match-review screen, no re-import path.
 
 - **Pass 1** — for each spreadsheet row, query MusicBrainz. Auto-match on
@@ -241,7 +247,9 @@ No upload UI, no match-review screen, no re-import path.
   `unmatched.csv`.
 - **Manual** — fill MBIDs into `unmatched.csv` by hand via the MusicBrainz web
   UI. Rows left blank are dropped.
-- **Pass 2** — import both files.
+- **Pass 2** — import both files, writing through the HTTP API rather than the
+  database, so there is exactly one write path into the data. Safe to re-run:
+  rows already imported come back as "already present".
 
 Expect ~20% to need manual attention. Budget an evening.
 

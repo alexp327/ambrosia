@@ -38,6 +38,9 @@ AMBROSIA_USER_ID=11111111-2222-3333-4444-555555555555
 # The browser journeys below are written against these rows rather than an
 # empty database.
 AMBROSIA_SEED_FIXTURES=true
+# Never MusicBrainz: a suite that depends on a service failing one call in four
+# is a suite that fails at random. ADR-0009.
+AMBROSIA_CATALOG_SOURCE=fixture
 AMBROSIA_BASIC_AUTH_USER=${USER_NAME}
 AMBROSIA_BASIC_AUTH_HASH=${HASH}
 AMBROSIA_SITE_ADDRESS=

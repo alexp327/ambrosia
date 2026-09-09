@@ -28,6 +28,37 @@ public static class AmbrosiaConfiguration
         return new AmbrosiaOptions { UserId = userId };
     }
 
+    /// <summary>
+    /// How the outbound services are reached. Every value has a working default,
+    /// because a deployment that forgot to configure search should still serve
+    /// the reviews it already has. The one thing checked is that the application
+    /// still identifies itself: a blank user agent gets the deployment blocked
+    /// by MusicBrainz, which is a failure worth catching at startup.
+    /// </summary>
+    public static CatalogOptions ReadCatalogOptions(IConfiguration configuration)
+    {
+        var options = configuration.GetSection(CatalogOptions.SectionName).Get<CatalogOptions>()
+            ?? new CatalogOptions();
+
+        if (string.IsNullOrWhiteSpace(options.UserAgent))
+        {
+            throw new InvalidOperationException(
+                $"Configuration '{CatalogOptions.SectionName}:UserAgent' must identify this "
+                + "application with contact information, and was set to nothing.");
+        }
+
+        if (!string.Equals(options.Source, CatalogOptions.MusicBrainzSource, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(options.Source, CatalogOptions.FixtureSource, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"Configuration '{CatalogOptions.SectionName}:Source' must be "
+                + $"'{CatalogOptions.MusicBrainzSource}' or '{CatalogOptions.FixtureSource}'; "
+                + $"got '{options.Source}'.");
+        }
+
+        return options;
+    }
+
     public static string ReadConnectionString(IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString(ConnectionStringName);

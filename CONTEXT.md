@@ -29,6 +29,16 @@ person sees ("Mixtape") is derived from both.
   not the pressing.
 - **Not** a track or recording. Ambrosia has no track-level entity.
 
+### Candidate
+
+A release-group the **catalogue** offered in answer to a search, in this
+application's own shape. Not yet a Project: it becomes one — a row this
+application owns — at the moment a reviewer saves a Review of it, and its
+facts are copied across then and never re-fetched.
+
+The **catalogue** is whatever answers searches. Today it is the MusicBrainz web
+API; the word exists so that nothing outside one folder has to say so.
+
 ### Review
 
 One person's recorded judgment of a Project. Authored entirely by the user:

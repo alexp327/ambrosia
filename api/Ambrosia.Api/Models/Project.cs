@@ -1,10 +1,10 @@
 namespace Ambrosia.Api.Models;
 
 /// <summary>
-/// A released body of recorded music, as MusicBrainz describes it. Every field
-/// here is sourced and never authored by a user, which is why this spec has no
-/// creation path: the MusicBrainz identifier is mandatory (ADR-0001), so
-/// Projects arrive from tests and fixtures until the catalogue spec lands.
+/// A released body of recorded music, as the catalogue describes it. Every field
+/// here is sourced and never authored by a user, which is why the only way to
+/// make one is <see cref="From"/>: a Project is a candidate a reviewer picked,
+/// copied onto a row this application owns at the moment they saved.
 /// </summary>
 public sealed class Project
 {
@@ -51,8 +51,9 @@ public sealed class Project
     public List<string> Genres { get; private set; } = [];
 
     /// <summary>
-    /// Null until the catalogue spec fetches cover art. A row for a Project
-    /// without one still has to render, so nothing may treat this as present.
+    /// Null where the artwork service had nothing, or was down when this Project
+    /// was saved. A row without one still has to render, so nothing may treat
+    /// this as present.
     /// </summary>
     public string? CoverArtUrl { get; private set; }
 
@@ -90,4 +91,21 @@ public sealed class Project
             Genres = genres,
             CoverArtUrl = coverArtUrl,
         };
+
+    /// <summary>
+    /// The denormalisation ADR-0002 is built on: the picked candidate's fields
+    /// are copied here once, at save time, and every later read is served from
+    /// this row. That is what makes reading and editing survive a catalogue
+    /// outage.
+    /// </summary>
+    public static Project From(ProjectCandidate candidate, string? coverArtUrl) => Create(
+        Guid.NewGuid(),
+        candidate.MusicBrainzId,
+        candidate.Artist,
+        candidate.Title,
+        candidate.PrimaryType,
+        [.. candidate.SecondaryTypes],
+        candidate.FirstReleaseDate,
+        [.. candidate.Genres],
+        coverArtUrl);
 }

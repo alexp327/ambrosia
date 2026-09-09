@@ -5,12 +5,22 @@
     "version": "1.0.0"
   },
   "paths": {
-    "/api/projects": {
+    "/api/projects/search": {
       "get": {
         "tags": [
           "Ambrosia.Api"
         ],
-        "operationId": "ListProjects",
+        "operationId": "SearchProjects",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -19,7 +29,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ProjectResponse"
+                    "$ref": "#/components/schemas/ProjectCandidateResponse"
                   }
                 }
               }
@@ -176,7 +186,7 @@
     "schemas": {
       "CreateReview": {
         "required": [
-          "projectId",
+          "project",
           "rating",
           "notes",
           "highlights",
@@ -187,9 +197,8 @@
         ],
         "type": "object",
         "properties": {
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
+          "project": {
+            "$ref": "#/components/schemas/ReviewedProject"
           },
           "rating": {
             "type": "integer",
@@ -222,6 +231,69 @@
           },
           "needsReduxReview": {
             "type": "boolean"
+          }
+        }
+      },
+      "ProjectCandidateResponse": {
+        "required": [
+          "musicBrainzId",
+          "artist",
+          "title",
+          "type",
+          "primaryType",
+          "secondaryTypes",
+          "firstReleaseDate",
+          "genres",
+          "existingReviewId"
+        ],
+        "type": "object",
+        "properties": {
+          "musicBrainzId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "primaryType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "secondaryTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "firstReleaseDate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "existingReviewId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -289,6 +361,60 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ReviewedProject": {
+        "required": [
+          "musicBrainzId",
+          "artist",
+          "title",
+          "primaryType",
+          "secondaryTypes",
+          "firstReleaseDate",
+          "genres"
+        ],
+        "type": "object",
+        "properties": {
+          "musicBrainzId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "primaryType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "secondaryTypes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "firstReleaseDate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "genres": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

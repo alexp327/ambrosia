@@ -10,6 +10,12 @@ public enum ErrorType
     NotFound,
     Validation,
     Conflict,
+    /// <summary>
+    /// A service this application depends on is not answering. Distinct from
+    /// <see cref="Unexpected"/> because it is transient and the reviewer should
+    /// be told to try again rather than told the app is broken.
+    /// </summary>
+    Unavailable,
     Unexpected,
 }
 
@@ -52,6 +58,14 @@ public sealed record Error(
             code,
             message,
             new Dictionary<string, object?> { ["errors"] = errorsByField });
+
+    /// <summary>
+    /// An upstream outage. Expected often enough to be part of the catalogue's
+    /// contract rather than an exception: ADR-0002 measured roughly one search
+    /// in four failing.
+    /// </summary>
+    public static Error Unavailable(string code, string message) =>
+        new(ErrorType.Unavailable, code, message);
 
     public static Error Conflict(
         string code,

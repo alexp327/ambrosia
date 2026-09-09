@@ -1,9 +1,10 @@
 import type { Project } from "./api";
 
 /**
- * The one way this app searches: a case-insensitive substring across artist
- * and title. Used by the Review list and by the Project chooser, which both
- * hold everything in memory already.
+ * How the Review list filters: a case-insensitive substring across artist and
+ * title, in the browser, because the list is already there in full. The Project
+ * chooser does not use it — searching the catalogue is the API's job, and the
+ * browser never holds the catalogue.
  */
 export function matchesText(project: Project, text: string): boolean {
   const needle = text.trim().toLowerCase();

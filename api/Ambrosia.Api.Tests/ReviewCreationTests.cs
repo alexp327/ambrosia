@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Data;
+using Ambrosia.Api.Models;
 using Ambrosia.Api.Tests.Harness;
 
 namespace Ambrosia.Api.Tests;
@@ -12,28 +14,18 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     private static readonly Guid UserId = Guid.Parse(AmbrosiaApiFactory.DefaultUserId);
     private const string SomeoneElse = "7c9e4a11-0000-4000-8000-000000000abc";
 
-    private readonly List<AmbrosiaApiFactory> _factories = [];
+    /// <summary>The candidate no fixture Project exists for, so saving creates one.</summary>
+    private static readonly ProjectCandidate Fresh = FakeCatalog.Unreviewed;
 
-    private static object AReviewOf(Guid projectId) => new
-    {
-        projectId,
-        rating = 8,
-        notes = "Everything I thought about it.",
-        highlights = "The closing track",
-        recommender = "A friend",
-        dateReviewed = "2026-03-04",
-        ownsVinyl = true,
-        needsReduxReview = true,
-    };
+    private readonly List<AmbrosiaApiFactory> _factories = [];
 
     [Fact]
     public async Task Read_a_created_review_back_with_every_field_intact()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        await ProjectSeed.InsertAsync(connectionString, FixtureData.Projects[0]);
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
 
-        var created = await client.PostAsJsonAsync("/api/reviews", AReviewOf(FixtureData.Projects[0].Id));
+        var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
 
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
@@ -46,19 +38,117 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         Assert.Equal("2026-03-04", review.GetProperty("dateReviewed").GetString());
         Assert.True(review.GetProperty("ownsVinyl").GetBoolean());
         Assert.True(review.GetProperty("needsReduxReview").GetBoolean());
+    }
+
+    /// <summary>
+    /// The denormalisation ADR-0002 rests on: what the catalogue said at search
+    /// time is now this application's own, and a later read never asks again.
+    /// </summary>
+    [Fact]
+    public async Task Store_the_picked_candidate_as_a_project_of_our_own()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
+
+        created.EnsureSuccessStatusCode();
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var project = (await client.GetFromJsonAsync<JsonElement>($"/api/reviews/{id}")).GetProperty("project");
+        Assert.Equal(Fresh.MusicBrainzId, project.GetProperty("musicBrainzId").GetGuid());
+        Assert.Equal(Fresh.Artist, project.GetProperty("artist").GetString());
+        Assert.Equal(Fresh.Title, project.GetProperty("title").GetString());
+        Assert.Equal(Fresh.PrimaryType, project.GetProperty("type").GetString());
+        Assert.Equal(Fresh.FirstReleaseDate, project.GetProperty("firstReleaseDate").GetString());
         Assert.Equal(
-            FixtureData.Projects[0].Title,
-            review.GetProperty("project").GetProperty("title").GetString());
+            Fresh.Genres,
+            project.GetProperty("genres").EnumerateArray().Select(genre => genre.GetString()!).ToArray());
+    }
+
+    /// <summary>
+    /// A Project is identified by its MusicBrainz identifier (ADR-0001), so the
+    /// second person to review the same candidate reviews the same Project row.
+    /// </summary>
+    [Fact]
+    public async Task Reuse_the_project_when_the_candidate_has_been_reviewed_before()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var mine = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var theirs = Client(connectionString, SomeoneElse);
+
+        var first = await mine.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
+        var second = await theirs.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
+
+        first.EnsureSuccessStatusCode();
+        second.EnsureSuccessStatusCode();
+
+        Assert.Equal(await ProjectIdOf(first), await ProjectIdOf(second));
+    }
+
+    /// <summary>
+    /// Cover art is fetched once, when the Project is first saved, so no read
+    /// ever waits on the archive.
+    /// </summary>
+    [Fact]
+    public async Task Store_the_cover_art_the_archive_had_when_the_project_was_saved()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        var art = new FakeCoverArtSource
+        {
+            Art = { [Fresh.MusicBrainzId] = "https://coverartarchive.example/front-250.jpg" },
+        };
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId, coverArt: art);
+
+        var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
+
+        created.EnsureSuccessStatusCode();
+        var project = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("project");
+        Assert.Equal(
+            "https://coverartarchive.example/front-250.jpg",
+            project.GetProperty("coverArtUrl").GetString());
+    }
+
+    [Fact]
+    public async Task Save_a_review_of_a_project_the_archive_has_no_art_for()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var project = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("project");
+        Assert.Equal(JsonValueKind.Null, project.GetProperty("coverArtUrl").ValueKind);
+    }
+
+    /// <summary>
+    /// Artwork is decoration. Its service failing must cost a grey tile, never
+    /// the Review the reviewer just wrote. ADR-0009.
+    /// </summary>
+    [Fact]
+    public async Task Save_a_review_while_the_cover_art_service_is_failing()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(
+            connectionString,
+            AmbrosiaApiFactory.DefaultUserId,
+            coverArt: new FakeCoverArtSource { Failing = true });
+
+        var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var project = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("project");
+        Assert.Equal(JsonValueKind.Null, project.GetProperty("coverArtUrl").ValueKind);
     }
 
     [Fact]
     public async Task Show_a_created_review_in_the_list_straight_away()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        await ProjectSeed.InsertAsync(connectionString, FixtureData.Projects[0]);
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
 
-        await client.PostAsJsonAsync("/api/reviews", AReviewOf(FixtureData.Projects[0].Id));
+        await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
 
         var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
         Assert.Single(reviews!);
@@ -72,7 +162,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         var alreadyReviewed = FixtureData.ReviewsFor(UserId)[0];
 
         var response = await client.PostAsJsonAsync(
-            "/api/reviews", AReviewOf(FixtureData.Projects[0].Id));
+            "/api/reviews", NewReview.Of(FakeCatalog.FixtureCandidates[0]));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
 
@@ -87,7 +177,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         using var someoneElse = Client(connectionString, SomeoneElse);
 
         var response = await someoneElse.PostAsJsonAsync(
-            "/api/reviews", AReviewOf(FixtureData.Projects[0].Id));
+            "/api/reviews", NewReview.Of(FakeCatalog.FixtureCandidates[0]));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
@@ -103,13 +193,12 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task Ignore_a_user_identifier_sent_by_the_client()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        await ProjectSeed.InsertAsync(connectionString, FixtureData.Projects[0]);
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
 
         var response = await client.PostAsJsonAsync("/api/reviews", new
         {
             userId = SomeoneElse,
-            projectId = FixtureData.Projects[0].Id,
+            project = NewReview.Project(Fresh),
             rating = 5,
             dateReviewed = "2026-03-04",
         });
@@ -127,13 +216,30 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task Reject_a_rating_outside_one_to_ten_and_persist_nothing(int rating)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        await ProjectSeed.InsertAsync(connectionString, FixtureData.Projects[0]);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var response = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh, rating));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        Assert.Empty(reviews!);
+    }
+
+    /// <summary>
+    /// ADR-0001: a work the catalogue does not know about cannot be a Project,
+    /// so there is no way to review one by typing its metadata.
+    /// </summary>
+    [Fact]
+    public async Task Refuse_a_review_of_a_project_with_no_musicbrainz_identifier()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
 
         var response = await client.PostAsJsonAsync("/api/reviews", new
         {
-            projectId = FixtureData.Projects[0].Id,
-            rating,
+            project = new { musicBrainzId = Guid.Empty, artist = "Someone", title = "Something" },
+            rating = 5,
             dateReviewed = "2026-03-04",
         });
 
@@ -143,33 +249,17 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         Assert.Empty(reviews!);
     }
 
-    [Fact]
-    public async Task Refuse_a_review_of_a_project_that_does_not_exist()
+    private static async Task<Guid> ProjectIdOf(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("project").GetProperty("id").GetGuid();
+
+    private HttpClient Client(
+        string connectionString,
+        string userId,
+        IProjectCatalog? catalog = null,
+        ICoverArtSource? coverArt = null)
     {
-        var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
-
-        var response = await client.PostAsJsonAsync("/api/reviews", AReviewOf(Guid.NewGuid()));
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task Offer_every_project_the_chooser_can_pick_from()
-    {
-        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
-
-        var projects = await client.GetFromJsonAsync<JsonElement[]>("/api/projects");
-
-        Assert.Equal(FixtureData.Projects.Count, projects!.Length);
-        Assert.Contains(projects, p => p.GetProperty("title").GetString() == FixtureData.Projects[1].Title
-            && p.GetProperty("type").GetString() == "Mixtape");
-    }
-
-    private HttpClient Client(string connectionString, string userId)
-    {
-        var factory = new AmbrosiaApiFactory(connectionString, userId);
+        var factory = new AmbrosiaApiFactory(connectionString, userId, catalog, coverArt);
         _factories.Add(factory);
         return factory.CreateClient();
     }
