@@ -11,6 +11,7 @@ const dummy: ProjectCandidate = {
   secondaryTypes: [],
   firstReleaseDate: "1994-08-22",
   genres: ["trip hop"],
+  coverArtUrl: null,
   existingReviewId: null,
 };
 

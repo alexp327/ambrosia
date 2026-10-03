@@ -64,6 +64,14 @@ public sealed class CoverArtArchiveSource(
     }
 
     /// <summary>
+    /// The archive answers this address with a redirect to the release-group's
+    /// front thumbnail, or a 404 where it has none, so the browser can follow it
+    /// without this application making a request.
+    /// </summary>
+    public string? GuessFrontCoverUrl(Guid musicBrainzId) =>
+        new Uri(client.BaseAddress!, $"release-group/{musicBrainzId}/front-{ThumbnailSize}").ToString();
+
+    /// <summary>
     /// The front cover if the archive marks one, and nothing otherwise: a
     /// release-group's other images are backs and inserts, which a list row has
     /// no use for.

@@ -244,6 +244,7 @@
           "secondaryTypes",
           "firstReleaseDate",
           "genres",
+          "coverArtUrl",
           "existingReviewId"
         ],
         "type": "object",
@@ -287,6 +288,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "coverArtUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "existingReviewId": {
             "type": [

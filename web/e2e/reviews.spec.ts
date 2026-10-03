@@ -85,7 +85,11 @@ test("creating a review lands back in a list that already contains it", async ({
 
   // Free again, because the journey above deleted its Review.
   await search(page, illmatic.title);
+  // Art helps pick the right release, and confirms it once picked.
+  const art = page.getByRole("img", { name: `Cover art for ${illmatic.title}` });
+  await expect(art).toBeVisible();
   await page.getByRole("button", { name: new RegExp(illmatic.title) }).click();
+  await expect(art).toBeVisible();
   await page.getByLabel("Rating").fill("10");
   await page.getByRole("button", { name: "Save review" }).click();
 

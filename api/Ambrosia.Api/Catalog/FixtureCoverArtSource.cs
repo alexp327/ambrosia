@@ -14,6 +14,8 @@ public sealed class FixtureCoverArtSource : ICoverArtSource
     public Task<Result<string?>> FrontCoverUrlAsync(
         Guid musicBrainzId,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Result<string?>.Success(FixtureData.Projects
-            .FirstOrDefault(project => project.MusicBrainzId == musicBrainzId)?.CoverArtUrl));
+        Task.FromResult(Result<string?>.Success(GuessFrontCoverUrl(musicBrainzId)));
+
+    public string? GuessFrontCoverUrl(Guid musicBrainzId) => FixtureData.Projects
+        .FirstOrDefault(project => project.MusicBrainzId == musicBrainzId)?.CoverArtUrl;
 }

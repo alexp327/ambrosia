@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { Review } from "../../lib/api";
+import { CoverArt } from "../projects/CoverArt";
 import { releaseYear } from "./format";
 import { useDeleteReview, useReview, useUpdateReview } from "./queries";
 import { ReviewForm } from "./ReviewForm";
@@ -22,13 +23,18 @@ export function ReviewDetail() {
   return (
     <article>
       <Link to="/">← All reviews</Link>
-      <h1>{project.title}</h1>
-      <p className="detail-artist">{project.artist}</p>
-      <p className="detail-facts">
-        {[project.type, releaseYear(project.firstReleaseDate), ...project.genres]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
+      <header className="detail-header">
+        <CoverArt url={project.coverArtUrl} title={project.title} large />
+        <div>
+          <h1>{project.title}</h1>
+          <p className="detail-artist">{project.artist}</p>
+          <p className="detail-facts">
+            {[project.type, releaseYear(project.firstReleaseDate), ...project.genres]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+      </header>
 
       {editing ? (
         <ReviewForm

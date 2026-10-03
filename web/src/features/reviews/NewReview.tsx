@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { candidateFacts, reviewedProject } from "../projects/candidate";
+import { CoverArt } from "../projects/CoverArt";
 import { useProjectSearch } from "../projects/queries";
 import type { ProjectCandidate } from "../../lib/api";
 import { AlreadyReviewedError } from "../../lib/problem";
@@ -76,16 +77,22 @@ function Results({
         <li key={candidate.musicBrainzId}>
           {candidate.existingReviewId === null ? (
             <button type="button" className="chooser-row" onClick={() => onPick(candidate)}>
-              <span className="review-row-title">{candidate.title}</span>
-              <span className="review-row-artist">{candidateFacts(candidate)}</span>
+              <CoverArt url={candidate.coverArtUrl} title={candidate.title} />
+              <span className="chooser-row-text">
+                <span className="review-row-title">{candidate.title}</span>
+                <span className="review-row-artist">{candidateFacts(candidate)}</span>
+              </span>
             </button>
           ) : (
             // Already reviewed: not an error and not a dead end. The chooser
             // offers the Review they wrote, which is the one they meant.
             <Link className="chooser-row" to={`/reviews/${candidate.existingReviewId}`}>
-              <span className="review-row-title">{candidate.title}</span>
-              <span className="review-row-artist">
-                {candidateFacts(candidate)} · Already reviewed
+              <CoverArt url={candidate.coverArtUrl} title={candidate.title} />
+              <span className="chooser-row-text">
+                <span className="review-row-title">{candidate.title}</span>
+                <span className="review-row-artist">
+                  {candidateFacts(candidate)} · Already reviewed
+                </span>
               </span>
             </Link>
           )}
@@ -110,8 +117,13 @@ function WriteReview({
       <button type="button" className="link" onClick={onBack}>
         ← Pick something else
       </button>
-      <h1>{candidate.title}</h1>
-      <p className="detail-artist">{candidateFacts(candidate)}</p>
+      <header className="detail-header">
+        <CoverArt url={candidate.coverArtUrl} title={candidate.title} large />
+        <div>
+          <h1>{candidate.title}</h1>
+          <p className="detail-artist">{candidateFacts(candidate)}</p>
+        </div>
+      </header>
       <ReviewForm
         initial={emptyReview()}
         submitLabel="Save review"
