@@ -22,8 +22,10 @@
 
 # Locally this is `:80` (plain HTTP, any host). In production and staging it is
 # a real hostname, which is what makes Caddy obtain a certificate for it.
+# Upstreams by edge alias, not `api`/`web`: those service names resolve on the
+# shared edge network too, where staging's containers also answer to them.
 {$AMBROSIA_SITE_ADDRESS::80} {
-	import site {$AMBROSIA_BASIC_AUTH_USER} {$AMBROSIA_BASIC_AUTH_HASH} api:8080 web:80
+	import site {$AMBROSIA_BASIC_AUTH_USER} {$AMBROSIA_BASIC_AUTH_HASH} {$EDGE_ALIAS_PREFIX}-api:8080 {$EDGE_ALIAS_PREFIX}-web:80
 }
 
 # The dev subdomain, served by this same public Caddy from the staging compose

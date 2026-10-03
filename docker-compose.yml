@@ -84,6 +84,10 @@ services:
     image: caddy:2-alpine
     environment:
       AMBROSIA_SITE_ADDRESS: ${AMBROSIA_SITE_ADDRESS:-:80}
+      # This site's own upstreams, by their edge alias. Not the bare service
+      # names: compose registers those on every network a service joins, so on
+      # the shared edge network `api` answers for staging's container as well.
+      EDGE_ALIAS_PREFIX: ${EDGE_ALIAS_PREFIX:-local}
       AMBROSIA_BASIC_AUTH_USER: ${AMBROSIA_BASIC_AUTH_USER:?AMBROSIA_BASIC_AUTH_USER is required}
       AMBROSIA_BASIC_AUTH_HASH: ${AMBROSIA_BASIC_AUTH_HASH:?AMBROSIA_BASIC_AUTH_HASH is required}
       AMBROSIA_STAGING_SITE_ADDRESS: ${AMBROSIA_STAGING_SITE_ADDRESS:-:81}
