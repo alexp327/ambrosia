@@ -28,5 +28,11 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // Phone first, so a phone runs every journey too. The projects take turns
+  // through the one database, which is why the journeys leave it as they
+  // found it wherever a second run would trip over the first.
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "phone", use: { ...devices["Pixel 7"] } },
+  ],
 });
