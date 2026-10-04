@@ -1,12 +1,38 @@
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
+/**
+ * Which build this is, for the footer's catalogue number. The image build has
+ * no .git, so CI passes the commit in as APP_COMMIT; a build from a checkout
+ * asks git; anything else is a dev build.
+ */
+function buildCommit(): string {
+  if (process.env.APP_COMMIT) return process.env.APP_COMMIT.slice(0, 7);
+  try {
+    return execSync("git rev-parse --short=7 HEAD", { stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim();
+  } catch {
+    return "dev";
+  }
+}
+
+const { version } = JSON.parse(
+  readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+) as { version: string };
+
 // The dev server proxies /api so `npm run dev` sees the same paths the
 // deployed SPA sees through Caddy.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __APP_COMMIT__: JSON.stringify(buildCommit()),
+  },
   // `@/` is where shadcn puts and looks for its components.
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   // Vitest covers the pure modules only — matching, formatting and value

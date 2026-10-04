@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { matchesText } from "../../lib/matches";
@@ -32,12 +31,8 @@ export function ReviewList() {
 
   return (
     <>
-      <h1 className="my-2 font-script text-5xl font-normal text-primary [text-shadow:0_0_16px_--alpha(var(--color-primary)/50%)]">
-        Ambrosia
-      </h1>
-      <Link className="mb-3 inline-block text-primary underline underline-offset-4" to="/reviews/new">
-        New review
-      </Link>
+      {/* The marquee above says where this is; the heading is for the outline. */}
+      <h1 className="sr-only">Reviews</h1>
       {reviews.length === 0 && (
         <p className="m-0 mb-3">The shelf is bare. Drop the needle on something.</p>
       )}

@@ -12,7 +12,9 @@ test.describe.configure({ mode: "serial" });
 
 // Seeded by the migrator. See Ambrosia.Api/Data/FixtureData.cs.
 const illmatic = { artist: "Nas", title: "Illmatic" };
+// Flagged for a Redux Review; My Iron Lung is not.
 const acidRap = { artist: "Chance the Rapper", title: "Acid Rap" };
+const myIronLung = { artist: "Radiohead", title: "My Iron Lung" };
 // Offered by the fixture catalogue, with no Project of its own until a journey
 // below saves one. See Catalog/FixtureCatalog.cs.
 const unreviewed = { artist: "Fixture Ensemble", title: "Something Nobody Has Reviewed" };
@@ -20,12 +22,81 @@ const unreviewed = { artist: "Fixture Ensemble", title: "Something Nobody Has Re
 /** A row is its link, found by the name a screen reader announces for it. */
 const rowFor = (page: Page, title: string) => page.getByRole("link", { name: title });
 
+/** The bar's sections, by the names a screen reader announces for them. */
+const bar = (page: Page) => page.getByRole("navigation", { name: "Sections" });
+const reviewsTab = (page: Page) => bar(page).getByRole("link", { name: "Reviews", exact: true });
+const newReviewButton = (page: Page) => bar(page).getByRole("link", { name: "New review" });
+const crateTab = (page: Page) => bar(page).getByRole("link", { name: "Crate" });
+
 test("the list shows the seeded reviews", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: "Ambrosia" })).toBeVisible();
+  await expect(page.getByRole("banner")).toContainText("Ambrosia");
   await expect(page.getByRole("heading", { name: illmatic.title })).toBeVisible();
   await expect(page.getByRole("heading", { name: acidRap.title })).toBeVisible();
+});
+
+test("the bar moves between sections and shows where the reviewer is", async ({ page }) => {
+  await page.goto("/");
+  await expect(reviewsTab(page)).toHaveAttribute("aria-current", "page");
+
+  await newReviewButton(page).click();
+  await expect(page).toHaveURL(/\/reviews\/new$/);
+  await expect(newReviewButton(page)).toHaveAttribute("aria-current", "page");
+  await expect(reviewsTab(page)).not.toHaveAttribute("aria-current");
+
+  await reviewsTab(page).click();
+  await rowFor(page, acidRap.title).click();
+  // A Review is part of Reviews.
+  await expect(reviewsTab(page)).toHaveAttribute("aria-current", "page");
+});
+
+test("the Crate holds only what's flagged for a redux review", async ({ page }) => {
+  await page.goto("/");
+
+  await crateTab(page).click();
+  await expect(page).toHaveURL(/\/redux$/);
+  await expect(crateTab(page)).toHaveAttribute("aria-current", "page");
+  await expect(rowFor(page, acidRap.title)).toBeVisible();
+  await expect(rowFor(page, myIronLung.title)).toBeHidden();
+});
+
+test("the footer credits its sources and its author", async ({ page }) => {
+  await page.goto("/");
+
+  const footer = page.getByRole("contentinfo");
+  await expect(footer).toContainText("Data from MusicBrainz · Cover art from Cover Art Archive");
+  await expect(footer).toContainText(/Cat\. No\. AMB-\S+ · \S+/);
+  await expect(footer).toContainText(/\d+ Reviews? · Average \d+\.\d/);
+  await expect(footer).toContainText("Alex Perry");
+  await expect(footer.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+    "href",
+    "https://github.com/alexp327",
+  );
+  await expect(footer.getByRole("link", { name: "LinkedIn" })).toHaveAttribute(
+    "href",
+    "https://www.linkedin.com/in/alexp327",
+  );
+});
+
+test("on a phone the bar steps aside while a field is being typed in", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "the keyboard it makes room for is a phone's");
+  await page.goto("/");
+  const filter = page.getByLabel("Filter by artist or title");
+
+  await filter.focus();
+  await expect(bar(page)).toBeHidden();
+
+  await filter.blur();
+  await expect(bar(page)).toBeVisible();
+});
+
+test("on a desktop the bar stays put while a field is being typed in", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "a desktop has no on-screen keyboard to make room for");
+  await page.goto("/");
+
+  await page.getByLabel("Filter by artist or title").focus();
+  await expect(bar(page)).toBeVisible();
 });
 
 test("filtering narrows the list to what was typed", async ({ page }) => {
@@ -52,7 +123,7 @@ test("editing a review shows the new rating straight away", async ({ page }) => 
   await expect(redux.locator("xpath=following-sibling::dd[1]")).toHaveText("Yes");
 
   // And the list it came from, which the edit invalidated.
-  await page.getByRole("link", { name: "← All reviews" }).click();
+  await reviewsTab(page).click();
   await expect(rowFor(page, illmatic.title)).toContainText("7");
 });
 
@@ -81,7 +152,8 @@ const search = async (page: Page, text: string) => {
 };
 
 test("creating a review lands back in a list that already contains it", async ({ page }) => {
-  await page.goto("/reviews/new");
+  await page.goto("/");
+  await newReviewButton(page).click();
 
   // Free again, because the journey above deleted its Review.
   await search(page, illmatic.title);
