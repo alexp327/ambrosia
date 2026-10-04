@@ -5,10 +5,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { RATINGS } from "./needle";
+import { Slider } from "@/components/ui/slider";
+import { LevelBar, LevelWell } from "./LevelBar";
+import { RatingNumeral } from "./RatingNumeral";
 import type { ReviewValues } from "./values";
-import { VuMeter } from "./VuMeter";
 
 /**
  * Every authored field of a Review, shared by editing an existing one and
@@ -48,7 +48,7 @@ export function ReviewForm({
 
   return (
     <form className="mt-3 flex flex-col gap-4" onSubmit={submit}>
-      <RatingKeys rating={values.rating} onRatingChange={(rating) => set("rating", rating)} />
+      <RatingFader rating={values.rating} onRatingChange={(rating) => set("rating", rating)} />
 
       <Field label="Reviewed on">
         {(id) => (
@@ -143,15 +143,14 @@ function Field({ label, children }: { label: string; children: (id: string) => R
 }
 
 /**
- * Ten hi-fi preset keys, one per rating, so a rating is one tap and there is
- * nothing to type that could fall outside 1–10. Pressing the lit key again
- * would clear a toggle group; a Review always has a rating, so that is
- * ignored and the key stays down.
+ * The rating as a mixer's level bar: press anywhere on it, or drag, and it
+ * lights up to there. Ten steps from 1 at the bottom, so nothing outside 1–10
+ * can be set. The arrow keys move it too, a step at a time.
  *
- * Five keys a row on a phone keeps each one thumb-sized; a wider screen gets
- * the whole bank in one row.
+ * The slider swallows touch drags so rating doesn't scroll the page; it is
+ * narrow, so the rest of the screen still scrolls under a thumb.
  */
-function RatingKeys({
+function RatingFader({
   rating,
   onRatingChange,
 }: {
@@ -164,28 +163,28 @@ function RatingKeys({
       <Label id={id} className="text-muted-foreground">
         Rating
       </Label>
-      <VuMeter rating={rating} className="w-full max-w-xs self-center" />
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        spacing={2}
-        aria-labelledby={id}
-        value={String(rating)}
-        onValueChange={(value) => {
-          if (value !== "") onRatingChange(Number(value));
-        }}
-        className="mt-2 grid w-full grid-cols-5 sm:grid-cols-10"
-      >
-        {RATINGS.map((n) => (
-          <ToggleGroupItem
-            key={n}
-            value={String(n)}
-            className="bg-card font-display text-2xl font-normal shadow-[0_3px_0_var(--color-walnut)] data-[state=on]:translate-y-0.5 data-[state=on]:shadow-[0_1px_0_var(--color-walnut)]"
+      <div className="flex items-end gap-4">
+        <LevelWell>
+          <Slider
+            orientation="vertical"
+            min={1}
+            max={10}
+            step={1}
+            value={[rating]}
+            onValueChange={([value]) => onRatingChange(value)}
+            aria-labelledby={id}
+            // Sized under the vertical variant, so they win over the slider's own.
+            className="cursor-pointer data-[orientation=vertical]:h-60 data-[orientation=vertical]:min-h-0 data-[orientation=vertical]:w-12"
+            thumbClassName="h-6 w-14 rounded-sm border-2 border-cream bg-transparent"
           >
-            {n}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+            <LevelBar level={rating} />
+          </Slider>
+        </LevelWell>
+        {/* The slider already says its value to a screen reader. */}
+        <div aria-hidden="true">
+          <RatingNumeral rating={rating} />
+        </div>
+      </div>
     </div>
   );
 }

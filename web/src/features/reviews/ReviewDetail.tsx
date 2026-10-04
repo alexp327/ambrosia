@@ -19,7 +19,8 @@ import { releaseYear } from "./format";
 import { useDeleteReview, useReview, useUpdateReview } from "./queries";
 import { ReviewForm } from "./ReviewForm";
 import { valuesOf } from "./values";
-import { VuMeter } from "./VuMeter";
+import { LevelBar, LevelWell } from "./LevelBar";
+import { RatingNumeral } from "./RatingNumeral";
 
 /** Everything the reviewer recorded about one Project, so they can re-read it. */
 export function ReviewDetail() {
@@ -73,14 +74,15 @@ export function ReviewDetail() {
         />
       ) : (
         <>
-          {/* The rating is the centrepiece: the meter at rest on it, and the
-              numeral beside it saying the same for anyone not reading dials. */}
-          <div className="my-4 flex items-center gap-4">
-            <VuMeter rating={review.rating} className="w-full max-w-56" />
-            <p className="m-0 font-display text-7xl leading-none tracking-wide tabular-nums">
-              {review.rating}
-              <span className="text-3xl text-muted-foreground">/10</span>
-            </p>
+          {/* The rating is the centrepiece: the level bar lit up to it, and
+              the numeral beside it saying the same in words a reader can find. */}
+          <div className="my-4 flex items-end gap-4">
+            <LevelWell>
+              <div className="h-40 w-8">
+                <LevelBar level={review.rating} />
+              </div>
+            </LevelWell>
+            <RatingNumeral rating={review.rating} />
           </div>
 
           <dl className="m-0 flex flex-col gap-3">

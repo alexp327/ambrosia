@@ -20,6 +20,11 @@
   --color-walnut: #5b3b26;
   /* An old paper inner sleeve, aged rather than white. */
   --color-sleeve: #d9c7a0;
+  /* The rating's level bar, lit like a mixer's peak meter. Each clears 3:1
+     on ink, the bar for a control. */
+  --color-led-green: #5cc04a;
+  --color-led-yellow: #f0d23a;
+  --color-led-red: #e5432f;
 
   --color-background: var(--color-ink);
   --color-foreground: var(--color-cream);

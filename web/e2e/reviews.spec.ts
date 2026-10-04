@@ -28,9 +28,16 @@ const reviewsTab = (page: Page) => bar(page).getByRole("link", { name: "Reviews"
 const newReviewButton = (page: Page) => bar(page).getByRole("link", { name: "New review" });
 const reduxQueueTab = (page: Page) => bar(page).getByRole("link", { name: "Crate" });
 
-/** One of the form's ten rating keys, inside the control labelled "Rating". */
-const ratingKey = (page: Page, rating: string) =>
-  page.getByRole("radiogroup", { name: "Rating" }).getByRole("radio", { name: rating, exact: true });
+/**
+ * Sets the form's rating through its slider, from the keyboard: a step up from
+ * the bottom per point. Steadier than dragging to a pixel, and the same control.
+ */
+const rate = async (page: Page, rating: number) => {
+  const slider = page.getByRole("slider", { name: "Rating" });
+  await slider.press("Home");
+  for (let step = 1; step < rating; step++) await slider.press("ArrowUp");
+  await expect(slider).toHaveAttribute("aria-valuenow", String(rating));
+};
 
 /** The Reviews on the screen, once the list has loaded. */
 const rows = (page: Page) => page.getByRole("main").getByRole("listitem");
@@ -172,7 +179,7 @@ test("editing a review shows the new rating straight away", async ({ page }) => 
   await rowFor(page, illmatic.title).click();
 
   await page.getByRole("button", { name: "Edit" }).click();
-  await ratingKey(page, "7").click();
+  await rate(page, 7);
   await page.getByRole("switch", { name: "Put it in the Crate" }).check();
   await page.getByRole("button", { name: "Save" }).click();
 
@@ -221,7 +228,7 @@ test("creating a review lands back in a list that already contains it", async ({
   await expect(art).toBeVisible();
   await page.getByRole("button", { name: new RegExp(illmatic.title) }).click();
   await expect(art).toBeVisible();
-  await ratingKey(page, "10").click();
+  await rate(page, 10);
   await page.getByRole("button", { name: "Save review" }).click();
 
   await expect(page).toHaveURL(/\/$/);
@@ -234,7 +241,7 @@ test("reviewing something the catalogue has no project for creates one", async (
 
   await search(page, unreviewed.title);
   await page.getByRole("button", { name: new RegExp(unreviewed.title) }).click();
-  await ratingKey(page, "6").click();
+  await rate(page, 6);
   await page.getByRole("button", { name: "Save review" }).click();
 
   // No Project existed for this until the first time it was saved: the
