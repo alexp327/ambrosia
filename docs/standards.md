@@ -175,6 +175,24 @@ mirrors a C# record; a renamed property should break the build, not surface as
 The ProblemDetails error shape is the exception: written by hand exactly once,
 because it is identical for every endpoint.
 
+### Styling
+
+Tailwind v4 and shadcn (Radix primitives), nothing else. No hand-written
+stylesheet rules beyond the theme tokens. If a shadcn component exists for a
+control, use it instead of a native element or a bespoke one.
+
+Design tokens live once, as CSS variables in the Tailwind theme. There is one
+theme, and it is dark: no `.dark` variant, no toggle (ADR-0010).
+
+Phone first. Desktop is supported, but it comes second.
+
+Every animation has a `prefers-reduced-motion` fallback, a fade or nothing.
+Text and controls meet WCAG AA contrast.
+
+Copy: themed in headings, empty states and the footer. Plain in buttons and
+form labels ("Save", "Delete", "Rating"), because those are what a reader
+scans and what tests select by.
+
 ## Testing
 
 The rules and their reasoning are in ADR-0004 (as amended) and ADR-0005. In

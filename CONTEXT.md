@@ -61,6 +61,14 @@ A flag on a Review marking that the user intends to revisit the Project later.
 It is an intention to relisten, not a second Review — acting on it revises the
 existing Review in place.
 
+### Redux Queue
+
+The set of a user's Reviews flagged for a Redux Review, longest-since-reviewed
+first. Derived from the flag; not stored separately. Shown on screen as
+"Crate". That is a label only, not a second term.
+
+_Avoid_: Crate (in code and conversation), backlog, relisten list
+
 ## Deliberately absent
 
 Concepts that are **not** in the model, and the reason:
