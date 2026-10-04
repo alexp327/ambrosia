@@ -60,10 +60,13 @@ h1 {
 }
 
 .cover-art {
+  background: var(--tile);
   border-radius: 4px;
+  display: block;
   flex: none;
   height: 3.5rem;
-  object-fit: cover;
+  overflow: hidden;
+  position: relative;
   width: 3.5rem;
 }
 
@@ -72,8 +75,52 @@ h1 {
   width: 7rem;
 }
 
-.cover-art-missing {
-  background: var(--tile);
+/* Hidden until it has loaded, so the tile shows rather than the browser's
+   broken-image placeholder. Transparent text hides alt text some browsers
+   draw meanwhile. */
+.cover-art-image {
+  color: transparent;
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  width: 100%;
+}
+
+.cover-art-loaded .cover-art-image {
+  opacity: 1;
+  transition: opacity 0.2s ease-out;
+}
+
+.cover-art-loading::after {
+  animation: cover-art-shimmer 1.2s ease-in-out infinite;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, currentColor 15%, transparent),
+    transparent
+  );
+  content: "";
+  inset: 0;
+  position: absolute;
+  transform: translateX(-100%);
+}
+
+@keyframes cover-art-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-art-loading::after {
+    animation: none;
+    background: none;
+  }
+
+  .cover-art-loaded .cover-art-image {
+    transition: none;
+  }
 }
 
 .review-row-text {
