@@ -38,9 +38,11 @@ export function ReviewList() {
       <Link className="mb-3 inline-block text-primary underline-offset-4" to="/reviews/new">
         New review
       </Link>
-      {reviews.length === 0 && <p className="m-0 mb-3">No reviews yet.</p>}
+      {reviews.length === 0 && (
+        <p className="m-0 mb-3">The shelf is bare. Drop the needle on something.</p>
+      )}
       {reviews.length > 0 && matching.length === 0 && (
-        <p className="m-0 mb-3">Nothing matches “{filter}”.</p>
+        <p className="m-0 mb-3">Nothing on the shelf matches “{filter}”.</p>
       )}
       {/* 16px at every width keeps iOS from zooming the page on focus. */}
       <Input
