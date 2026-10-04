@@ -28,43 +28,11 @@ p {
   margin: 1em 0;
 }
 
-.filter-box {
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  box-sizing: border-box;
-  /* 16px keeps iOS from zooming the page when the box takes focus. */
-  font: inherit;
-  font-size: 1rem;
-  margin-bottom: var(--gap);
-  padding: 0.6rem 0.75rem;
-  width: 100%;
-}
-
 /* Lists */
-
-.review-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.review-list > li + li {
-  border-top: 1px solid var(--line);
-}
-
-.review-row-artist {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
 
 .review-row-rating-scale {
   color: var(--muted);
   font-size: 0.8rem;
-}
-
-.review-row-title {
-  font-size: 1rem;
-  font-weight: 600;
 }
 
 /* Detail */
@@ -120,62 +88,13 @@ p {
   white-space: pre-wrap;
 }
 
-/* Forms */
-
-.review-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-  margin-top: var(--gap);
-}
-
-.review-form label {
-  color: var(--muted);
-  display: flex;
-  flex-direction: column;
-  font-size: 0.8rem;
-  gap: 0.25rem;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-}
-
-.review-form input,
-.review-form textarea,
-.review-form select {
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  box-sizing: border-box;
-  color: inherit;
-  font: inherit;
-  /* 16px keeps iOS from zooming the page when a field takes focus. */
-  font-size: 1rem;
-  padding: 0.6rem 0.75rem;
-  width: 100%;
-}
-
-.review-form label.checkbox {
-  align-items: center;
-  color: inherit;
-  flex-direction: row;
-  font-size: 1rem;
-  gap: 0.5rem;
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-.review-form label.checkbox input {
-  height: 1.15rem;
-  width: 1.15rem;
-}
-
 .actions {
   display: flex;
   gap: var(--gap);
   margin: var(--gap) 0;
 }
 
-.actions button,
-form > button[type="submit"] {
+.actions button {
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--tile);
@@ -188,37 +107,4 @@ form > button[type="submit"] {
 
 .error {
   color: #f2b8b5;
-}
-
-/* The chooser reuses the list's shape, so its rows have to look like rows
-   rather than like buttons. */
-.chooser-row {
-  align-items: center;
-  background: none;
-  border: 0;
-  color: inherit;
-  display: flex;
-  font: inherit;
-  gap: var(--gap);
-  min-height: 2.75rem;
-  padding: var(--gap) 0;
-  text-align: left;
-  width: 100%;
-}
-
-.chooser-row-text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
-}
-
-button.link {
-  background: none;
-  border: 0;
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-  padding: 0;
-  text-decoration: underline;
 }

@@ -43,9 +43,12 @@ test("editing a review shows the new rating straight away", async ({ page }) => 
 
   await page.getByRole("button", { name: "Edit" }).click();
   await page.getByLabel("Rating").fill("7");
+  await page.getByRole("switch", { name: "Needs a redux review" }).check();
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(page.getByText("7/10")).toBeVisible();
+  const redux = page.getByRole("term").filter({ hasText: "Needs a redux review" });
+  await expect(redux.locator("xpath=following-sibling::dd[1]")).toHaveText("Yes");
 
   // And the list it came from, which the edit invalidated.
   await page.getByRole("link", { name: "← All reviews" }).click();

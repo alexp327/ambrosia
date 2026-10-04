@@ -1,4 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import type { ReviewValues } from "./values";
 
 /**
@@ -47,86 +53,130 @@ export function ReviewForm({
   }
 
   return (
-    <form className="review-form" onSubmit={submit}>
-      <label>
-        Rating
-        <input
-          type="number"
-          min={1}
-          max={10}
-          required
-          value={values.rating}
-          onChange={(event) => set("rating", event.target.valueAsNumber)}
-        />
-      </label>
+    <form className="mt-3 flex flex-col gap-4" onSubmit={submit}>
+      <Field label="Rating">
+        {(id) => (
+          <Input
+            id={id}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={10}
+            required
+            value={values.rating}
+            onChange={(event) => set("rating", event.target.valueAsNumber)}
+          />
+        )}
+      </Field>
 
-      <label>
-        Reviewed on
-        <input
-          type="date"
-          required
-          value={values.dateReviewed}
-          onChange={(event) => set("dateReviewed", event.target.value)}
-        />
-      </label>
+      <Field label="Reviewed on">
+        {(id) => (
+          <Input
+            id={id}
+            type="date"
+            required
+            value={values.dateReviewed}
+            onChange={(event) => set("dateReviewed", event.target.value)}
+          />
+        )}
+      </Field>
 
-      <label>
-        Notes
-        <textarea
-          rows={6}
-          value={values.notes}
-          onChange={(event) => set("notes", event.target.value)}
-        />
-      </label>
+      <Field label="Notes">
+        {(id) => (
+          <Textarea
+            id={id}
+            rows={6}
+            value={values.notes}
+            onChange={(event) => set("notes", event.target.value)}
+          />
+        )}
+      </Field>
 
-      <label>
-        Highlights
-        <textarea
-          rows={2}
-          value={values.highlights}
-          onChange={(event) => set("highlights", event.target.value)}
-        />
-      </label>
+      <Field label="Highlights">
+        {(id) => (
+          <Textarea
+            id={id}
+            rows={2}
+            value={values.highlights}
+            onChange={(event) => set("highlights", event.target.value)}
+          />
+        )}
+      </Field>
 
-      <label>
-        Recommended by
-        <input
-          type="text"
-          value={values.recommender}
-          onChange={(event) => set("recommender", event.target.value)}
-        />
-      </label>
+      <Field label="Recommended by">
+        {(id) => (
+          <Input
+            id={id}
+            type="text"
+            value={values.recommender}
+            onChange={(event) => set("recommender", event.target.value)}
+          />
+        )}
+      </Field>
 
-      <label className="checkbox">
-        <input
-          type="checkbox"
-          checked={values.ownsVinyl}
-          onChange={(event) => set("ownsVinyl", event.target.checked)}
-        />
-        I own this on vinyl
-      </label>
+      <Toggle
+        label="I own this on vinyl"
+        checked={values.ownsVinyl}
+        onCheckedChange={(checked) => set("ownsVinyl", checked)}
+      />
 
-      <label className="checkbox">
-        <input
-          type="checkbox"
-          checked={values.needsReduxReview}
-          onChange={(event) => set("needsReduxReview", event.target.checked)}
-        />
-        Needs a redux review
-      </label>
+      <Toggle
+        label="Needs a redux review"
+        checked={values.needsReduxReview}
+        onCheckedChange={(checked) => set("needsReduxReview", checked)}
+      />
 
-      {error !== null && <p role="alert" className="error">Not saved: {error}</p>}
+      {error !== null && (
+        <Alert variant="destructive">
+          <AlertTitle>Not saved</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
-      <div className="actions">
-        <button type="submit" disabled={saving}>
+      <div className="flex gap-3">
+        <Button type="submit" disabled={saving}>
           {saving ? "Saving…" : submitLabel}
-        </button>
+        </Button>
         {onCancel !== undefined && (
-          <button type="button" onClick={onCancel} disabled={saving}>
+          <Button type="button" variant="ghost" onClick={onCancel} disabled={saving}>
             Cancel
-          </button>
+          </Button>
         )}
       </div>
     </form>
+  );
+}
+
+/** Pairs a label with its control, so the two can never disagree on the id. */
+function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id} className="text-muted-foreground">
+        {label}
+      </Label>
+      {children(id)}
+    </div>
+  );
+}
+
+/** The label fills the rest of the row, so the target is the full width of a phone. */
+function Toggle({
+  label,
+  checked,
+  onCheckedChange,
+}: {
+  label: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex min-h-11 items-center gap-3">
+      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+      <Label htmlFor={id} className="min-h-11 flex-1 text-base font-normal">
+        {label}
+      </Label>
+    </div>
   );
 }

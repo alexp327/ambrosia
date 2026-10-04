@@ -1,5 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { candidateFacts, reviewedProject } from "../projects/candidate";
 import { CoverArt } from "../projects/CoverArt";
 import { useProjectSearch } from "../projects/queries";
@@ -33,18 +36,19 @@ export function NewReview() {
 
   return (
     <>
-      <Link to="/">← All reviews</Link>
-      <h1>New review</h1>
-      <form onSubmit={search}>
-        <input
-          className="filter-box"
+      <Link className="text-primary underline underline-offset-4" to="/">
+        ← All reviews
+      </Link>
+      <h1 className="my-3 font-display text-4xl font-normal tracking-wide">New review</h1>
+      <form className="mb-3 flex gap-2" onSubmit={search}>
+        <Input
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search by artist or title"
           aria-label="Search by artist or title"
         />
-        <button type="submit">Search</button>
+        <Button type="submit">Search</Button>
       </form>
       <Results query={searched} onPick={setChosen} />
     </>
@@ -64,41 +68,65 @@ function Results({
 }) {
   const { data: candidates, error, isFetching } = useProjectSearch(query);
 
-  if (query === "") return <p>Search for something you have been listening to.</p>;
+  if (query === "") return <p className="m-0">Search for something you have been listening to.</p>;
   // The API answers a catalogue outage with a message that says it is transient,
   // and this is the screen it was written for.
-  if (error !== null) return <p role="alert">{error.message}</p>;
-  if (candidates === undefined || isFetching) return <p>Searching…</p>;
-  if (candidates.length === 0) return <p>Nothing matched “{query}”. Try different words.</p>;
+  if (error !== null) {
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>Search failed</AlertTitle>
+        <AlertDescription>{error.message}</AlertDescription>
+      </Alert>
+    );
+  }
+  if (candidates === undefined || isFetching) return <p className="m-0">Searching…</p>;
+  if (candidates.length === 0) {
+    return <p className="m-0">Nothing matched “{query}”. Try different words.</p>;
+  }
 
   return (
-    <ul className="review-list">
+    <ul className="divide-y divide-border">
       {candidates.map((candidate) => (
         <li key={candidate.musicBrainzId}>
           {candidate.existingReviewId === null ? (
-            <button type="button" className="chooser-row" onClick={() => onPick(candidate)}>
-              <CoverArt url={candidate.coverArtUrl} title={candidate.title} />
-              <span className="chooser-row-text">
-                <span className="review-row-title">{candidate.title}</span>
-                <span className="review-row-artist">{candidateFacts(candidate)}</span>
-              </span>
-            </button>
+            <Button type="button" variant="ghost" className={rowClass} onClick={() => onPick(candidate)}>
+              <CandidateRow candidate={candidate} />
+            </Button>
           ) : (
             // Already reviewed: not an error and not a dead end. The chooser
             // offers the Review they wrote, which is the one they meant.
-            <Link className="chooser-row" to={`/reviews/${candidate.existingReviewId}`}>
-              <CoverArt url={candidate.coverArtUrl} title={candidate.title} />
-              <span className="chooser-row-text">
-                <span className="review-row-title">{candidate.title}</span>
-                <span className="review-row-artist">
-                  {candidateFacts(candidate)} · Already reviewed
-                </span>
-              </span>
-            </Link>
+            <Button variant="ghost" className={rowClass} asChild>
+              <Link to={`/reviews/${candidate.existingReviewId}`}>
+                <CandidateRow candidate={candidate} note="Already reviewed" />
+              </Link>
+            </Button>
           )}
         </li>
       ))}
     </ul>
+  );
+}
+
+// The chooser reuses the list's shape, so its rows have to look like rows
+// rather than like buttons. The facts wrap on a phone; a long title truncates.
+// The negative margin keeps the art aligned with the page while the hover
+// highlight gets room around it.
+const rowClass =
+  "-mx-2 h-auto w-[calc(100%+1rem)] justify-start gap-3 rounded-sm px-2 py-3 text-left font-normal whitespace-normal no-underline";
+
+function CandidateRow({ candidate, note }: { candidate: ProjectCandidate; note?: string }) {
+  return (
+    <>
+      <CoverArt url={candidate.coverArtUrl} title={candidate.title} />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-display text-2xl leading-tight tracking-wide">
+          {candidate.title}
+        </span>
+        <span className="text-sm text-muted-foreground">
+          {[candidateFacts(candidate), note].filter(Boolean).join(" · ")}
+        </span>
+      </span>
+    </>
   );
 }
 
@@ -114,14 +142,18 @@ function WriteReview({
 
   return (
     <article>
-      <button type="button" className="link" onClick={onBack}>
+      <Button type="button" variant="link" className="h-auto px-0 text-base" onClick={onBack}>
         ← Pick something else
-      </button>
-      <header className="detail-header">
+      </Button>
+      {/* Art beside the heading rather than above it, so the form still
+          starts near the top of a phone screen. */}
+      <header className="my-3 flex items-center gap-3">
         <CoverArt url={candidate.coverArtUrl} title={candidate.title} large />
-        <div>
-          <h1>{candidate.title}</h1>
-          <p className="detail-artist">{candidateFacts(candidate)}</p>
+        <div className="min-w-0">
+          <h1 className="m-0 font-display text-4xl font-normal leading-tight tracking-wide">
+            {candidate.title}
+          </h1>
+          <p className="m-0 text-muted-foreground">{candidateFacts(candidate)}</p>
         </div>
       </header>
       <ReviewForm
