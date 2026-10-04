@@ -43,9 +43,9 @@ export function ReviewRow({ review, origin }: { review: Review; origin?: Origin 
           {year}
         </p>
       </div>
-      <p id={`${id}-rating`} className="m-0 ml-auto pl-3 text-xl tabular-nums">
+      <p id={`${id}-rating`} className="m-0 ml-auto pl-3 font-display text-3xl tracking-wide tabular-nums">
         {review.rating}
-        <span className="text-sm text-muted-foreground">/10</span>
+        <span className="text-base text-muted-foreground">/10</span>
       </p>
     </Link>
   );

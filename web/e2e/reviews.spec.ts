@@ -28,6 +28,10 @@ const reviewsTab = (page: Page) => bar(page).getByRole("link", { name: "Reviews"
 const newReviewButton = (page: Page) => bar(page).getByRole("link", { name: "New review" });
 const reduxQueueTab = (page: Page) => bar(page).getByRole("link", { name: "Crate" });
 
+/** One of the form's ten rating keys, inside the control labelled "Rating". */
+const ratingKey = (page: Page, rating: string) =>
+  page.getByRole("radiogroup", { name: "Rating" }).getByRole("radio", { name: rating, exact: true });
+
 /** The Reviews on the screen, once the list has loaded. */
 const rows = (page: Page) => page.getByRole("main").getByRole("listitem");
 
@@ -168,7 +172,7 @@ test("editing a review shows the new rating straight away", async ({ page }) => 
   await rowFor(page, illmatic.title).click();
 
   await page.getByRole("button", { name: "Edit" }).click();
-  await page.getByLabel("Rating").fill("7");
+  await ratingKey(page, "7").click();
   await page.getByRole("switch", { name: "Put it in the Crate" }).check();
   await page.getByRole("button", { name: "Save" }).click();
 
@@ -217,7 +221,7 @@ test("creating a review lands back in a list that already contains it", async ({
   await expect(art).toBeVisible();
   await page.getByRole("button", { name: new RegExp(illmatic.title) }).click();
   await expect(art).toBeVisible();
-  await page.getByLabel("Rating").fill("10");
+  await ratingKey(page, "10").click();
   await page.getByRole("button", { name: "Save review" }).click();
 
   await expect(page).toHaveURL(/\/$/);
@@ -230,7 +234,7 @@ test("reviewing something the catalogue has no project for creates one", async (
 
   await search(page, unreviewed.title);
   await page.getByRole("button", { name: new RegExp(unreviewed.title) }).click();
-  await page.getByLabel("Rating").fill("6");
+  await ratingKey(page, "6").click();
   await page.getByRole("button", { name: "Save review" }).click();
 
   // No Project existed for this until the first time it was saved: the

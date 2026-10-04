@@ -5,7 +5,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { RATINGS } from "./needle";
 import type { ReviewValues } from "./values";
+import { VuMeter } from "./VuMeter";
 
 /**
  * Every authored field of a Review, shared by editing an existing one and
@@ -32,15 +35,6 @@ export function ReviewForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-
-    // An empty or half-typed rating reaches here as NaN, which serialises to
-    // null — and null means "leave this field alone" to the API, so saving it
-    // would silently keep the old rating and report success.
-    if (!Number.isInteger(values.rating) || values.rating < 1 || values.rating > 10) {
-      setError("A rating must be a whole number between 1 and 10.");
-      return;
-    }
-
     setSaving(true);
     setError(null);
     try {
@@ -54,20 +48,7 @@ export function ReviewForm({
 
   return (
     <form className="mt-3 flex flex-col gap-4" onSubmit={submit}>
-      <Field label="Rating">
-        {(id) => (
-          <Input
-            id={id}
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={10}
-            required
-            value={values.rating}
-            onChange={(event) => set("rating", event.target.valueAsNumber)}
-          />
-        )}
-      </Field>
+      <RatingKeys rating={values.rating} onRatingChange={(rating) => set("rating", rating)} />
 
       <Field label="Reviewed on">
         {(id) => (
@@ -157,6 +138,54 @@ function Field({ label, children }: { label: string; children: (id: string) => R
         {label}
       </Label>
       {children(id)}
+    </div>
+  );
+}
+
+/**
+ * Ten hi-fi preset keys, one per rating, so a rating is one tap and there is
+ * nothing to type that could fall outside 1–10. Pressing the lit key again
+ * would clear a toggle group; a Review always has a rating, so that is
+ * ignored and the key stays down.
+ *
+ * Five keys a row on a phone keeps each one thumb-sized; a wider screen gets
+ * the whole bank in one row.
+ */
+function RatingKeys({
+  rating,
+  onRatingChange,
+}: {
+  rating: number;
+  onRatingChange: (rating: number) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label id={id} className="text-muted-foreground">
+        Rating
+      </Label>
+      <VuMeter rating={rating} className="w-full max-w-xs self-center" />
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        spacing={2}
+        aria-labelledby={id}
+        value={String(rating)}
+        onValueChange={(value) => {
+          if (value !== "") onRatingChange(Number(value));
+        }}
+        className="mt-2 grid w-full grid-cols-5 sm:grid-cols-10"
+      >
+        {RATINGS.map((n) => (
+          <ToggleGroupItem
+            key={n}
+            value={String(n)}
+            className="bg-card font-display text-2xl font-normal shadow-[0_3px_0_var(--color-walnut)] data-[state=on]:translate-y-0.5 data-[state=on]:shadow-[0_1px_0_var(--color-walnut)]"
+          >
+            {n}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     </div>
   );
 }

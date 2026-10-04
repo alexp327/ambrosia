@@ -19,6 +19,7 @@ import { releaseYear } from "./format";
 import { useDeleteReview, useReview, useUpdateReview } from "./queries";
 import { ReviewForm } from "./ReviewForm";
 import { valuesOf } from "./values";
+import { VuMeter } from "./VuMeter";
 
 /** Everything the reviewer recorded about one Project, so they can re-read it. */
 export function ReviewDetail() {
@@ -72,10 +73,15 @@ export function ReviewDetail() {
         />
       ) : (
         <>
-          <p className="my-3 text-4xl tabular-nums">
-            {review.rating}
-            <span className="text-sm text-muted-foreground">/10</span>
-          </p>
+          {/* The rating is the centrepiece: the meter at rest on it, and the
+              numeral beside it saying the same for anyone not reading dials. */}
+          <div className="my-4 flex items-center gap-4">
+            <VuMeter rating={review.rating} className="w-full max-w-56" />
+            <p className="m-0 font-display text-7xl leading-none tracking-wide tabular-nums">
+              {review.rating}
+              <span className="text-3xl text-muted-foreground">/10</span>
+            </p>
+          </div>
 
           <dl className="m-0 flex flex-col gap-3">
             <Field label="Notes" value={review.notes} />
