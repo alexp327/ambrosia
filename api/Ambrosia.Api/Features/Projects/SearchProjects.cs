@@ -28,11 +28,17 @@ public sealed record ProjectCandidateResponse(
     IReadOnlyList<string> SecondaryTypes,
     string? FirstReleaseDate,
     IReadOnlyList<string> Genres,
+    // A guess, not a lookup, so the browser must fall back where it leads
+    // nowhere. ICoverArtSource.GuessFrontCoverUrl.
+    string? CoverArtUrl,
     // The Review this reviewer already wrote, so the chooser can take them
     // there rather than letting them start a second one it would refuse.
     Guid? ExistingReviewId)
 {
-    public static ProjectCandidateResponse From(ProjectCandidate candidate, Guid? existingReviewId) => new(
+    public static ProjectCandidateResponse From(
+        ProjectCandidate candidate,
+        string? coverArtUrl,
+        Guid? existingReviewId) => new(
         candidate.MusicBrainzId,
         candidate.Artist,
         candidate.Title,
@@ -41,6 +47,7 @@ public sealed record ProjectCandidateResponse(
         candidate.SecondaryTypes,
         candidate.FirstReleaseDate,
         candidate.Genres,
+        coverArtUrl,
         existingReviewId);
 }
 
@@ -81,6 +88,7 @@ internal sealed class ReviewsOfProjectsForUser : Specification<Review>
 
 public sealed class SearchProjectsHandler(
     IProjectCatalog catalog,
+    ICoverArtSource coverArt,
     IProjectRepository projects,
     IReviewRepository reviews,
     AmbrosiaOptions options) : IHandler<SearchProjects, IReadOnlyList<ProjectCandidateResponse>>
@@ -111,6 +119,7 @@ public sealed class SearchProjectsHandler(
         return candidates
             .Select(candidate => ProjectCandidateResponse.From(
                 candidate,
+                coverArt.GuessFrontCoverUrl(candidate.MusicBrainzId),
                 alreadyReviewed.TryGetValue(candidate.MusicBrainzId, out var reviewId) ? reviewId : null))
             .ToArray();
     }

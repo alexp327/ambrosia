@@ -67,6 +67,11 @@ h1 {
   width: 3.5rem;
 }
 
+.cover-art-large {
+  height: 7rem;
+  width: 7rem;
+}
+
 .cover-art-missing {
   background: var(--tile);
 }
@@ -113,6 +118,19 @@ h1 {
 }
 
 /* Detail */
+
+/* Art beside the heading rather than above it, so the form still starts
+   near the top of a phone screen. */
+.detail-header {
+  align-items: center;
+  display: flex;
+  gap: var(--gap);
+  margin-bottom: var(--gap);
+}
+
+.detail-header > div {
+  min-width: 0;
+}
 
 .detail-artist {
   font-size: 1.1rem;
@@ -234,17 +252,24 @@ h1 {
 /* The chooser reuses the list's shape, so its rows have to look like rows
    rather than like buttons. */
 .chooser-row {
+  align-items: center;
   background: none;
   border: 0;
   color: inherit;
   display: flex;
-  flex-direction: column;
   font: inherit;
-  gap: 0.15rem;
+  gap: var(--gap);
   min-height: 2.75rem;
   padding: var(--gap) 0;
   text-align: left;
   width: 100%;
+}
+
+.chooser-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
 }
 
 .new-review {

@@ -1,4 +1,5 @@
 import type { Review } from "../../lib/api";
+import { CoverArt } from "../projects/CoverArt";
 import { releaseYear } from "./format";
 
 /**
@@ -23,28 +24,6 @@ export function ReviewRow({ review }: { review: Review }) {
         <span className="review-row-rating-scale">/10</span>
       </p>
     </article>
-  );
-}
-
-/**
- * Cover art is fetched by a later spec, so most Projects have none yet, and a
- * URL that is present can still fail to load. Both cases fall back to a tile
- * of the same size, which keeps the rows aligned.
- */
-function CoverArt({ url, title }: { url: string | null; title: string }) {
-  if (url === null) return <div className="cover-art cover-art-missing" aria-hidden="true" />;
-
-  return (
-    <img
-      className="cover-art"
-      src={url}
-      alt={`Cover art for ${title}`}
-      loading="lazy"
-      onError={(event) => {
-        event.currentTarget.classList.add("cover-art-missing");
-        event.currentTarget.removeAttribute("src");
-      }}
-    />
   );
 }
 

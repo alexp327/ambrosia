@@ -88,5 +88,8 @@ public sealed class FakeCoverArtSource : ICoverArtSource
     public Task<Result<string?>> FrontCoverUrlAsync(Guid musicBrainzId, CancellationToken cancellationToken) =>
         Task.FromResult(Failing
             ? Result<string?>.Failure(CoverArtErrors.Unavailable)
-            : Result<string?>.Success(Art.TryGetValue(musicBrainzId, out var url) ? url : null));
+            : Result<string?>.Success(GuessFrontCoverUrl(musicBrainzId)));
+
+    /// <summary>Unaffected by <see cref="Failing"/>: a guess makes no request, so has nothing to fail.</summary>
+    public string? GuessFrontCoverUrl(Guid musicBrainzId) => Art.TryGetValue(musicBrainzId, out var url) ? url : null;
 }

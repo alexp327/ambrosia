@@ -78,6 +78,7 @@ export interface components {
             secondaryTypes: string[];
             firstReleaseDate: null | string;
             genres: string[];
+            coverArtUrl: null | string;
             /** Format: uuid */
             existingReviewId: null | string;
         };

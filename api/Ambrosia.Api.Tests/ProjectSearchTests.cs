@@ -37,6 +37,42 @@ public sealed class ProjectSearchTests(PostgresFixture postgres) : IDisposable
     }
 
     /// <summary>
+    /// Art lets a reviewer tell two similarly named releases apart, and it is
+    /// offered without being looked up — so an artwork outage cannot slow or
+    /// fail a search.
+    /// </summary>
+    [Fact]
+    public async Task Offer_cover_art_even_while_the_archive_is_down()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        const string art = "https://art.example/dummy.jpg";
+        using var client = Client(
+            connectionString,
+            AmbrosiaApiFactory.DefaultUserId,
+            coverArt: new FakeCoverArtSource
+            {
+                Art = { [FakeCatalog.Unreviewed.MusicBrainzId] = art },
+                Failing = true,
+            });
+
+        var candidates = await client.GetFromJsonAsync<JsonElement[]>("/api/projects/search?query=Portishead");
+
+        var found = Assert.Single(candidates!);
+        Assert.Equal(art, found.GetProperty("coverArtUrl").GetString());
+    }
+
+    [Fact]
+    public async Task Offer_no_cover_art_where_there_is_none()
+    {
+        using var client = await ClientAsync();
+
+        var candidates = await client.GetFromJsonAsync<JsonElement[]>("/api/projects/search?query=Portishead");
+
+        var found = Assert.Single(candidates!);
+        Assert.Equal(JsonValueKind.Null, found.GetProperty("coverArtUrl").ValueKind);
+    }
+
+    /// <summary>
     /// A reviewer has to be able to tell "nothing matched" from "still loading",
     /// so nothing matching is an ordinary empty answer.
     /// </summary>
@@ -118,9 +154,13 @@ public sealed class ProjectSearchTests(PostgresFixture postgres) : IDisposable
         return Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
     }
 
-    private HttpClient Client(string connectionString, string userId, FakeCatalog? catalog = null)
+    private HttpClient Client(
+        string connectionString,
+        string userId,
+        FakeCatalog? catalog = null,
+        FakeCoverArtSource? coverArt = null)
     {
-        var factory = new AmbrosiaApiFactory(connectionString, userId, catalog);
+        var factory = new AmbrosiaApiFactory(connectionString, userId, catalog, coverArt);
         _factories.Add(factory);
         return factory.CreateClient();
     }
