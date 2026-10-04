@@ -1,0 +1,219 @@
+/*
+ * The hand-written stylesheet the screens not yet restyled still depend on.
+ * It sits in Tailwind's base layer, after preflight, so it puts back what
+ * preflight strips from those screens and any utility on a restyled screen
+ * still wins over it. It shrinks as each screen moves to Tailwind and shadcn,
+ * and is deleted with the last one.
+ */
+
+:root {
+  --gap: 0.75rem;
+  --muted: color-mix(in srgb, currentColor 60%, transparent);
+  --line: color-mix(in srgb, currentColor 15%, transparent);
+  --tile: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+h1 {
+  font-size: 1.5rem;
+  font-weight: bold;
+  margin: 0.67em 0 0.25rem;
+}
+
+p {
+  margin: 1em 0;
+}
+
+.filter-box {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-sizing: border-box;
+  /* 16px keeps iOS from zooming the page when the box takes focus. */
+  font: inherit;
+  font-size: 1rem;
+  margin-bottom: var(--gap);
+  padding: 0.6rem 0.75rem;
+  width: 100%;
+}
+
+/* Lists */
+
+.review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.review-list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.review-row-artist {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.review-row-title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* Detail */
+
+/* Art beside the heading rather than above it, so the form still starts
+   near the top of a phone screen. */
+.detail-header {
+  align-items: center;
+  display: flex;
+  gap: var(--gap);
+  margin-bottom: var(--gap);
+}
+
+.detail-header > div {
+  min-width: 0;
+}
+
+.detail-artist {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.detail-facts,
+.detail-empty {
+  color: var(--muted);
+}
+
+.detail-facts {
+  font-size: 0.85rem;
+  margin: 0.25rem 0 0;
+}
+
+.detail-rating {
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  margin: var(--gap) 0;
+}
+
+.detail-fields {
+  margin: 0;
+}
+
+.detail-fields dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.detail-fields dd {
+  margin: 0.15rem 0 var(--gap);
+  /* Notes are prose and can be long: wrap them rather than truncating. */
+  white-space: pre-wrap;
+}
+
+/* Forms */
+
+.review-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  margin-top: var(--gap);
+}
+
+.review-form label {
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  font-size: 0.8rem;
+  gap: 0.25rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.review-form input,
+.review-form textarea,
+.review-form select {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-sizing: border-box;
+  color: inherit;
+  font: inherit;
+  /* 16px keeps iOS from zooming the page when a field takes focus. */
+  font-size: 1rem;
+  padding: 0.6rem 0.75rem;
+  width: 100%;
+}
+
+.review-form label.checkbox {
+  align-items: center;
+  color: inherit;
+  flex-direction: row;
+  font-size: 1rem;
+  gap: 0.5rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.review-form label.checkbox input {
+  height: 1.15rem;
+  width: 1.15rem;
+}
+
+.actions {
+  display: flex;
+  gap: var(--gap);
+  margin: var(--gap) 0;
+}
+
+.actions button,
+form > button[type="submit"] {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--tile);
+  color: inherit;
+  font: inherit;
+  /* Comfortably tappable on a phone. */
+  min-height: 2.75rem;
+  padding: 0 1rem;
+}
+
+.error {
+  color: #f2b8b5;
+}
+
+/* The chooser reuses the list's shape, so its rows have to look like rows
+   rather than like buttons. */
+.chooser-row {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: inherit;
+  display: flex;
+  font: inherit;
+  gap: var(--gap);
+  min-height: 2.75rem;
+  padding: var(--gap) 0;
+  text-align: left;
+  width: 100%;
+}
+
+.chooser-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+button.link {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+}

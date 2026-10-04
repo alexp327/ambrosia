@@ -17,14 +17,8 @@ const acidRap = { artist: "Chance the Rapper", title: "Acid Rap" };
 // below saves one. See Catalog/FixtureCatalog.cs.
 const unreviewed = { artist: "Fixture Ensemble", title: "Something Nobody Has Reviewed" };
 
-/**
- * A row is found by the title a reviewer reads, not by the link's accessible
- * name: the link wraps an `<article>`, and a browser computes no name for it.
- * That is worth fixing in the app; until it is, naming the link here would be
- * asserting something no screen reader can see either.
- */
-const rowFor = (page: Page, title: string) =>
-  page.getByRole("link").filter({ has: page.getByRole("heading", { name: title }) });
+/** A row is its link, found by the name a screen reader announces for it. */
+const rowFor = (page: Page, title: string) => page.getByRole("link", { name: title });
 
 test("the list shows the seeded reviews", async ({ page }) => {
   await page.goto("/");
@@ -105,9 +99,15 @@ test("reviewing something the catalogue has no project for creates one", async (
   await page.getByLabel("Rating").fill("6");
   await page.getByRole("button", { name: "Save review" }).click();
 
-  // No Project existed for this until the moment it was saved: the metadata on
-  // the row is the candidate's, copied at save time.
+  // No Project existed for this until the first time it was saved: the
+  // metadata on the row is the candidate's, copied at save time.
   await expect(rowFor(page, unreviewed.title)).toContainText(unreviewed.artist);
+
+  // Unreviewed again, so the next project's run can review it as well.
+  await rowFor(page, unreviewed.title).click();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(rowFor(page, unreviewed.title)).toBeHidden();
 });
 
 test("something already reviewed is offered as the review that exists", async ({ page }) => {

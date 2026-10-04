@@ -1,29 +1,47 @@
+import { useId } from "react";
+import { Link } from "react-router";
+import { Badge } from "@/components/ui/badge";
 import type { Review } from "../../lib/api";
 import { CoverArt } from "../projects/CoverArt";
 import { releaseYear } from "./format";
 
 /**
  * One row of the list, made recognisable at a glance: cover art, artist,
- * title, year, rating, and the Project's type as a single word.
+ * title, year, rating, and the Project's type as a badge.
+ *
+ * The whole row is the link to the Review. Named from all of its text, it
+ * would open with the art's alt text and wade through the type and year, so it
+ * is named from the three parts a reader picks a row by: "Illmatic Nas 7/10".
  */
 export function ReviewRow({ review }: { review: Review }) {
   const { project } = review;
+  const year = releaseYear(project.firstReleaseDate);
+  const id = useId();
 
   return (
-    <article className="review-row">
+    <Link
+      className="flex items-center gap-3 py-3 no-underline"
+      to={`/reviews/${review.id}`}
+      aria-labelledby={`${id}-title ${id}-artist ${id}-rating`}
+    >
       <CoverArt url={project.coverArtUrl} title={project.title} />
-      <div className="review-row-text">
-        <p className="review-row-artist">{project.artist}</p>
-        <h2 className="review-row-title">{project.title}</h2>
-        <p className="review-row-facts">
-          {[project.type, releaseYear(project.firstReleaseDate)].filter(Boolean).join(" · ")}
+      {/* Long titles truncate rather than pushing the rating off a narrow screen. */}
+      <div className="min-w-0 *:truncate">
+        <p id={`${id}-artist`} className="m-0 text-sm text-muted-foreground">
+          {project.artist}
+        </p>
+        <h2 id={`${id}-title`} className="font-display text-2xl leading-tight tracking-wide">
+          {project.title}
+        </h2>
+        <p className="m-0 flex items-center gap-2 text-sm text-muted-foreground">
+          {project.type !== null && <Badge variant="secondary">{project.type}</Badge>}
+          {year}
         </p>
       </div>
-      <p className="review-row-rating">
+      <p id={`${id}-rating`} className="m-0 ml-auto pl-3 text-xl tabular-nums">
         {review.rating}
-        <span className="review-row-rating-scale">/10</span>
+        <span className="text-sm text-muted-foreground">/10</span>
       </p>
-    </article>
+    </Link>
   );
 }
-

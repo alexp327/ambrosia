@@ -20,7 +20,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <main>
+        <main className="mx-auto max-w-2xl p-4">
           <Routes>
             <Route path="/" element={<ReviewList />} />
             <Route path="/reviews/new" element={<NewReview />} />
