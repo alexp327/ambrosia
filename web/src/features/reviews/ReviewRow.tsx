@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Link } from "react-router";
 import { Badge } from "@/components/ui/badge";
+import type { Origin } from "../../chrome/tabs";
 import type { Review } from "../../lib/api";
 import { CoverArt } from "../projects/CoverArt";
 import { releaseYear } from "./format";
@@ -12,8 +13,11 @@ import { releaseYear } from "./format";
  * The whole row is the link to the Review. Named from all of its text, it
  * would open with the art's alt text and wade through the type and year, so it
  * is named from the three parts a reader picks a row by: "Illmatic Nas 7/10".
+ *
+ * A screen listing Reviews under a tab other than Reviews passes its origin, so
+ * that tab stays lit on the Review it opens.
  */
-export function ReviewRow({ review }: { review: Review }) {
+export function ReviewRow({ review, origin }: { review: Review; origin?: Origin }) {
   const { project } = review;
   const year = releaseYear(project.firstReleaseDate);
   const id = useId();
@@ -22,6 +26,7 @@ export function ReviewRow({ review }: { review: Review }) {
     <Link
       className="flex items-center gap-3 rounded-sm py-3 no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       to={`/reviews/${review.id}`}
+      state={origin}
       aria-labelledby={`${id}-title ${id}-artist ${id}-rating`}
     >
       <CoverArt url={project.coverArtUrl} title={project.title} />

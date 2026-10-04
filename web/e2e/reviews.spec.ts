@@ -26,7 +26,20 @@ const rowFor = (page: Page, title: string) => page.getByRole("link", { name: tit
 const bar = (page: Page) => page.getByRole("navigation", { name: "Sections" });
 const reviewsTab = (page: Page) => bar(page).getByRole("link", { name: "Reviews", exact: true });
 const newReviewButton = (page: Page) => bar(page).getByRole("link", { name: "New review" });
-const crateTab = (page: Page) => bar(page).getByRole("link", { name: "Crate" });
+const reduxQueueTab = (page: Page) => bar(page).getByRole("link", { name: "Crate" });
+
+/** The Reviews on the screen, once the list has loaded. */
+const rows = (page: Page) => page.getByRole("main").getByRole("listitem");
+
+/** Flags or unflags a Review for a Redux Review and saves, from its own screen. */
+const setFlaggedForRedux = async (page: Page, flagged: boolean) => {
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("switch", { name: "Put it in the Crate" }).setChecked(flagged);
+  await page.getByRole("button", { name: "Save" }).click();
+  // Not the toast: the last save's may still be up. The form closes once the
+  // save, and the list's refetch, have landed.
+  await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
+};
 
 test("the list shows the seeded reviews", async ({ page }) => {
   await page.goto("/");
@@ -51,14 +64,56 @@ test("the bar moves between sections and shows where the reviewer is", async ({ 
   await expect(reviewsTab(page)).toHaveAttribute("aria-current", "page");
 });
 
-test("the Crate holds only what's flagged for a redux review", async ({ page }) => {
+test("the Redux Queue holds only what's flagged for a redux review", async ({ page }) => {
   await page.goto("/");
 
-  await crateTab(page).click();
+  await reduxQueueTab(page).click();
   await expect(page).toHaveURL(/\/redux$/);
-  await expect(crateTab(page)).toHaveAttribute("aria-current", "page");
+  await expect(reduxQueueTab(page)).toHaveAttribute("aria-current", "page");
   await expect(rowFor(page, acidRap.title)).toBeVisible();
   await expect(rowFor(page, myIronLung.title)).toBeHidden();
+
+  // The badge counts the Redux Queue.
+  await expect(reduxQueueTab(page)).toHaveAccessibleName(`Crate (${await rows(page).count()})`);
+});
+
+test("a Review opened from the Redux Queue keeps its tab active", async ({ page }) => {
+  await page.goto("/redux");
+
+  await rowFor(page, acidRap.title).click();
+  await expect(page).toHaveURL(/\/reviews\/[0-9a-f-]{36}$/);
+  await expect(reduxQueueTab(page)).toHaveAttribute("aria-current", "page");
+  await expect(reviewsTab(page)).not.toHaveAttribute("aria-current");
+
+  // The same Review opened from a link elsewhere has no origin, so it falls
+  // back to Reviews. A new tab, because a reload keeps the origin, as it should.
+  const direct = await page.context().newPage();
+  await direct.goto(page.url());
+  await expect(reviewsTab(direct)).toHaveAttribute("aria-current", "page");
+  await expect(reduxQueueTab(direct)).not.toHaveAttribute("aria-current");
+});
+
+test("flagging a Review adds it to the Redux Queue, and unflagging removes it", async ({ page }) => {
+  await page.goto("/redux");
+  await expect(rowFor(page, acidRap.title)).toBeVisible();
+  const before = await rows(page).count();
+
+  await reviewsTab(page).click();
+  await rowFor(page, myIronLung.title).click();
+  await setFlaggedForRedux(page, true);
+
+  await reduxQueueTab(page).click();
+  await expect(rowFor(page, myIronLung.title)).toBeVisible();
+  await expect(rows(page)).toHaveCount(before + 1);
+  await expect(reduxQueueTab(page)).toHaveAccessibleName(`Crate (${before + 1})`);
+
+  await rowFor(page, myIronLung.title).click();
+  await setFlaggedForRedux(page, false);
+
+  await reduxQueueTab(page).click();
+  await expect(rowFor(page, myIronLung.title)).toBeHidden();
+  await expect(rows(page)).toHaveCount(before);
+  await expect(reduxQueueTab(page)).toHaveAccessibleName(`Crate (${before})`);
 });
 
 test("the footer credits its sources and its author", async ({ page }) => {
@@ -67,7 +122,7 @@ test("the footer credits its sources and its author", async ({ page }) => {
   const footer = page.getByRole("contentinfo");
   await expect(footer).toContainText("Data from MusicBrainz · Cover art from Cover Art Archive");
   await expect(footer).toContainText(/Cat\. No\. AMB-\S+ · \S+/);
-  await expect(footer).toContainText(/\d+ Reviews? · Average \d+\.\d/);
+  await expect(footer).toContainText(/\d+ Reviews? · Average \d+\.\d · \d+ in the Crate/);
   await expect(footer).toContainText("Alex Perry");
   await expect(footer.getByRole("link", { name: "GitHub" })).toHaveAttribute(
     "href",
@@ -114,7 +169,7 @@ test("editing a review shows the new rating straight away", async ({ page }) => 
 
   await page.getByRole("button", { name: "Edit" }).click();
   await page.getByLabel("Rating").fill("7");
-  await page.getByRole("switch", { name: "Needs a redux review" }).check();
+  await page.getByRole("switch", { name: "Put it in the Crate" }).check();
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(page.getByText("Saved to the record")).toBeVisible();
