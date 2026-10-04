@@ -35,7 +35,7 @@ export function ReviewList() {
       <h1 className="my-2 font-script text-5xl font-normal text-primary [text-shadow:0_0_16px_--alpha(var(--color-primary)/50%)]">
         Ambrosia
       </h1>
-      <Link className="mb-3 inline-block text-primary underline-offset-4" to="/reviews/new">
+      <Link className="mb-3 inline-block text-primary underline underline-offset-4" to="/reviews/new">
         New review
       </Link>
       {reviews.length === 0 && (
@@ -44,9 +44,8 @@ export function ReviewList() {
       {reviews.length > 0 && matching.length === 0 && (
         <p className="m-0 mb-3">Nothing on the shelf matches “{filter}”.</p>
       )}
-      {/* 16px at every width keeps iOS from zooming the page on focus. */}
       <Input
-        className="mb-3 h-11 text-base"
+        className="mb-3"
         type="search"
         value={filter}
         onChange={(event) => setFilter(event.target.value)}
