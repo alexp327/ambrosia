@@ -1,5 +1,18 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import type { Review } from "../../lib/api";
 import { CoverArt } from "../projects/CoverArt";
 import { releaseYear } from "./format";
@@ -15,20 +28,33 @@ export function ReviewDetail() {
   const { data: review, error } = useReview(id ?? "");
   const update = useUpdateReview(id ?? "");
 
-  if (error !== null) return <p role="alert">Could not load this review: {error.message}</p>;
-  if (review === undefined) return <p>Loading…</p>;
+  if (error !== null) {
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>Could not load this review</AlertTitle>
+        <AlertDescription>{error.message}</AlertDescription>
+      </Alert>
+    );
+  }
+  if (review === undefined) return <p className="m-0">Loading…</p>;
 
   const { project } = review;
 
   return (
     <article>
-      <Link to="/">← All reviews</Link>
-      <header className="detail-header">
+      <Link className="text-primary underline underline-offset-4" to="/">
+        ← All reviews
+      </Link>
+      {/* Art beside the heading rather than above it, so the form still
+          starts near the top of a phone screen. */}
+      <header className="my-3 flex items-center gap-3">
         <CoverArt url={project.coverArtUrl} title={project.title} large />
-        <div>
-          <h1>{project.title}</h1>
-          <p className="detail-artist">{project.artist}</p>
-          <p className="detail-facts">
+        <div className="min-w-0">
+          <h1 className="m-0 font-display text-4xl font-normal leading-tight tracking-wide">
+            {project.title}
+          </h1>
+          <p className="m-0 text-lg">{project.artist}</p>
+          <p className="m-0 text-sm text-muted-foreground">
             {[project.type, releaseYear(project.firstReleaseDate), ...project.genres]
               .filter(Boolean)
               .join(" · ")}
@@ -44,16 +70,17 @@ export function ReviewDetail() {
           onSubmit={async (values) => {
             await update.mutateAsync(values);
             setEditing(false);
+            toast.success("Saved to the record");
           }}
         />
       ) : (
         <>
-          <p className="detail-rating">
+          <p className="my-3 text-4xl tabular-nums">
             {review.rating}
-            <span className="review-row-rating-scale">/10</span>
+            <span className="text-sm text-muted-foreground">/10</span>
           </p>
 
-          <dl className="detail-fields">
+          <dl className="m-0 flex flex-col gap-3">
             <Field label="Notes" value={review.notes} />
             <Field label="Highlights" value={review.highlights} />
             <Field label="Recommended by" value={review.recommender} />
@@ -62,13 +89,18 @@ export function ReviewDetail() {
             <Field label="Needs a redux review" value={review.needsReduxReview ? "Yes" : "No"} />
           </dl>
 
-          <DeleteOrEdit
-            review={review}
-            onEdit={() => setEditing(true)}
-            onDeleted={async () => {
-              await navigate("/");
-            }}
-          />
+          <div className="my-4 flex gap-3">
+            <Button type="button" onClick={() => setEditing(true)}>
+              Edit
+            </Button>
+            <ConfirmDelete
+              review={review}
+              onDeleted={async () => {
+                await navigate("/");
+                toast.success("Pulled from the shelf");
+              }}
+            />
+          </div>
         </>
       )}
     </article>
@@ -76,66 +108,74 @@ export function ReviewDetail() {
 }
 
 /**
- * A Review can hold a long set of notes, so deleting asks first: the buttons
- * are replaced by an explicit confirmation rather than acting on a stray tap.
+ * A Review can hold a long set of notes, so deleting asks first, in a dialog
+ * rather than acting on a stray tap. The dialog stays open until the delete
+ * has landed, so a failure is said where the reviewer is looking.
  */
-function DeleteOrEdit({
+function ConfirmDelete({
   review,
-  onEdit,
   onDeleted,
 }: {
   review: Review;
-  onEdit: () => void;
   onDeleted: () => Promise<void>;
 }) {
   const remove = useDeleteReview();
-  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!confirming) {
-    return (
-      <div className="actions">
-        <button type="button" onClick={onEdit}>
-          Edit
-        </button>
-        <button type="button" onClick={() => setConfirming(true)}>
-          Delete
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <>
-      <p role="alert">Delete this review of {review.project.title}? This cannot be undone.</p>
-      {error !== null && <p className="error">Not deleted: {error}</p>}
-      <div className="actions">
-        <button
-          type="button"
-          onClick={() => {
-            remove
-              .mutateAsync(review.id)
-              .then(onDeleted)
-              .catch((cause: unknown) =>
-                setError(cause instanceof Error ? cause.message : String(cause)),
-              );
-          }}
-        >
-          Yes, delete it
-        </button>
-        <button type="button" onClick={() => setConfirming(false)}>
-          Keep it
-        </button>
-      </div>
-    </>
+    <AlertDialog onOpenChange={() => setError(null)}>
+      <AlertDialogTrigger asChild>
+        <Button type="button" variant="outline">
+          Delete
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete this review?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Your review of {review.project.title} goes for good. This cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {error !== null && (
+          <Alert variant="destructive">
+            <AlertTitle>Not deleted</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={remove.isPending}>Keep it</AlertDialogCancel>
+          {/* A plain button rather than the dialog's Action, which would close
+              the dialog before the delete had a chance to fail. */}
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={remove.isPending}
+            onClick={() => {
+              setError(null);
+              remove
+                .mutateAsync(review.id)
+                .then(onDeleted)
+                .catch((cause: unknown) =>
+                  setError(cause instanceof Error ? cause.message : String(cause)),
+                );
+            }}
+          >
+            {remove.isPending ? "Deleting…" : "Yes, delete it"}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
-    <>
-      <dt>{label}</dt>
-      <dd>{value === "" ? <span className="detail-empty">Nothing recorded</span> : value}</dd>
-    </>
+    <div>
+      <dt className="text-xs tracking-wider text-muted-foreground uppercase">{label}</dt>
+      {/* Notes are prose and can be long: wrap them rather than truncating. */}
+      <dd className="m-0 mt-0.5 whitespace-pre-wrap">
+        {value === "" ? <span className="text-muted-foreground">Nothing recorded</span> : value}
+      </dd>
+    </div>
   );
 }

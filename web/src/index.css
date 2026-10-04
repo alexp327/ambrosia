@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "./legacy.css" layer(base);
 
 /*
  * The one theme, and it is dark: there is no `.dark` variant and no toggle

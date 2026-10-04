@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
+import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -164,6 +165,7 @@ function WriteReview({
             await create.mutateAsync({ project: reviewedProject(candidate), values });
             // Back to the list, which the mutation has already invalidated.
             await navigate("/");
+            toast.success("Saved to the record");
           } catch (cause: unknown) {
             // Already reviewed: take them to the Review they wrote before,
             // which is the one they meant to revise.

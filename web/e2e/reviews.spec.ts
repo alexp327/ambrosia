@@ -46,6 +46,7 @@ test("editing a review shows the new rating straight away", async ({ page }) => 
   await page.getByRole("switch", { name: "Needs a redux review" }).check();
   await page.getByRole("button", { name: "Save" }).click();
 
+  await expect(page.getByText("Saved to the record")).toBeVisible();
   await expect(page.getByText("7/10")).toBeVisible();
   const redux = page.getByRole("term").filter({ hasText: "Needs a redux review" });
   await expect(redux.locator("xpath=following-sibling::dd[1]")).toHaveText("Yes");
@@ -60,10 +61,12 @@ test("deleting a review asks first, then removes it from the list", async ({ pag
   await rowFor(page, illmatic.title).click();
 
   await page.getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByRole("alert")).toContainText("This cannot be undone.");
-  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("This cannot be undone.");
+  await dialog.getByRole("button", { name: "Yes, delete it" }).click();
 
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText("Pulled from the shelf")).toBeVisible();
   await expect(page.getByRole("heading", { name: illmatic.title })).toBeHidden();
 });
 
@@ -91,6 +94,7 @@ test("creating a review lands back in a list that already contains it", async ({
   await page.getByRole("button", { name: "Save review" }).click();
 
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText("Saved to the record")).toBeVisible();
   await expect(rowFor(page, illmatic.title)).toContainText("10");
 });
 
@@ -109,7 +113,7 @@ test("reviewing something the catalogue has no project for creates one", async (
   // Unreviewed again, so the next project's run can review it as well.
   await rowFor(page, unreviewed.title).click();
   await page.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Yes, delete it" }).click();
   await expect(rowFor(page, unreviewed.title)).toBeHidden();
 });
 
