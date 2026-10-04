@@ -31,7 +31,7 @@ export function ReduxQueue() {
         <ul className="divide-y divide-border">
           {queue.map((review) => (
             <li key={review.id}>
-              <ReviewRow review={review} />
+              <ReviewRow review={review} origin={{ from: "reduxQueue" }} />
             </li>
           ))}
         </ul>
