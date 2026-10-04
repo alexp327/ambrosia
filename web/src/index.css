@@ -60,11 +60,44 @@ h1 {
 }
 
 .cover-art {
+  background: var(--tile);
   border-radius: 4px;
+  /* Some browsers draw the alt text while the image is still on its way. */
+  color: transparent;
   flex: none;
   height: 3.5rem;
   object-fit: cover;
   width: 3.5rem;
+}
+
+.cover-art-loading {
+  animation: cover-art-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.cover-art-loaded {
+  animation: cover-art-fade-in 0.2s ease-out;
+}
+
+@keyframes cover-art-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.4;
+  }
+}
+
+@keyframes cover-art-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-art-loading,
+  .cover-art-loaded {
+    animation: none;
+  }
 }
 
 .cover-art-large {
