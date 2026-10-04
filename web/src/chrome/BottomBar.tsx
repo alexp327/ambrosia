@@ -1,4 +1,4 @@
-import { Disc3, ListMusic } from "lucide-react";
+import { Archive, Disc3, ListMusic } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { cn } from "@/lib/utils";
@@ -35,10 +35,14 @@ export function BottomBar() {
         </BarLink>
         {/* Drop the needle: the one action raised above the rest. */}
         <BarLink to="/reviews/new" tab="new" active={active} className="group">
-          <span className="-mt-7 flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground ring-4 ring-background shadow-lg shadow-black/50 group-aria-[current=page]:shadow-[0_0_20px_--alpha(var(--color-primary)/60%)]">
-            <Disc3 aria-hidden className="size-9" />
+          <span className="-mt-5 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground ring-4 ring-background shadow-lg shadow-black/50 group-aria-[current=page]:shadow-[0_0_20px_--alpha(var(--color-primary)/60%)]">
+            <Disc3 aria-hidden className="size-6" />
           </span>
           New review
+        </BarLink>
+        <BarLink to="/redux" tab="reduxQueue" active={active} className="pt-1">
+          <Archive aria-hidden className="size-6" />
+          Crate
         </BarLink>
       </nav>
     </div>

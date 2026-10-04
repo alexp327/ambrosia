@@ -15,6 +15,10 @@ describe("activeTab", () => {
     expect(activeTab("/reviews/new")).toBe("new");
   });
 
+  it("makes the Redux Queue active on its own screen", () => {
+    expect(activeTab("/redux")).toBe("reduxQueue");
+  });
+
   // nginx serves the app for any path, so an unknown one still needs a tab.
   it("falls back to Reviews for an address it doesn't know", () => {
     expect(activeTab("/nowhere")).toBe("reviews");

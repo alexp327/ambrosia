@@ -12,7 +12,9 @@ test.describe.configure({ mode: "serial" });
 
 // Seeded by the migrator. See Ambrosia.Api/Data/FixtureData.cs.
 const illmatic = { artist: "Nas", title: "Illmatic" };
+// Flagged for a Redux Review; My Iron Lung is not.
 const acidRap = { artist: "Chance the Rapper", title: "Acid Rap" };
+const myIronLung = { artist: "Radiohead", title: "My Iron Lung" };
 // Offered by the fixture catalogue, with no Project of its own until a journey
 // below saves one. See Catalog/FixtureCatalog.cs.
 const unreviewed = { artist: "Fixture Ensemble", title: "Something Nobody Has Reviewed" };
@@ -24,6 +26,7 @@ const rowFor = (page: Page, title: string) => page.getByRole("link", { name: tit
 const bar = (page: Page) => page.getByRole("navigation", { name: "Sections" });
 const reviewsTab = (page: Page) => bar(page).getByRole("link", { name: "Reviews", exact: true });
 const newReviewButton = (page: Page) => bar(page).getByRole("link", { name: "New review" });
+const crateTab = (page: Page) => bar(page).getByRole("link", { name: "Crate" });
 
 test("the list shows the seeded reviews", async ({ page }) => {
   await page.goto("/");
@@ -46,6 +49,16 @@ test("the bar moves between sections and shows where the reviewer is", async ({ 
   await rowFor(page, acidRap.title).click();
   // A Review is part of Reviews.
   await expect(reviewsTab(page)).toHaveAttribute("aria-current", "page");
+});
+
+test("the Crate holds only what's flagged for a redux review", async ({ page }) => {
+  await page.goto("/");
+
+  await crateTab(page).click();
+  await expect(page).toHaveURL(/\/redux$/);
+  await expect(crateTab(page)).toHaveAttribute("aria-current", "page");
+  await expect(rowFor(page, acidRap.title)).toBeVisible();
+  await expect(rowFor(page, myIronLung.title)).toBeHidden();
 });
 
 test("the footer credits its sources and its author", async ({ page }) => {
