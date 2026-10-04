@@ -76,9 +76,9 @@ export function ReviewDetail() {
         <>
           {/* The rating is the centrepiece: the level bar lit up to it, and
               the numeral beside it saying the same in words a reader can find. */}
-          <div className="my-4 flex items-end gap-4">
-            <LevelWell>
-              <div className="h-40 w-8">
+          <div className="my-4 flex items-center gap-4">
+            <LevelWell className="max-w-sm flex-1">
+              <div className="h-10">
                 <LevelBar level={review.rating} />
               </div>
             </LevelWell>

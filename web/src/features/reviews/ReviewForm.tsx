@@ -143,12 +143,15 @@ function Field({ label, children }: { label: string; children: (id: string) => R
 }
 
 /**
- * The rating as a mixer's level bar: press anywhere on it, or drag, and it
- * lights up to there. Ten steps from 1 at the bottom, so nothing outside 1–10
- * can be set. The arrow keys move it too, a step at a time.
+ * The rating as a mixer's level bar: press anywhere on it, or drag along it,
+ * and it lights up to there. Ten steps from 1 at the left, so nothing outside
+ * 1–10 can be set. The arrow keys move it too, a step at a time.
  *
- * The slider swallows touch drags so rating doesn't scroll the page; it is
- * narrow, so the rest of the screen still scrolls under a thumb.
+ * A sideways drag rates; an upward or downward one still scrolls the page, so
+ * a bar the width of a phone doesn't trap a thumb that meant to scroll.
+ *
+ * The bar is a size container so the thumb can be exactly one segment wide,
+ * whatever the screen: at a rating it then sits squarely over that segment.
  */
 function RatingFader({
   rating,
@@ -163,19 +166,17 @@ function RatingFader({
       <Label id={id} className="text-muted-foreground">
         Rating
       </Label>
-      <div className="flex items-end gap-4">
-        <LevelWell>
+      <div className="flex items-center gap-4">
+        <LevelWell className="max-w-sm flex-1">
           <Slider
-            orientation="vertical"
             min={1}
             max={10}
             step={1}
             value={[rating]}
             onValueChange={([value]) => onRatingChange(value)}
             aria-labelledby={id}
-            // Sized under the vertical variant, so they win over the slider's own.
-            className="cursor-pointer data-[orientation=vertical]:h-60 data-[orientation=vertical]:min-h-0 data-[orientation=vertical]:w-12"
-            thumbClassName="h-6 w-14 rounded-sm border-2 border-cream bg-transparent"
+            className="@container h-10 cursor-pointer touch-pan-y"
+            thumbClassName="h-12 w-[10cqw] rounded-sm border-2 border-cream bg-transparent"
           >
             <LevelBar level={rating} />
           </Slider>

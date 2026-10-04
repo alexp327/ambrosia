@@ -30,12 +30,12 @@ const reduxQueueTab = (page: Page) => bar(page).getByRole("link", { name: "Crate
 
 /**
  * Sets the form's rating through its slider, from the keyboard: a step up from
- * the bottom per point. Steadier than dragging to a pixel, and the same control.
+ * the left per point. Steadier than dragging to a pixel, and the same control.
  */
 const rate = async (page: Page, rating: number) => {
   const slider = page.getByRole("slider", { name: "Rating" });
   await slider.press("Home");
-  for (let step = 1; step < rating; step++) await slider.press("ArrowUp");
+  for (let step = 1; step < rating; step++) await slider.press("ArrowRight");
   await expect(slider).toHaveAttribute("aria-valuenow", String(rating));
 };
 

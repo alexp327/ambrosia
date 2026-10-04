@@ -15,7 +15,7 @@ const UNLIT: Record<SegmentColour, string> = {
 };
 
 /**
- * A rating as a mixer's level bar: ten segments from the bottom, lit up to the
+ * A rating as a mixer's level bar: ten segments from the left, lit up to the
  * rating. It is decoration, hidden from assistive technology: the rating is
  * always said beside it, by the slider on the form or the numeral on detail.
  *
@@ -24,9 +24,9 @@ const UNLIT: Record<SegmentColour, string> = {
  */
 export function LevelBar({ level }: { level: number }) {
   return (
-    <div className="flex size-full flex-col-reverse" aria-hidden="true">
+    <div className="flex size-full" aria-hidden="true">
       {RATINGS.map((segment) => (
-        <div key={segment} className="flex-1 py-0.5">
+        <div key={segment} className="flex-1 px-0.5">
           <div
             className={cn(
               "size-full rounded-[2px] transition-colors motion-reduce:transition-none",
