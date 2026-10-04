@@ -29,6 +29,11 @@ fi
 source "$(dirname "$0")/lib/credentials.sh"
 
 PROJECT="ambrosia-e2e"
+# The edge network is shared with every stack on this machine, a running dev
+# stack included. Under the default "local" aliases Caddy would reach whichever
+# stack answered first, and test a build other than this one. Exported, because
+# the shell's environment beats the env file in compose.
+export EDGE_ALIAS_PREFIX="$PROJECT"
 PORT="${E2E_PORT:-18081}"
 USER_NAME="ambrosia"
 PASSWORD="$(random_password)"
