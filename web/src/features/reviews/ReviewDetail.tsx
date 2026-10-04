@@ -19,6 +19,8 @@ import { releaseYear } from "./format";
 import { useDeleteReview, useReview, useUpdateReview } from "./queries";
 import { ReviewForm } from "./ReviewForm";
 import { valuesOf } from "./values";
+import { LevelBar, LevelWell } from "./LevelBar";
+import { RatingNumeral } from "./RatingNumeral";
 
 /** Everything the reviewer recorded about one Project, so they can re-read it. */
 export function ReviewDetail() {
@@ -72,10 +74,16 @@ export function ReviewDetail() {
         />
       ) : (
         <>
-          <p className="my-3 text-4xl tabular-nums">
-            {review.rating}
-            <span className="text-sm text-muted-foreground">/10</span>
-          </p>
+          {/* The rating is the centrepiece: the level bar lit up to it, and
+              the numeral beside it saying the same in words a reader can find. */}
+          <div className="my-4 flex items-center gap-4">
+            <LevelWell className="max-w-sm flex-1">
+              <div className="h-10">
+                <LevelBar level={review.rating} />
+              </div>
+            </LevelWell>
+            <RatingNumeral rating={review.rating} />
+          </div>
 
           <dl className="m-0 flex flex-col gap-3">
             <Field label="Notes" value={review.notes} />

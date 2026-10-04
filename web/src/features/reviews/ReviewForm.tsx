@@ -5,6 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Slider } from "@/components/ui/slider";
+import { LevelBar, LevelWell } from "./LevelBar";
+import { RatingNumeral } from "./RatingNumeral";
 import type { ReviewValues } from "./values";
 
 /**
@@ -32,15 +35,6 @@ export function ReviewForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-
-    // An empty or half-typed rating reaches here as NaN, which serialises to
-    // null — and null means "leave this field alone" to the API, so saving it
-    // would silently keep the old rating and report success.
-    if (!Number.isInteger(values.rating) || values.rating < 1 || values.rating > 10) {
-      setError("A rating must be a whole number between 1 and 10.");
-      return;
-    }
-
     setSaving(true);
     setError(null);
     try {
@@ -54,20 +48,7 @@ export function ReviewForm({
 
   return (
     <form className="mt-3 flex flex-col gap-4" onSubmit={submit}>
-      <Field label="Rating">
-        {(id) => (
-          <Input
-            id={id}
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={10}
-            required
-            value={values.rating}
-            onChange={(event) => set("rating", event.target.valueAsNumber)}
-          />
-        )}
-      </Field>
+      <RatingFader rating={values.rating} onRatingChange={(rating) => set("rating", rating)} />
 
       <Field label="Reviewed on">
         {(id) => (
@@ -157,6 +138,54 @@ function Field({ label, children }: { label: string; children: (id: string) => R
         {label}
       </Label>
       {children(id)}
+    </div>
+  );
+}
+
+/**
+ * The rating as a mixer's level bar: press anywhere on it, or drag along it,
+ * and it lights up to there. Ten steps from 1 at the left, so nothing outside
+ * 1–10 can be set. The arrow keys move it too, a step at a time.
+ *
+ * A sideways drag rates; an upward or downward one still scrolls the page, so
+ * a bar the width of a phone doesn't trap a thumb that meant to scroll.
+ *
+ * The bar is a size container so the thumb can be exactly one segment wide,
+ * whatever the screen: at a rating it then sits squarely over that segment.
+ */
+function RatingFader({
+  rating,
+  onRatingChange,
+}: {
+  rating: number;
+  onRatingChange: (rating: number) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label id={id} className="text-muted-foreground">
+        Rating
+      </Label>
+      <div className="flex items-center gap-4">
+        <LevelWell className="max-w-sm flex-1">
+          <Slider
+            min={1}
+            max={10}
+            step={1}
+            value={[rating]}
+            onValueChange={([value]) => onRatingChange(value)}
+            aria-labelledby={id}
+            className="@container h-10 cursor-pointer touch-pan-y"
+            thumbClassName="h-12 w-[10cqw] rounded-sm border-2 border-cream bg-transparent"
+          >
+            <LevelBar level={rating} />
+          </Slider>
+        </LevelWell>
+        {/* The slider already says its value to a screen reader. */}
+        <div aria-hidden="true">
+          <RatingNumeral rating={rating} />
+        </div>
+      </div>
     </div>
   );
 }
