@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router";
+import { Toaster } from "@/components/ui/sonner";
 import { NewReview } from "./features/reviews/NewReview";
 import { ReviewDetail } from "./features/reviews/ReviewDetail";
 import { ReviewList } from "./features/reviews/ReviewList";
@@ -27,6 +28,7 @@ export function App() {
             <Route path="/reviews/:id" element={<ReviewDetail />} />
           </Routes>
         </main>
+        <Toaster position="top-center" />
       </BrowserRouter>
     </QueryClientProvider>
   );
