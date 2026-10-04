@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -42,12 +42,9 @@ export function ReviewDetail() {
 
   return (
     <article>
-      <Link className="text-primary underline underline-offset-4" to="/">
-        ← All reviews
-      </Link>
       {/* Art beside the heading rather than above it, so the form still
           starts near the top of a phone screen. */}
-      <header className="my-3 flex items-center gap-3">
+      <header className="mb-3 flex items-center gap-3">
         <CoverArt url={project.coverArtUrl} title={project.title} large />
         <div className="min-w-0">
           <h1 className="m-0 font-display text-4xl font-normal leading-tight tracking-wide">

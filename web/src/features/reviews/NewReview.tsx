@@ -37,10 +37,7 @@ export function NewReview() {
 
   return (
     <>
-      <Link className="text-primary underline underline-offset-4" to="/">
-        ← All reviews
-      </Link>
-      <h1 className="my-3 font-display text-4xl font-normal tracking-wide">New review</h1>
+      <h1 className="mt-0 mb-3 font-display text-4xl font-normal tracking-wide">New review</h1>
       <form className="mb-3 flex gap-2" onSubmit={search}>
         <Input
           type="search"

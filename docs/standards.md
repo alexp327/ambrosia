@@ -148,6 +148,7 @@ if it is stale — a contract that is not diffable is a contract that drifts.
 ```
 web/src/
 ├── features/<feature>/   components, hooks and pure helpers for one feature
+├── chrome/               the header, bottom bar and footer every screen shares
 ├── components/ui/        shadcn components, added by its CLI and then owned
 │                         here: edit them to fit the theme rather than wrapping
 ├── lib/                  API client, generated types, shared utilities

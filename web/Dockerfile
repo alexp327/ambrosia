@@ -9,6 +9,9 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
+# The footer names the commit it was built from. There is no .git in this
+# context, so it comes in from outside; a local build is a dev build.
+ARG APP_COMMIT=dev
 RUN npm run build
 
 FROM nginx:1.29-alpine AS runtime
