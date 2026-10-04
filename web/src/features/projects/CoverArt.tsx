@@ -29,7 +29,7 @@ export function CoverArt({
   return <LoadingCoverArt key={url} url={url} title={title} large={large} />;
 }
 
-const tile = (large: boolean) =>
+const tileClass = (large: boolean) =>
   cn("relative block flex-none overflow-hidden rounded-sm", large ? "size-28" : "size-14");
 
 function LoadingCoverArt({ url, title, large }: { url: string; title: string; large: boolean }) {
@@ -38,7 +38,7 @@ function LoadingCoverArt({ url, title, large }: { url: string; title: string; la
   if (status === "missing") return <Sleeve title={title} large={large} />;
 
   return (
-    <span className={tile(large)}>
+    <span className={tileClass(large)}>
       {status === "loading" && <Skeleton className="absolute inset-0 rounded-none" />}
       <img
         // Transparent text hides the alt text some browsers draw while loading.
@@ -66,7 +66,7 @@ function LoadingCoverArt({ url, title, large }: { url: string; title: string; la
  */
 function Sleeve({ title, large }: { title: string; large: boolean }) {
   return (
-    <span className={cn(tile(large), "bg-sleeve text-ink shadow-sm")} aria-hidden="true">
+    <span className={cn(tileClass(large), "bg-sleeve text-ink shadow-sm")} aria-hidden="true">
       <span
         className={cn(
           "absolute inset-x-1 top-0.5 truncate text-center font-display leading-tight",

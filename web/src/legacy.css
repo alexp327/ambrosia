@@ -57,6 +57,11 @@ p {
   font-size: 0.85rem;
 }
 
+.review-row-rating-scale {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .review-row-title {
   font-size: 1rem;
   font-weight: 600;

@@ -20,7 +20,7 @@ export function ReviewRow({ review }: { review: Review }) {
 
   return (
     <Link
-      className="flex items-center gap-3 py-3 no-underline"
+      className="flex items-center gap-3 rounded-sm py-3 no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       to={`/reviews/${review.id}`}
       aria-labelledby={`${id}-title ${id}-artist ${id}-rating`}
     >
