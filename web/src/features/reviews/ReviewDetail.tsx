@@ -83,7 +83,7 @@ export function ReviewDetail() {
             <Field label="Recommended by" value={review.recommender} />
             <Field label="Reviewed on" value={review.dateReviewed} />
             <Field label="On vinyl" value={review.ownsVinyl ? "Yes" : "No"} />
-            <Field label="Needs a redux review" value={review.needsReduxReview ? "Yes" : "No"} />
+            <Field label="In the Crate" value={review.needsReduxReview ? "Yes" : "No"} />
           </dl>
 
           <div className="my-4 flex gap-3">

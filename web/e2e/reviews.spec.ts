@@ -174,7 +174,7 @@ test("editing a review shows the new rating straight away", async ({ page }) => 
 
   await expect(page.getByText("Saved to the record")).toBeVisible();
   await expect(page.getByText("7/10")).toBeVisible();
-  const redux = page.getByRole("term").filter({ hasText: "Needs a redux review" });
+  const redux = page.getByRole("term").filter({ hasText: "In the Crate" });
   await expect(redux.locator("xpath=following-sibling::dd[1]")).toHaveText("Yes");
 
   // And the list it came from, which the edit invalidated.
