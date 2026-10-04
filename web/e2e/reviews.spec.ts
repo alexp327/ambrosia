@@ -78,6 +78,14 @@ test("on a phone the bar steps aside while a field is being typed in", async ({ 
   await expect(bar(page)).toBeVisible();
 });
 
+test("on a desktop the bar stays put while a field is being typed in", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "a desktop has no on-screen keyboard to make room for");
+  await page.goto("/");
+
+  await page.getByLabel("Filter by artist or title").focus();
+  await expect(bar(page)).toBeVisible();
+});
+
 test("filtering narrows the list to what was typed", async ({ page }) => {
   await page.goto("/");
 

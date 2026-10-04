@@ -6,9 +6,10 @@ import { activeTab, type Tab } from "./tabs";
 import { useTextEntryFocus } from "./useTextEntryFocus";
 
 /**
- * The persistent navigation, floating where a thumb reaches it. It steps aside
- * while the reader is typing, so on a phone it never sits between the keyboard
- * and the field — or the Save button under it. Pages leave room for it at the
+ * The persistent navigation, floating where a thumb reaches it. On a phone it
+ * steps aside while the reader is typing, so it never sits between the keyboard
+ * and the field — or the Save button under it. A desktop has no on-screen
+ * keyboard to make room for, so there it stays. Pages leave room for it at the
  * bottom (see App), so it never hides the end of one either.
  */
 export function BottomBar() {
@@ -25,7 +26,7 @@ export function BottomBar() {
           // Under reduced motion it fades where it would have slid. Visibility
           // goes last, so a hidden bar is also out of the tab order.
           "transition-[opacity,visibility] duration-300 motion-safe:transition-[translate,opacity,visibility]",
-          typing && "invisible opacity-0 motion-safe:translate-y-[calc(100%+2rem)]",
+          typing && "max-md:invisible max-md:opacity-0 max-md:motion-safe:translate-y-[calc(100%+2rem)]",
         )}
       >
         <BarLink to="/" tab="reviews" active={active} className="pt-1">
