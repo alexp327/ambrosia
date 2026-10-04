@@ -41,6 +41,9 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
     environment: "node",
+    // West of Greenwich, where reading a `YYYY-MM-DD` as UTC moves the day:
+    // on a UTC runner the date tests would pass without testing anything.
+    env: { TZ: "America/Los_Angeles" },
   },
   server: {
     proxy: {

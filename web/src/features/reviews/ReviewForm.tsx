@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Slider } from "@/components/ui/slider";
+import { DatePicker } from "./DatePicker";
 import { LevelBar, LevelWell } from "./LevelBar";
 import { RatingNumeral } from "./RatingNumeral";
 import type { ReviewValues } from "./values";
@@ -52,12 +53,11 @@ export function ReviewForm({
 
       <Field label="Reviewed on">
         {(id) => (
-          <Input
+          <DatePicker
             id={id}
-            type="date"
-            required
+            label="Reviewed on"
             value={values.dateReviewed}
-            onChange={(event) => set("dateReviewed", event.target.value)}
+            onChange={(date) => set("dateReviewed", date)}
           />
         )}
       </Field>
@@ -134,7 +134,7 @@ function Field({ label, children }: { label: string; children: (id: string) => R
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id} className="text-muted-foreground">
+      <Label id={`${id}-label`} htmlFor={id} className="text-muted-foreground">
         {label}
       </Label>
       {children(id)}
