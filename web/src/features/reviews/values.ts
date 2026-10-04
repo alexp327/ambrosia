@@ -1,4 +1,5 @@
 import type { Review } from "../../lib/api";
+import { localToday } from "./date";
 
 /** Every field of a Review the user authors, as the form holds them. */
 export type ReviewValues = {
@@ -17,7 +18,7 @@ export const emptyReview = (): ReviewValues => ({
   notes: "",
   highlights: "",
   recommender: "",
-  dateReviewed: new Date().toISOString().slice(0, 10),
+  dateReviewed: localToday(),
   ownsVinyl: false,
   needsReduxReview: false,
 });

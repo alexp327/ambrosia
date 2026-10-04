@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { linerNoteDate, toIsoDate } from "../src/features/reviews/date";
 
 /**
  * The journeys a reviewer actually performs, against seeded fixture data: the
@@ -191,6 +192,41 @@ test("editing a review shows the new rating straight away", async ({ page }) => 
   // And the list it came from, which the edit invalidated.
   await reviewsTab(page).click();
   await expect(rowFor(page, illmatic.title)).toContainText("7");
+});
+
+test("the date reviewed is picked from a calendar, up to today", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await rowFor(page, myIronLung.title).click();
+  await page.getByRole("button", { name: "Edit" }).click();
+
+  const trigger = page.getByRole("button", { name: /^Reviewed on / });
+  const sheet = page.getByRole("dialog");
+  const grid = sheet.getByRole("grid");
+  const now = new Date();
+
+  // A bottom sheet on a phone, a popover beside the field on a desktop.
+  await trigger.click();
+  const phone = testInfo.project.name === "phone";
+  await expect(sheet).toHaveAttribute("data-slot", phone ? "drawer-content" : "popover-content");
+
+  await sheet.getByRole("button", { name: "Today" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(trigger).toHaveText(linerNoteDate(toIsoDate(now)));
+
+  // Nothing after today: a whole month ahead, every day is out of reach.
+  await trigger.click();
+  await sheet.getByRole("button", { name: /next month/i }).click();
+  await expect(grid.locator("button", { hasText: /^15$/ })).toBeDisabled();
+
+  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 15);
+  await sheet.getByRole("button", { name: /previous month/i }).click();
+  await sheet.getByRole("button", { name: /previous month/i }).click();
+  await grid.locator("button", { hasText: /^15$/ }).click();
+  await expect(sheet).toBeHidden();
+  await expect(trigger).toHaveText(linerNoteDate(toIsoDate(lastMonth)));
+
+  // Left as the fixtures had it, for the next project's run.
+  await page.getByRole("button", { name: "Cancel" }).click();
 });
 
 test("deleting a review asks first, then removes it from the list", async ({ page }) => {
