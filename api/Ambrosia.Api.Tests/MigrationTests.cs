@@ -79,6 +79,9 @@ public sealed class MigrationTests(PostgresFixture postgres)
         var connectionString = await postgres.CreateDatabaseAsync();
         var userId = Guid.Parse(AmbrosiaApiFactory.DefaultUserId);
         var fixture = FixtureData.ReviewsFor(userId)[0];
+        // Deleted outright, so it must come back: proves seeding ran rather than
+        // failing on the replaced row and being logged and ignored.
+        var deleted = FixtureData.ReviewsFor(userId)[1];
         var replacement = Guid.NewGuid();
 
         Assert.Equal(0, await MigratorEntrypoint.RunAsync(
@@ -86,7 +89,7 @@ public sealed class MigrationTests(PostgresFixture postgres)
         await ExecuteAsync(
             connectionString,
             $"""
-            DELETE FROM reviews WHERE id = '{fixture.Id}';
+            DELETE FROM reviews WHERE id IN ('{fixture.Id}', '{deleted.Id}');
             INSERT INTO reviews (id, user_id, project_id, rating, notes, highlights, recommender, date_reviewed, owns_vinyl, needs_redux_review)
             VALUES ('{replacement}', '{userId}', '{fixture.ProjectId}', 2, '', '', '', '2026-02-01', false, false);
             """);
@@ -96,6 +99,7 @@ public sealed class MigrationTests(PostgresFixture postgres)
 
         Assert.Equal(1, await RowCountAsync(connectionString, $"reviews WHERE project_id = '{fixture.ProjectId}'"));
         Assert.Equal(1, await RowCountAsync(connectionString, $"reviews WHERE id = '{replacement}'"));
+        Assert.Equal(1, await RowCountAsync(connectionString, $"reviews WHERE id = '{deleted.Id}'"));
     }
 
     [Fact]
@@ -111,7 +115,7 @@ public sealed class MigrationTests(PostgresFixture postgres)
             connectionString,
             $$"""
             INSERT INTO projects (id, musicbrainz_id, artist, title, primary_type, secondary_types, first_release_date, genres)
-            VALUES ('{{Guid.NewGuid()}}', '{{illmatic.MusicBrainzId}}', 'Nas', 'Illmatic', 'Album', '{}', '1994', '{}');
+            VALUES ('{{Guid.NewGuid()}}', '{{illmatic.MusicBrainzId}}', '{{illmatic.Artist}}', '{{illmatic.Title}}', 'Album', '{}', '1994', '{}');
             """);
 
         Assert.Equal(0, await MigratorEntrypoint.RunAsync(
@@ -126,11 +130,11 @@ public sealed class MigrationTests(PostgresFixture postgres)
         await command.ExecuteNonQueryAsync();
     }
 
-    private static async Task<int> RowCountAsync(string connectionString, string table)
+    private static async Task<int> RowCountAsync(string connectionString, string from)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand($"SELECT count(*) FROM {table}", connection);
+        await using var command = new NpgsqlCommand($"SELECT count(*) FROM {from}", connection);
         return (int)(long)(await command.ExecuteScalarAsync())!;
     }
 

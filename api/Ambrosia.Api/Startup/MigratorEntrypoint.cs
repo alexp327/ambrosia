@@ -7,7 +7,7 @@ namespace Ambrosia.Api.Startup;
 /// The migrator is this same image with a different entrypoint: it applies
 /// every pending migration, exits zero, and exits non-zero if anything fails,
 /// so a schema failure surfaces as a named failing step rather than an API that
-/// crash-loops. Seeding fixtures is not part of that verdict: a fixture that
+/// crash-loops. Fixture data is not part of that verdict: a fixture row that
 /// cannot be seeded is logged and the exit code stays zero.
 /// </summary>
 public static class MigratorEntrypoint

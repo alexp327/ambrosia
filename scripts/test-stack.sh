@@ -110,9 +110,8 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -u "${USER_NAME}:${PASSWORD}" "$B
 pass "API routes reach the API"
 
 # Before the restart below, so that restart re-runs the migrator over fixture
-# rows the journeys deleted and replaced: seeding has to leave them alone for
-# the stack to come back. Running here rather than in a job of their own is what
-# keeps the stack booting once.
+# rows the journeys deleted and replaced. Running here rather than in a job of
+# their own is what keeps the stack booting once.
 echo "==> End-to-end journeys through the browser"
 E2E_BASE_URL="$BASE" E2E_USER="$USER_NAME" E2E_PASSWORD="$PASSWORD" \
   ./scripts/test-e2e.sh || fail "the end-to-end journeys did not pass"
