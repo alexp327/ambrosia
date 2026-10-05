@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import type { Review } from "../../lib/api";
-import { CoverArt } from "../projects/CoverArt";
+import { RecordInSleeve } from "../projects/RecordInSleeve";
 import { releaseYear } from "./format";
 import { useDeleteReview, useReview, useUpdateReview } from "./queries";
 import { ReviewForm } from "./ReviewForm";
@@ -47,7 +47,7 @@ export function ReviewDetail() {
       {/* Art beside the heading rather than above it, so the form still
           starts near the top of a phone screen. */}
       <header className="mb-3 flex items-center gap-3">
-        <CoverArt url={project.coverArtUrl} title={project.title} large />
+        <RecordInSleeve url={project.coverArtUrl} title={project.title} />
         <div className="min-w-0">
           <h1 className="m-0 font-display text-4xl font-normal leading-tight tracking-wide">
             {project.title}

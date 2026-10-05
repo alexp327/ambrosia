@@ -50,6 +50,18 @@
   --font-sans: "Jost Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Bebas Neue", ui-sans-serif, system-ui, sans-serif;
   --font-script: "Yellowtail", cursive;
+
+  /* A record drawn half out of its sleeve, then turning at 33⅓ rpm. The slide
+     only says where it starts: where it ends is the element's own translate,
+     so with the animation off the record is simply already out. */
+  --animate-pull-record: pull-record 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 250ms backwards;
+  --animate-spin-33: spin 1.8s linear infinite;
+
+  @keyframes pull-record {
+    from {
+      translate: 0;
+    }
+  }
 }
 
 @custom-variant reduced-transparency (@media (prefers-reduced-transparency: reduce));
