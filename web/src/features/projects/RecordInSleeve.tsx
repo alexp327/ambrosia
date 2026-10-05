@@ -2,9 +2,9 @@ import { CoverArt } from "./CoverArt";
 
 /**
  * Opening a Review is pulling the record: it slides half out of the sleeve
- * and turns. The sleeve is the ordinary cover art, so it keeps its accessible
- * name and falls back to the die-cut sleeve the same way; the record behind it
- * is decoration.
+ * and turns a little before it settles. The sleeve is the ordinary cover art,
+ * so it keeps its accessible name and falls back to the die-cut sleeve the
+ * same way; the record behind it is decoration.
  *
  * A reader who asked for reduced motion gets the record already out and still.
  * The box is wide enough for the record once out, so nothing beside it moves
@@ -18,7 +18,7 @@ export function RecordInSleeve({ url, title }: { url: string | null; title: stri
         aria-hidden="true"
       >
         <span
-          className="grid size-full animate-spin-33 place-items-center rounded-full bg-ink bg-[repeating-radial-gradient(circle,rgb(255_255_255/0.07)_0_1px,transparent_1px_3px)] shadow-md ring-1 ring-black motion-reduce:animate-none"
+          className="grid size-full animate-spin-down place-items-center rounded-full bg-ink bg-[repeating-radial-gradient(circle,rgb(255_255_255/0.07)_0_1px,transparent_1px_3px)] shadow-md ring-1 ring-black motion-reduce:animate-none"
         >
           {/* The label, with a printed line off-centre so the turning shows. */}
           <span className="relative grid size-2/5 place-items-center rounded-full bg-oxblood">
