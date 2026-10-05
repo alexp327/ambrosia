@@ -73,6 +73,59 @@ public sealed class MigrationTests(PostgresFixture postgres)
         Assert.Equal(FixtureData.ReviewsFor(userId).Count, await RowCountAsync(connectionString, "reviews"));
     }
 
+    [Fact]
+    public async Task Leave_a_fixture_Review_the_reviewer_replaced_alone()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        var userId = Guid.Parse(AmbrosiaApiFactory.DefaultUserId);
+        var fixture = FixtureData.ReviewsFor(userId)[0];
+        var replacement = Guid.NewGuid();
+
+        Assert.Equal(0, await MigratorEntrypoint.RunAsync(
+            connectionString, NullLogger.Instance, seedFixtures: true, fixtureUserId: userId));
+        await ExecuteAsync(
+            connectionString,
+            $"""
+            DELETE FROM reviews WHERE id = '{fixture.Id}';
+            INSERT INTO reviews (id, user_id, project_id, rating, notes, highlights, recommender, date_reviewed, owns_vinyl, needs_redux_review)
+            VALUES ('{replacement}', '{userId}', '{fixture.ProjectId}', 2, '', '', '', '2026-02-01', false, false);
+            """);
+
+        Assert.Equal(0, await MigratorEntrypoint.RunAsync(
+            connectionString, NullLogger.Instance, seedFixtures: true, fixtureUserId: userId));
+
+        Assert.Equal(1, await RowCountAsync(connectionString, $"reviews WHERE project_id = '{fixture.ProjectId}'"));
+        Assert.Equal(1, await RowCountAsync(connectionString, $"reviews WHERE id = '{replacement}'"));
+    }
+
+    [Fact]
+    public async Task Still_succeed_when_seeding_fixtures_fails()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        var userId = Guid.Parse(AmbrosiaApiFactory.DefaultUserId);
+        var illmatic = FixtureData.Projects[0];
+
+        // The reviewer catalogued the fixture's album before staging seeded it:
+        // a different id for the same MBID, which the unique index refuses.
+        await ExecuteAsync(
+            connectionString,
+            $$"""
+            INSERT INTO projects (id, musicbrainz_id, artist, title, primary_type, secondary_types, first_release_date, genres)
+            VALUES ('{{Guid.NewGuid()}}', '{{illmatic.MusicBrainzId}}', 'Nas', 'Illmatic', 'Album', '{}', '1994', '{}');
+            """);
+
+        Assert.Equal(0, await MigratorEntrypoint.RunAsync(
+            connectionString, NullLogger.Instance, seedFixtures: true, fixtureUserId: userId));
+    }
+
+    private static async Task ExecuteAsync(string connectionString, string sql)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
     private static async Task<int> RowCountAsync(string connectionString, string table)
     {
         await using var connection = new NpgsqlConnection(connectionString);

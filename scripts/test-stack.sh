@@ -109,6 +109,14 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -u "${USER_NAME}:${PASSWORD}" "$B
 [[ "$code" == "200" ]] || fail "API health through Caddy returned $code"
 pass "API routes reach the API"
 
+# Before the restart below, so that restart re-runs the migrator over fixture
+# rows the journeys deleted and replaced: seeding has to leave them alone for
+# the stack to come back. Running here rather than in a job of their own is what
+# keeps the stack booting once.
+echo "==> End-to-end journeys through the browser"
+E2E_BASE_URL="$BASE" E2E_USER="$USER_NAME" E2E_PASSWORD="$PASSWORD" \
+  ./scripts/test-e2e.sh || fail "the end-to-end journeys did not pass"
+
 echo "==> Postgres data survives a restart"
 compose exec -T db psql -U ambrosia -d ambrosia -c \
   "INSERT INTO projects (id, musicbrainz_id, artist, title, primary_type, secondary_types, first_release_date, genres) \
@@ -120,14 +128,6 @@ rows="$(compose exec -T db psql -U ambrosia -d ambrosia -tAc \
   "SELECT count(*) FROM projects WHERE musicbrainz_id = 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff';")"
 [[ "${rows//[$'\r\n ']/}" == "1" ]] || fail "the row did not survive a restart"
 pass "data persists on the named volume"
-
-# After the restart above, and before the failing migration below: the journeys
-# revise the seeded rows, and re-running the migrator over a fixture Review the
-# reviewer replaced is a conflict this stack cannot restart through. Running
-# here rather than in a job of their own is what keeps the stack booting once.
-echo "==> End-to-end journeys through the browser"
-E2E_BASE_URL="$BASE" E2E_USER="$USER_NAME" E2E_PASSWORD="$PASSWORD" \
-  ./scripts/test-e2e.sh || fail "the end-to-end journeys did not pass"
 
 echo "==> A failing migration stops the API from starting"
 compose down >/dev/null
