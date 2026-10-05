@@ -50,6 +50,29 @@
   --font-sans: "Jost Variable", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Bebas Neue", ui-sans-serif, system-ui, sans-serif;
   --font-script: "Yellowtail", cursive;
+
+  /* A record drawn half out of its sleeve, turning as it comes. The slide
+     only says where it starts: where it ends is the element's own translate,
+     so with the animation off the record is simply already out. */
+  --animate-pull-record: pull-record 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 250ms backwards;
+  /* Two turns, winding down like a platter let go, and still inside five
+     seconds: motion that runs longer needs a way to pause it (WCAG 2.2.2). */
+  --animate-spin-down: spin-down 4.5s cubic-bezier(0.3, 0.6, 0.5, 1);
+
+  @keyframes pull-record {
+    from {
+      translate: 0;
+    }
+  }
+
+  @keyframes spin-down {
+    from {
+      rotate: 0deg;
+    }
+    to {
+      rotate: 720deg;
+    }
+  }
 }
 
 @custom-variant reduced-transparency (@media (prefers-reduced-transparency: reduce));
