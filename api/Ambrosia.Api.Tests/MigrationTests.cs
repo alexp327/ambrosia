@@ -57,7 +57,7 @@ public sealed class MigrationTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Seed_nothing()
+    public async Task Migrate_without_seeding_any_rows()
     {
         var connectionString = await postgres.CreateDatabaseAsync();
 

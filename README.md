@@ -142,8 +142,8 @@ One cheap cloud VM. Production runs the same compose file you run locally.
 - **staging** — `dev.yourdomain`, same VM, `docker compose -p staging` with its
   own database and ports, deployed from the PR branch. Not a copy of prod data;
   seeded with fixture reviews once, by hand, when the environment is new:
-  `docker compose -p staging run --rm migrator --seed-fixtures`. Deploys never
-  seed.
+  `bash /opt/ambrosia/staging/seed-on-vm.sh staging` on the VM, after its first
+  deploy. Deploys never seed.
 
 ### Pipeline
 
@@ -217,8 +217,9 @@ and exercise it over real HTTP. There is no repository-level or service-level
 seam, and adding one needs an ADR.
 
 Startup and schema are the narrow exception: the migrator and the fixture seed
-are invoked through the same entrypoints the container uses, and schema assertions read the database with
-SQL, because the schema is what is under test. See ADR-0004.
+are invoked through the same entrypoints the container uses, and schema
+assertions read the database with SQL, because the schema is what is under test.
+See ADR-0004.
 
 `scripts/test-stack.sh` covers what in-process tests cannot: that the compose
 stack comes up healthy, that Caddy is the only way in, that data survives a

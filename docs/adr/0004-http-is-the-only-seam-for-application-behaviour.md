@@ -72,3 +72,11 @@ and are outside the "application behaviour" category this ADR governs, in the
 same way `scripts/test-stack.sh` already is: Playwright drives the deployed
 compose stack through a browser, and Vitest covers the web app's pure
 derivations — the frontend counterpart to ADR-0005's rule for `DisplayType`.
+
+## Amendment ([#39](https://github.com/alexp327/ambrosia/issues/39))
+
+Seeding fixtures moved out of the migrator into its own entrypoint,
+`FixtureSeedEntrypoint.RunAsync`, run by hand rather than by a request. It is
+in the startup category, not application behaviour: its tests call it directly,
+exactly as the container does, and set up the rows it must leave alone with SQL,
+because no request a user could make reaches it.
