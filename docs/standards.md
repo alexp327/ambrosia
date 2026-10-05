@@ -225,7 +225,8 @@ MusicBrainz. A suite that depends on a service failing one call in four is a
 suite that fails at random.
 
 Playwright specs run against seeded fixture data and must not assume an empty
-database. `scripts/test-stack.sh` runs them against the stack it already has
+database. Deploys never seed, so each script seeds its stack with
+`--seed-fixtures` once it is up. `scripts/test-stack.sh` runs them against the stack it already has
 up, before the assertions that deliberately break it, so CI boots the compose
 stack once. Image publishing is gated on that job. `scripts/test-e2e.sh` can
 also boot a stack of its own, for running the journeys alone.

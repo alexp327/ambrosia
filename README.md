@@ -88,6 +88,11 @@ runs EF Core migrations to completion before `api` starts
 (`depends_on: condition: service_completed_successfully`). Migrations never run
 on API startup — a deploy must fail loudly at a named step.
 
+The same image also seeds fixture reviews under `--seed-fixtures`, run by hand
+against a new environment (`make seed` locally). It is never part of a deploy:
+re-seeding a database someone has used would bring back every fixture they
+deleted.
+
 ### Repo layout
 
 One repo. Not two — a change touching schema, endpoint, and form must be one PR.
@@ -211,8 +216,8 @@ the real application in-process against a real Postgres in a throwaway container
 and exercise it over real HTTP. There is no repository-level or service-level
 seam, and adding one needs an ADR.
 
-Startup and schema are the narrow exception: the migrator is invoked through the
-same entrypoint the container uses, and schema assertions read the database with
+Startup and schema are the narrow exception: the migrator and the fixture seed
+are invoked through the same entrypoints the container uses, and schema assertions read the database with
 SQL, because the schema is what is under test. See ADR-0004.
 
 `scripts/test-stack.sh` covers what in-process tests cannot: that the compose
