@@ -135,8 +135,10 @@ One cheap cloud VM. Production runs the same compose file you run locally.
 
 - **prod** — `yourdomain`, deployed from `main`.
 - **staging** — `dev.yourdomain`, same VM, `docker compose -p staging` with its
-  own database and ports, deployed from the PR branch. Seeded with ~10 fixture
-  reviews. Not a copy of prod data.
+  own database and ports, deployed from the PR branch. Not a copy of prod data;
+  seeded with fixture reviews once, by hand, when the environment is new:
+  `docker compose -p staging run --rm migrator --seed-fixtures`. Deploys never
+  seed.
 
 ### Pipeline
 
@@ -193,6 +195,7 @@ only to work on the code directly.
 ```
 make up          # generates local credentials if absent, then compose up
                  # http://localhost:8080, basic auth ambrosia / ambrosia
+make seed        # fixture reviews for a new environment, once, with the stack up
 make test        # API integration tests, then the full stack test
 make test-api    # the app in-process against a throwaway Postgres, over HTTP
 make test-stack  # health, basic auth, isolation, persistence, migration failure

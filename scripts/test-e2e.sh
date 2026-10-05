@@ -54,8 +54,6 @@ HASH="$(hash_password "$PASSWORD")"
 cat > "$ENV_FILE" <<ENV
 POSTGRES_PASSWORD=$(random_password)
 AMBROSIA_USER_ID=11111111-2222-3333-4444-555555555555
-# The specs are written against these rows rather than an empty database.
-AMBROSIA_SEED_FIXTURES=true
 # Never MusicBrainz: a suite that depends on a service failing one call in four
 # is a suite that fails at random. ADR-0009.
 AMBROSIA_CATALOG_SOURCE=fixture
@@ -76,6 +74,10 @@ ensure_edge_network
 
 echo "==> Building and starting the stack"
 compose up -d --build --wait --wait-timeout 300 || fail "stack did not come up healthy"
+
+# The specs are written against these rows rather than an empty database.
+echo "==> Seeding fixtures"
+compose run --rm migrator --seed-fixtures >/dev/null || fail "seeding fixtures failed"
 
 echo "==> Running the end-to-end journeys"
 run_specs "http://localhost:${PORT}" "$USER_NAME" "$PASSWORD" "$@"

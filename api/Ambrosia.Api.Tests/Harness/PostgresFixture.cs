@@ -26,15 +26,15 @@ public sealed class PostgresFixture : IAsyncLifetime
     public async Task<string> CreateMigratedDatabaseAsync(bool seedFixtures = false)
     {
         var connectionString = await CreateDatabaseAsync();
-        var exitCode = await MigratorEntrypoint.RunAsync(
-            connectionString,
-            NullLogger.Instance,
-            seedFixtures,
-            Guid.Parse(AmbrosiaApiFactory.DefaultUserId));
-
-        if (exitCode != 0)
+        if (await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance) != 0)
         {
             throw new InvalidOperationException("Migrations failed while setting up a test database.");
+        }
+
+        if (seedFixtures && await FixtureSeedEntrypoint.RunAsync(
+                connectionString, NullLogger.Instance, Guid.Parse(AmbrosiaApiFactory.DefaultUserId)) != 0)
+        {
+            throw new InvalidOperationException("Seeding fixtures failed while setting up a test database.");
         }
 
         return connectionString;

@@ -13,20 +13,25 @@ var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = AmbrosiaConfiguration.ReadConnectionString(builder.Configuration);
 
-// Migrator mode shares the image but not the pipeline: no endpoints, no
-// identity, and an exit code instead of a running server.
+// Migrator and seed modes share the image but not the pipeline: no endpoints,
+// no identity, and an exit code instead of a running server.
 if (MigratorEntrypoint.IsRequested(args))
 {
     using var migratorLoggerFactory = LoggerFactory.Create(logging => logging.AddConsole());
-    var seedFixtures = MigratorEntrypoint.SeedFixturesRequested(builder.Configuration);
 
-    return await MigratorEntrypoint.RunAsync(
+    return await MigratorEntrypoint.RunAsync(connectionString, migratorLoggerFactory.CreateLogger("Migrator"));
+}
+
+if (FixtureSeedEntrypoint.IsRequested(args))
+{
+    using var seedLoggerFactory = LoggerFactory.Create(logging => logging.AddConsole());
+
+    return await FixtureSeedEntrypoint.RunAsync(
         connectionString,
-        migratorLoggerFactory.CreateLogger("Migrator"),
-        seedFixtures,
-        // Fixture Reviews belong to the deployment's user, or staging would
+        seedLoggerFactory.CreateLogger("FixtureSeed"),
+        // Fixture Reviews belong to the deployment's user, or the app would
         // filter every one of them out as somebody else's.
-        seedFixtures ? AmbrosiaConfiguration.ReadOptions(builder.Configuration).UserId : null);
+        AmbrosiaConfiguration.ReadOptions(builder.Configuration).UserId);
 }
 
 // Writing the contract boots the app to read its routes back, but serves

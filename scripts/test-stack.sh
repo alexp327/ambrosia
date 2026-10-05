@@ -40,9 +40,6 @@ HASH="$(hash_password "$PASSWORD")"
 cat > "$ENV_FILE" <<ENV
 POSTGRES_PASSWORD=$(random_password)
 AMBROSIA_USER_ID=11111111-2222-3333-4444-555555555555
-# The browser journeys below are written against these rows rather than an
-# empty database.
-AMBROSIA_SEED_FIXTURES=true
 # Never MusicBrainz: a suite that depends on a service failing one call in four
 # is a suite that fails at random. ADR-0009.
 AMBROSIA_CATALOG_SOURCE=fixture
@@ -79,6 +76,13 @@ migrator="$(compose ps -aq migrator)"
 [[ "$(docker inspect -f '{{.State.ExitCode}}' "$migrator")" == "0" ]] || fail "migrator exited non-zero"
 pass "migrator completed"
 
+# The browser journeys below are written against these rows rather than an
+# empty database. A deploy never seeds; this is the same one-off command a new
+# environment is seeded with by hand.
+echo "==> Fixtures seed on request"
+compose run --rm migrator --seed-fixtures >/dev/null || fail "seeding fixtures failed"
+pass "fixtures seeded"
+
 echo "==> Caddy is the only service publishing ports"
 for service in db api web; do
   published="$(docker inspect -f '{{range $port, $bindings := .NetworkSettings.Ports}}{{if $bindings}}{{$port}} {{end}}{{end}}' "$(compose ps -q "$service")")"
@@ -109,9 +113,8 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -u "${USER_NAME}:${PASSWORD}" "$B
 [[ "$code" == "200" ]] || fail "API health through Caddy returned $code"
 pass "API routes reach the API"
 
-# Before the restart below, so that restart re-runs the migrator over fixture
-# rows the journeys deleted and replaced. Running here rather than in a job of
-# their own is what keeps the stack booting once.
+# Running here rather than in a job of their own is what keeps the stack
+# booting once.
 echo "==> End-to-end journeys through the browser"
 E2E_BASE_URL="$BASE" E2E_USER="$USER_NAME" E2E_PASSWORD="$PASSWORD" \
   ./scripts/test-e2e.sh || fail "the end-to-end journeys did not pass"
