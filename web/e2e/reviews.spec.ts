@@ -61,6 +61,14 @@ test("the list shows the seeded reviews", async ({ page }) => {
   await expect(page.getByRole("heading", { name: acidRap.title })).toBeVisible();
 });
 
+test("a Review's own screen shows its cover art", async ({ page }) => {
+  await page.goto("/");
+
+  await rowFor(page, illmatic.title).click();
+  await expect(page.getByRole("heading", { name: illmatic.title })).toBeVisible();
+  await expect(page.getByRole("img", { name: `Cover art for ${illmatic.title}` })).toBeVisible();
+});
+
 test("the bar moves between sections and shows where the reviewer is", async ({ page }) => {
   await page.goto("/");
   await expect(reviewsTab(page)).toHaveAttribute("aria-current", "page");
