@@ -54,6 +54,9 @@ than adding another. Rating history is not retained.
 - **Recommender**: free text — where the Project came from. Usually a person's
   name, but real values also include an occasion and "new release". Not a
   reference to a user or friend entity.
+- **Owned Physically**: whether the user owns the Project in any physical
+  format. Yes or no; the format itself is not recorded.
+  _Avoid_: owns vinyl, on vinyl
 
 ### Redux Review
 
@@ -80,4 +83,6 @@ Concepts that are **not** in the model, and the reason:
   post-MVP and must not shape the current model.
 - **Recommendation** — the second spreadsheet tab. Post-MVP, will become its
   own entity. Until then the `recommender` text field on Review carries it.
+- **Format / Wishlist** — Owned Physically is one yes/no. Which format, and
+  wanting a copy, are not tracked.
 - **Tag / Playlist** — cut. Genre belongs to Project, sourced from MusicBrainz.
