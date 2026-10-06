@@ -1,0 +1,41 @@
+# ADR-0011: Reviews are filtered and sorted on the server
+
+## Status
+
+Accepted. Reverses the "filtered in the browser" note on `ListReviews`.
+
+## Context
+
+The Reviews list is getting stacked filters (one per field, is / is not) and a
+sort on every field. The list endpoint already sends every Review unpaged, and
+at a few hundred Reviews the browser could filter that list without trouble.
+
+## Decision
+
+The list endpoint takes filters and a sort in its query string and applies them
+in the query. With no parameters it still returns every Review, so the footer,
+the Crate count and the Redux Queue go on using it unchanged. There is still no
+paging: every match comes back.
+
+The query string has one vocabulary. The browser's URL and the API request use
+the same parameters, so a bookmark of the list is a request to the API.
+
+The filtering rules live in one place, and the query planner does the work, so
+paging can be added later without moving them again. Keeping them in the
+browser would mean rewriting every rule in C# on the day paging arrives.
+
+## Consequences
+
+- Display type is derived, not stored (see `DisplayType`). Filtering and sorting
+  on it repeat the Mixtape rule as a query expression. That expression and
+  `DisplayType.For` must agree.
+- The Artist, Recommender and Type pickers can no longer read their options off
+  a list the browser holds. A separate endpoint returns the distinct values
+  across all of the user's Reviews.
+- A filter that is toggled off is shown and kept in the URL, but it is never
+  sent to the API.
+- Free-text search (`q`) is one more parameter. Nothing is filtered in the
+  browser.
+- An API request with a parameter it doesn't understand gets a validation
+  error (ADR-0008). The browser drops chips it can't parse before sending, so a
+  stale bookmark doesn't break the page.
