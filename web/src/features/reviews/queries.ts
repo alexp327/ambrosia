@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createReview,
   deleteReview,
@@ -17,18 +17,25 @@ import {
  */
 export const reviewKeys = {
   all: ["reviews"] as const,
-  list: () => [...reviewKeys.all, "list"] as const,
+  /** Every list, however it is filtered: what a write invalidates. */
+  lists: () => [...reviewKeys.all, "list"] as const,
+  list: (query: string) => [...reviewKeys.lists(), query] as const,
   detail: (id: string) => [...reviewKeys.all, "detail", id] as const,
 };
 
 /**
  * The query's own signal is passed through, so a request the reviewer navigates
  * away from is abandoned quietly rather than reporting at a screen they left.
+ *
+ * With no query, every Review: what the footer, the Crate and the list's total
+ * count. Changing the query keeps the last list on screen while the next one
+ * loads, so narrowing it doesn't flash a loading state.
  */
-export function useReviews() {
+export function useReviews(query = "") {
   return useQuery({
-    queryKey: reviewKeys.list(),
-    queryFn: ({ signal }) => fetchReviews(signal),
+    queryKey: reviewKeys.list(query),
+    queryFn: ({ signal }) => fetchReviews(query, signal),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -47,7 +54,7 @@ export function useCreateReview() {
     mutationFn: ({ project, values }: { project: ReviewedProject; values: NewReview }) =>
       createReview(project, values),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: reviewKeys.list() });
+      await queryClient.invalidateQueries({ queryKey: reviewKeys.lists() });
     },
   });
 }
@@ -64,7 +71,7 @@ export function useUpdateReview(id: string) {
     mutationFn: (edit: ReviewEdit) => updateReview(id, edit),
     onSuccess: async (updated) => {
       queryClient.setQueryData(reviewKeys.detail(id), updated);
-      await queryClient.invalidateQueries({ queryKey: reviewKeys.list() });
+      await queryClient.invalidateQueries({ queryKey: reviewKeys.lists() });
     },
   });
 }
@@ -76,7 +83,7 @@ export function useDeleteReview() {
     mutationFn: (id: string) => deleteReview(id),
     onSuccess: async (_, id) => {
       queryClient.removeQueries({ queryKey: reviewKeys.detail(id) });
-      await queryClient.invalidateQueries({ queryKey: reviewKeys.list() });
+      await queryClient.invalidateQueries({ queryKey: reviewKeys.lists() });
     },
   });
 }

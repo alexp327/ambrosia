@@ -168,5 +168,5 @@ public sealed class Review
                 $"A rating must be between 1 and 10; got {rating}.",
                 "rating");
 
-    private static bool RatingWithin(int rating) => rating is >= 1 and <= 10;
+    public static bool RatingWithin(int rating) => rating is >= 1 and <= 10;
 }

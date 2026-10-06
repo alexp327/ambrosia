@@ -1,23 +1,40 @@
 import { useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { matchesText } from "../../lib/matches";
+import { FilterChips } from "./FilterChips";
 import { useReviews } from "./queries";
 import { ReviewRow } from "./ReviewRow";
+import { apiQuery, readView, writeView, type ListView } from "./view";
 
 /**
- * Every Review on one page, most recently reviewed first. The API sends the
- * whole list in one response, so there is no pagination and no partially
- * populated page — and filtering can happen in the browser.
+ * Every Review on one page, most recently reviewed first, narrowed by the
+ * chips in the URL. The chips are applied by the API (ADR-0011); the URL is
+ * the only copy of them, so reload, back and a bookmark all keep the view.
+ *
+ * The artist/title box still filters whatever the API returned, in the
+ * browser, until search moves to the server too.
  */
 export function ReviewList() {
-  const { data: reviews, error } = useReviews();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const view = readView(searchParams);
+  const { data: reviews, error } = useReviews(apiQuery(view));
+  // Unfiltered, for the total. The footer makes the same request, so it costs
+  // nothing extra.
+  const { data: everything } = useReviews();
   const [filter, setFilter] = useState("");
 
   const matching = useMemo(
     () => (reviews ?? []).filter((review) => matchesText(review.project, filter)),
     [reviews, filter],
   );
+
+  // A new history entry per change, so back steps through the views.
+  const changeView = (next: ListView) => navigate({ search: writeView(next) });
+  const narrowed = view.chips.length > 0 || filter !== "";
 
   if (error !== null) {
     return (
@@ -33,11 +50,8 @@ export function ReviewList() {
     <>
       {/* The marquee above says where this is; the heading is for the outline. */}
       <h1 className="sr-only">Reviews</h1>
-      {reviews.length === 0 && (
+      {everything?.length === 0 && (
         <p className="m-0 mb-3">The shelf is bare. Drop the needle on something.</p>
-      )}
-      {reviews.length > 0 && matching.length === 0 && (
-        <p className="m-0 mb-3">Nothing on the shelf matches “{filter}”.</p>
       )}
       <Input
         className="mb-3"
@@ -47,6 +61,24 @@ export function ReviewList() {
         placeholder="Filter by artist or title"
         aria-label="Filter by artist or title"
       />
+      <FilterChips view={view} onChange={changeView} />
+      {narrowed && everything !== undefined && (
+        <p className="m-0 mb-1 text-sm text-muted-foreground" aria-live="polite">
+          {matching.length} of {everything.length} {everything.length === 1 ? "Review" : "Reviews"}
+        </p>
+      )}
+      {everything !== undefined && everything.length > 0 && matching.length === 0 && (
+        <div className="my-8 flex flex-col items-center gap-3 text-center">
+          <p className="m-0 font-display text-2xl tracking-wide">Nothing in the stacks fits that.</p>
+          {view.chips.length > 0 ? (
+            <Button type="button" variant="outline" onClick={() => changeView({ chips: [] })}>
+              Clear filters
+            </Button>
+          ) : (
+            <p className="m-0 text-muted-foreground">Nothing on the shelf matches “{filter}”.</p>
+          )}
+        </div>
+      )}
       <ul className="divide-y divide-border">
         {matching.map((review) => (
           <li key={review.id}>

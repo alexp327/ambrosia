@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { CalendarIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/drawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { fromIsoDate, linerNoteDate, localToday, toIsoDate } from "./date";
+import { useIsDesktop } from "./useIsDesktop";
 
 /**
  * A past date, picked from a calendar: in a bottom sheet on a phone, where a
@@ -101,16 +102,3 @@ function Picker({ value, onPick }: { value: string; onPick: (value: string) => v
   );
 }
 
-// The same breakpoint the bottom bar treats as a phone's.
-const desktopQuery = "(min-width: 768px)";
-
-function useIsDesktop(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia(desktopQuery);
-      query.addEventListener("change", onChange);
-      return () => query.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(desktopQuery).matches,
-  );
-}

@@ -29,8 +29,8 @@ export type NewReview = Omit<components["schemas"]["CreateReview"], "project">;
  * the nginx that serves this SPA, and `npm run dev` proxies the same path.
  * There is no base URL to configure.
  */
-export async function fetchReviews(signal?: AbortSignal): Promise<Review[]> {
-  return await request<Review[]>("/api/reviews", { signal });
+export async function fetchReviews(query: string, signal?: AbortSignal): Promise<Review[]> {
+  return await request<Review[]>(query === "" ? "/api/reviews" : `/api/reviews?${query}`, { signal });
 }
 
 export async function fetchReview(id: string, signal?: AbortSignal): Promise<Review> {

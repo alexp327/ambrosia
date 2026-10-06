@@ -1,5 +1,6 @@
 using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Dispatch;
+using Microsoft.OpenApi;
 
 namespace Ambrosia.Api.Features.Reviews;
 
@@ -15,15 +16,36 @@ public static class ReviewEndpoints
     public static void MapReviewEndpoints(this WebApplication app)
     {
         app.MapGet("/api/reviews", async (
+                HttpRequest http,
                 IDispatcher dispatcher,
                 CancellationToken cancellationToken) =>
             {
-                var result = await dispatcher.SendAsync(new ListReviews(), cancellationToken);
+                var parameters = http.Query.ToDictionary(
+                    parameter => parameter.Key,
+                    parameter => parameter.Value.Select(value => value ?? string.Empty).ToArray());
+
+                var result = await dispatcher.SendAsync(new ListReviews(parameters), cancellationToken);
 
                 return result.ToHttp(reviews => Results.Ok(reviews));
             })
             .WithName("ListReviews")
-            .Produces<IReadOnlyList<ReviewResponse>>();
+            .Produces<IReadOnlyList<ReviewResponse>>()
+            // The query string is read raw, so an unknown parameter can be
+            // refused, which leaves nothing for the generator to see. Declared
+            // here so the contract still names it.
+            .AddOpenApiOperationTransformer((operation, _, _) =>
+            {
+                operation.Parameters ??= [];
+                operation.Parameters.Add(new OpenApiParameter
+                {
+                    Name = "rating",
+                    In = ParameterLocation.Query,
+                    Description = "Exact ratings (9,10) or a range (7.., ..6, 4..6); a leading ! means \"is not\".",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                });
+
+                return Task.CompletedTask;
+            });
 
         app.MapGet("/api/reviews/{id:guid}", async (
                 Guid id,

@@ -61,6 +61,87 @@ test("the list shows the seeded reviews", async ({ page }) => {
   await expect(page.getByRole("heading", { name: acidRap.title })).toBeVisible();
 });
 
+/** The sheet or popover a chip is edited in: one dialog on a phone or a desktop. */
+const chipEditor = (page: Page) => page.getByRole("dialog");
+
+/**
+ * One rating in the editor's grid: a toggle among many for exact ratings, a
+ * radio for one end of a range, so found by its text rather than its role.
+ */
+const ratingToggle = (page: Page, rating: number) =>
+  chipEditor(page).getByLabel("Ratings").getByText(String(rating), { exact: true });
+
+/** Adds a Rating chip through "+ Filter", picking the comparison and its ratings. */
+const addRatingChip = async (
+  page: Page,
+  { compare, ratings, negated = false }: { compare: string; ratings: number[]; negated?: boolean },
+) => {
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await chipEditor(page).getByRole("button", { name: "Rating" }).click();
+  if (negated) await chipEditor(page).getByRole("radio", { name: "is not" }).click();
+  await chipEditor(page).getByRole("radio", { name: compare }).click();
+  for (const rating of ratings) await ratingToggle(page, rating).click();
+  await chipEditor(page).getByRole("button", { name: "Apply" }).click();
+  await expect(chipEditor(page)).toBeHidden();
+};
+
+/** The rating a row shows, read off it: journeys below re-rate the fixtures. */
+const ratingOf = async (page: Page, title: string) =>
+  Number(/^(\d+)\/10$/.exec((await rowFor(page, title).locator("p").last().textContent()) ?? "")![1]);
+
+test("a Rating chip narrows the list, and the view survives reload and back", async ({ page }) => {
+  await page.goto("/");
+  const rating = await ratingOf(page, illmatic.title);
+  const onlyThat = async () => {
+    await expect(rowFor(page, illmatic.title)).toBeVisible();
+    await expect(rows(page).filter({ hasNotText: `${rating}/10` })).toHaveCount(0);
+  };
+
+  await addRatingChip(page, { compare: "Exactly", ratings: [rating] });
+  await expect(page).toHaveURL(new RegExp(`\\?rating=${rating}$`));
+  await expect(page.getByRole("button", { name: `Rating is ${rating}`, exact: true })).toBeVisible();
+  await onlyThat();
+  await expect(page.getByText(/^\d+ of \d+ Reviews$/)).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: `Rating is ${rating}`, exact: true })).toBeVisible();
+  await onlyThat();
+
+  await rowFor(page, illmatic.title).click();
+  await expect(page).toHaveURL(/\/reviews\/[0-9a-f-]{36}$/);
+  await page.goBack();
+  await expect(page.getByRole("button", { name: `Rating is ${rating}`, exact: true })).toBeVisible();
+  await onlyThat();
+
+  // Edited in place: still one chip, now a range.
+  await page.getByRole("button", { name: `Rating is ${rating}`, exact: true }).click();
+  await chipEditor(page).getByRole("radio", { name: "At most" }).click();
+  await ratingToggle(page, rating).click();
+  await chipEditor(page).getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByRole("button", { name: `Rating is ≤ ${rating}`, exact: true })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`\\?rating=\\.\\.${rating}$`));
+  await expect(rowFor(page, illmatic.title)).toBeVisible();
+
+  await page.getByRole("button", { name: `Remove Rating is ≤ ${rating}` }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText(/ of \d+ Reviews$/)).toBeHidden();
+});
+
+test("a filter nothing matches says so, and Clear filters brings everything back", async ({ page }) => {
+  await page.goto("/");
+
+  // Every rating is at least 1, so this excludes them all.
+  await addRatingChip(page, { compare: "At least", ratings: [1], negated: true });
+  // Written the way it reads, not percent-encoded, so a bookmark is legible.
+  await expect(page).toHaveURL(/\?rating=!1\.\.$/);
+  await expect(page.getByText(/^0 of \d+ Reviews$/)).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
+
+  await page.getByRole("main").getByRole("button", { name: "Clear filters" }).last().click();
+  await expect(page.getByRole("button", { name: /^Rating is/ })).toHaveCount(0);
+  await expect(rowFor(page, illmatic.title)).toBeVisible();
+});
+
 test("a Review's own screen shows its cover art", async ({ page }) => {
   await page.goto("/");
 
