@@ -1,4 +1,4 @@
-.PHONY: up down test test-api test-import test-web test-stack test-e2e build-web
+.PHONY: up down seed test test-api test-import test-web test-stack test-e2e build-web
 
 # One command, no setup ritual: generates local credentials if absent, then
 # brings the whole stack up.
@@ -8,6 +8,11 @@ up:
 
 down:
 	docker compose down
+
+# Fixture rows for a new environment, run once by hand against a stack that is
+# up. Never part of a deploy: it would bring back every fixture you deleted.
+seed:
+	docker compose run --rm migrator --seed-fixtures
 
 test: test-api test-import test-web test-stack test-e2e
 

@@ -73,7 +73,7 @@ runs:
           exit 1
         fi
 
-    - name: Copy compose file and deploy script
+    - name: Copy compose file and VM scripts
       shell: bash
       env:
         ENVIRONMENT: ${{ inputs.environment }}
@@ -87,6 +87,7 @@ runs:
         scp -i ~/.ssh/ambrosia_deploy docker-compose.yml "${remote}:${target}/docker-compose.yml"
         scp -i ~/.ssh/ambrosia_deploy infra/Caddyfile "${remote}:${target}/infra/Caddyfile"
         scp -i ~/.ssh/ambrosia_deploy infra/deploy-on-vm.sh "${remote}:${target}/deploy-on-vm.sh"
+        scp -i ~/.ssh/ambrosia_deploy infra/seed-on-vm.sh "${remote}:${target}/seed-on-vm.sh"
 
     - name: Pull and up
       shell: bash

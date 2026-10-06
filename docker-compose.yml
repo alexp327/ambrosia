@@ -6,7 +6,6 @@ name: ${COMPOSE_PROJECT_NAME:-ambrosia}
 x-api-environment: &api-environment
   ConnectionStrings__Ambrosia: Host=db;Port=5432;Database=ambrosia;Username=ambrosia;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
   Ambrosia__UserId: ${AMBROSIA_USER_ID:?AMBROSIA_USER_ID is required}
-  AMBROSIA_SEED_FIXTURES: ${AMBROSIA_SEED_FIXTURES:-false}
   # Which catalogue answers a search. A stack under test uses the fixture one:
   # ADR-0002 measured MusicBrainz failing roughly one call in four, and a
   # browser journey that inherits that fails at random.

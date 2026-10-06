@@ -242,7 +242,6 @@ for environment in production staging; do
       alias_prefix="prod"
       http_port=80
       https_port=443
-      seed=false
     else
       # Staging runs no Caddy: one process per VM holds :443.
       site_address=""
@@ -250,7 +249,6 @@ for environment in production staging; do
       alias_prefix="staging"
       http_port=8081
       https_port=8444
-      seed=true
     fi
     acme_email="$(ask 'Email for Let'"'"'s Encrypt' "admin@${DOMAIN}")"
 
@@ -264,7 +262,6 @@ AMBROSIA_STAGING_SITE_ADDRESS=${staging_site_address}
 AMBROSIA_STAGING_BASIC_AUTH_USER=${staging_basic_auth_user:-}
 AMBROSIA_STAGING_BASIC_AUTH_HASH=${staging_hash:-}
 AMBROSIA_ACME_EMAIL=${acme_email}
-AMBROSIA_SEED_FIXTURES=${seed}
 EDGE_ALIAS_PREFIX=${alias_prefix}
 CADDY_HTTP_PORT=${http_port}
 CADDY_HTTPS_PORT=${https_port}

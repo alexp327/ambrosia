@@ -1,4 +1,3 @@
-using Ambrosia.Api.Data;
 using Ambrosia.Api.Startup;
 using Ambrosia.Api.Tests.Harness;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -58,26 +57,21 @@ public sealed class MigrationTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Seed_fixture_data_only_when_asked_and_stay_idempotent()
+    public async Task Migrate_without_seeding_any_rows()
     {
         var connectionString = await postgres.CreateDatabaseAsync();
 
-        var userId = Guid.Parse(AmbrosiaApiFactory.DefaultUserId);
+        Assert.Equal(0, await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance));
 
-        Assert.Equal(0, await MigratorEntrypoint.RunAsync(
-            connectionString, NullLogger.Instance, seedFixtures: true, fixtureUserId: userId));
-        Assert.Equal(0, await MigratorEntrypoint.RunAsync(
-            connectionString, NullLogger.Instance, seedFixtures: true, fixtureUserId: userId));
-
-        Assert.Equal(FixtureData.Projects.Count, await RowCountAsync(connectionString, "projects"));
-        Assert.Equal(FixtureData.ReviewsFor(userId).Count, await RowCountAsync(connectionString, "reviews"));
+        Assert.Equal(0, await RowCountAsync(connectionString, "projects"));
+        Assert.Equal(0, await RowCountAsync(connectionString, "reviews"));
     }
 
-    private static async Task<int> RowCountAsync(string connectionString, string table)
+    private static async Task<int> RowCountAsync(string connectionString, string from)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand($"SELECT count(*) FROM {table}", connection);
+        await using var command = new NpgsqlCommand($"SELECT count(*) FROM {from}", connection);
         return (int)(long)(await command.ExecuteScalarAsync())!;
     }
 

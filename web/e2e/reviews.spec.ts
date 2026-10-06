@@ -11,7 +11,7 @@ import { linerNoteDate, toIsoDate } from "../src/features/reviews/date";
  */
 test.describe.configure({ mode: "serial" });
 
-// Seeded by the migrator. See Ambrosia.Api/Data/FixtureData.cs.
+// Seeded with --seed-fixtures. See Ambrosia.Api/Data/FixtureData.cs.
 const illmatic = { artist: "Nas", title: "Illmatic" };
 // Flagged for a Redux Review; My Iron Lung is not.
 const acidRap = { artist: "Chance the Rapper", title: "Acid Rap" };
