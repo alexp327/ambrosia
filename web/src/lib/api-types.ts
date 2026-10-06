@@ -164,7 +164,10 @@ export interface operations {
     };
     ListReviews: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exact ratings (9,10) or a range (7.., ..6, 4..6); a leading ! means "is not". */
+                rating?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
