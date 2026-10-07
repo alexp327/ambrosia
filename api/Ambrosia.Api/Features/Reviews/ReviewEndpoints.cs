@@ -32,7 +32,7 @@ public static class ReviewEndpoints
             .Produces<IReadOnlyList<ReviewResponse>>()
             // The query string is read raw, so an unknown parameter can be
             // refused, which leaves nothing for the generator to see. Declared
-            // here so the contract still names it.
+            // here so the contract still names them.
             .AddOpenApiOperationTransformer((operation, _, _) =>
             {
                 operation.Parameters ??= [];
@@ -41,6 +41,13 @@ public static class ReviewEndpoints
                     Name = "rating",
                     In = ParameterLocation.Query,
                     Description = "Exact ratings (9,10) or a range (7.., ..6, 4..6); a leading ! means \"is not\".",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                });
+                operation.Parameters.Add(new OpenApiParameter
+                {
+                    Name = "sort",
+                    In = ParameterLocation.Query,
+                    Description = "One key, reviewed or rating, ascending; a leading - means descending. Defaults to -reviewed.",
                     Schema = new OpenApiSchema { Type = JsonSchemaType.String },
                 });
 

@@ -15,9 +15,19 @@ import { releaseYear } from "./format";
  * is named from the three parts a reader picks a row by: "Illmatic Nas 7/10".
  *
  * A screen listing Reviews under a tab other than Reviews passes its origin, so
- * that tab stays lit on the Review it opens.
+ * that tab stays lit on the Review it opens. A sorted list passes the field
+ * it's sorted on as `detail`, when the row doesn't already show it, so the
+ * order makes sense.
  */
-export function ReviewRow({ review, origin }: { review: Review; origin?: Origin }) {
+export function ReviewRow({
+  review,
+  origin,
+  detail,
+}: {
+  review: Review;
+  origin?: Origin;
+  detail?: string;
+}) {
   const { project } = review;
   const year = releaseYear(project.firstReleaseDate);
   const id = useId();
@@ -42,6 +52,7 @@ export function ReviewRow({ review, origin }: { review: Review; origin?: Origin 
           {project.type !== null && <Badge variant="secondary">{project.type}</Badge>}
           {year}
         </p>
+        {detail !== undefined && <p className="m-0 text-sm text-muted-foreground">{detail}</p>}
       </div>
       <p id={`${id}-rating`} className="m-0 ml-auto pl-3 font-display text-3xl tracking-wide tabular-nums">
         {review.rating}

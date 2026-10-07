@@ -8,10 +8,11 @@ using FluentValidation;
 namespace Ambrosia.Api.Features.Reviews;
 
 /// <summary>
-/// The configured user's Reviews, narrowed by whatever the query string asks
-/// for and filtered in the database, not the browser (ADR-0011). Still unpaged:
-/// every match in one response. With no parameters it is every Review, which is
-/// what the footer, the Crate count and the Redux Queue rely on.
+/// The configured user's Reviews, narrowed and ordered by whatever the query
+/// string asks for, in the database rather than the browser (ADR-0011). Still
+/// unpaged: every match in one response. With no parameters it is every Review,
+/// newest first, which is what the footer, the Crate count and the Redux Queue
+/// rely on.
 ///
 /// The parameters arrive raw, exactly as the query string had them, because
 /// the browser's URL and this request share one vocabulary and a parameter
@@ -84,6 +85,38 @@ internal sealed record RatingFilter(bool Excluding, IReadOnlyList<int> Ratings)
             : null;
 }
 
+internal enum SortKey
+{
+    Reviewed,
+    Rating,
+}
+
+/// <summary>
+/// One key and one direction. On the wire the key alone is ascending and a
+/// leading <c>-</c> is descending, so the default, newest first, is
+/// <c>-reviewed</c>. Whatever the key, ties fall back to date reviewed, newest
+/// first, so the order never depends on how the database happened to read the
+/// rows.
+/// </summary>
+internal sealed record Sort(SortKey Key, bool Descending)
+{
+    public static Sort Default { get; } = new(SortKey.Reviewed, Descending: true);
+
+    public static Sort? Parse(string value)
+    {
+        var descending = value.StartsWith('-');
+
+        SortKey? key = (descending ? value[1..] : value) switch
+        {
+            "reviewed" => SortKey.Reviewed,
+            "rating" => SortKey.Rating,
+            _ => null,
+        };
+
+        return key is null ? null : new Sort(key.Value, descending);
+    }
+}
+
 /// <summary>
 /// Shape only, and nothing passes silently: an unknown parameter, a repeated
 /// one or a value that does not parse is an error naming that parameter.
@@ -93,23 +126,32 @@ public sealed class ListReviewsValidator : AbstractValidator<ListReviews>
 {
     public ListReviewsValidator()
     {
-        RuleForEach(request => request.Parameters).Custom((parameter, context) =>
+        // Over the whole dictionary rather than each entry, so a failure is
+        // keyed by the parameter's own name and not by its index.
+        RuleFor(request => request.Parameters).Custom((parameters, context) =>
         {
-            var (name, values) = (parameter.Key, parameter.Value);
-
-            if (name != "rating")
+            foreach (var (name, values) in parameters)
             {
-                context.AddFailure(name, $"'{name}' is not something the list can be filtered by.");
-            }
-            else if (values.Length != 1)
-            {
-                context.AddFailure(name, $"'{name}' can only be given once.");
-            }
-            else if (RatingFilter.Parse(values[0]) is null)
-            {
-                context.AddFailure(
-                    name,
-                    $"'{values[0]}' is not a rating filter. Use ratings from 1 to 10, as 9,10 or 4..6, with ! for \"is not\".");
+                if (name is not ("rating" or "sort"))
+                {
+                    context.AddFailure(name, $"'{name}' is not something the list can be filtered or sorted by.");
+                }
+                else if (values.Length != 1)
+                {
+                    context.AddFailure(name, $"'{name}' can only be given once.");
+                }
+                else if (name == "rating" && RatingFilter.Parse(values[0]) is null)
+                {
+                    context.AddFailure(
+                        name,
+                        $"'{values[0]}' is not a rating filter. Use ratings from 1 to 10, as 9,10 or 4..6, with ! for \"is not\".");
+                }
+                else if (name == "sort" && Sort.Parse(values[0]) is null)
+                {
+                    context.AddFailure(
+                        name,
+                        $"'{values[0]}' is not a sort. Use reviewed or rating, with - for descending.");
+                }
             }
         });
     }
@@ -117,7 +159,7 @@ public sealed class ListReviewsValidator : AbstractValidator<ListReviews>
 
 internal sealed class ReviewsForUser : Specification<Review>
 {
-    public ReviewsForUser(Guid userId, RatingFilter? rating)
+    public ReviewsForUser(Guid userId, RatingFilter? rating, Sort sort)
     {
         Query.Where(r => r.UserId == userId);
 
@@ -133,7 +175,23 @@ internal sealed class ReviewsForUser : Specification<Review>
         // The list screen shows artist, title and year on every row, so the
         // Project comes with the Review rather than in a request per row.
         Query.Include(r => r.Project);
-        Query.OrderByDescending(r => r.DateReviewed);
+
+        switch (sort)
+        {
+            case { Key: SortKey.Reviewed, Descending: true }:
+                Query.OrderByDescending(r => r.DateReviewed);
+                break;
+            case { Key: SortKey.Reviewed, Descending: false }:
+                Query.OrderBy(r => r.DateReviewed);
+                break;
+            case { Key: SortKey.Rating, Descending: true }:
+                Query.OrderByDescending(r => r.Rating).ThenByDescending(r => r.DateReviewed);
+                break;
+            case { Key: SortKey.Rating, Descending: false }:
+                Query.OrderBy(r => r.Rating).ThenByDescending(r => r.DateReviewed);
+                break;
+        }
+
         Query.AsNoTracking();
     }
 }
@@ -146,11 +204,14 @@ public sealed class ListReviewsHandler(IReviewRepository reviews, AmbrosiaOption
         CancellationToken cancellationToken)
     {
         // The validator has already refused anything that does not parse.
-        var rating = request.Parameters.TryGetValue("rating", out var values)
-            ? RatingFilter.Parse(values[0])
+        var rating = request.Parameters.TryGetValue("rating", out var ratings)
+            ? RatingFilter.Parse(ratings[0])
             : null;
+        var sort = request.Parameters.TryGetValue("sort", out var sorts)
+            ? Sort.Parse(sorts[0])!
+            : Sort.Default;
 
-        var found = await reviews.ListAsync(new ReviewsForUser(options.UserId, rating), cancellationToken);
+        var found = await reviews.ListAsync(new ReviewsForUser(options.UserId, rating, sort), cancellationToken);
 
         return found.Select(review => ReviewResponse.From(review)).ToArray();
     }

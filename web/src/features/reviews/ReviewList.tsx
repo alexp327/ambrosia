@@ -7,12 +7,14 @@ import { matchesText } from "../../lib/matches";
 import { FilterChips } from "./FilterChips";
 import { useReviews } from "./queries";
 import { ReviewRow } from "./ReviewRow";
-import { apiQuery, readView, writeView, type ListView } from "./view";
+import { SortControl } from "./SortControl";
+import { apiQuery, readView, rowDetail, writeView, type ListView } from "./view";
 
 /**
- * Every Review on one page, most recently reviewed first, narrowed by the
- * chips in the URL. The chips are applied by the API (ADR-0011); the URL is
- * the only copy of them, so reload, back and a bookmark all keep the view.
+ * Every Review on one page, narrowed by the chips in the URL and ordered by
+ * its sort, most recently reviewed first unless it says otherwise. Both are
+ * applied by the API (ADR-0011); the URL is the only copy of them, so reload,
+ * back and a bookmark all keep the view.
  *
  * The artist/title box still filters whatever the API returned, in the
  * browser, until search moves to the server too.
@@ -61,7 +63,10 @@ export function ReviewList() {
         placeholder="Filter by artist or title"
         aria-label="Filter by artist or title"
       />
-      <FilterChips view={view} onChange={changeView} />
+      <div className="mb-3 flex items-center gap-2">
+        <FilterChips chips={view.chips} onChange={(chips) => changeView({ ...view, chips })} />
+        <SortControl sort={view.sort} onChange={(sort) => changeView({ ...view, sort })} />
+      </div>
       {narrowed && everything !== undefined && (
         <p className="m-0 mb-1 text-sm text-muted-foreground" aria-live="polite">
           {matching.length} of {everything.length} {everything.length === 1 ? "Review" : "Reviews"}
@@ -71,7 +76,7 @@ export function ReviewList() {
         <div className="my-8 flex flex-col items-center gap-3 text-center">
           <p className="m-0 font-display text-2xl tracking-wide">Nothing in the stacks fits that.</p>
           {view.chips.length > 0 ? (
-            <Button type="button" variant="outline" onClick={() => changeView({ chips: [] })}>
+            <Button type="button" variant="outline" onClick={() => changeView({ ...view, chips: [] })}>
               Clear filters
             </Button>
           ) : (
@@ -82,7 +87,7 @@ export function ReviewList() {
       <ul className="divide-y divide-border">
         {matching.map((review) => (
           <li key={review.id}>
-            <ReviewRow review={review} />
+            <ReviewRow review={review} detail={rowDetail(review, view.sort)} />
           </li>
         ))}
       </ul>

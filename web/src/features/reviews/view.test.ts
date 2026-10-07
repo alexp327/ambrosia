@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { apiQuery, chipLabel, readView, writeView, type Chip } from "./view";
+import type { Review } from "../../lib/api";
+import {
+  apiQuery,
+  chipLabel,
+  defaultSort,
+  readView,
+  rowDetail,
+  sortBy,
+  writeView,
+  type Chip,
+  type ListView,
+} from "./view";
 
 const exactly = (...values: number[]): Chip => ({
   field: "rating",
@@ -12,13 +23,15 @@ const between = (from: number | null, to: number | null, negated = false): Chip 
   condition: { kind: "range", from, to },
 });
 
+const viewWith = (chip: Chip): ListView => ({ chips: [chip], sort: defaultSort });
+
 describe("readView", () => {
   it("reads nothing from an empty query", () => {
-    expect(readView("")).toEqual({ chips: [] });
+    expect(readView("")).toEqual({ chips: [], sort: defaultSort });
   });
 
   it("reads exact ratings", () => {
-    expect(readView("rating=9,10")).toEqual({ chips: [exactly(9, 10)] });
+    expect(readView("rating=9,10").chips).toEqual([exactly(9, 10)]);
   });
 
   it("reads each kind of range", () => {
@@ -47,30 +60,69 @@ describe("readView", () => {
     "rating=!",
     "rating= 9",
   ])("drops a chip it can't parse: %s", (query) => {
-    expect(readView(query)).toEqual({ chips: [] });
+    expect(readView(query).chips).toEqual([]);
   });
 
   it("drops a parameter it doesn't know, keeping the rest", () => {
-    expect(readView("genre=rap&rating=9")).toEqual({ chips: [exactly(9)] });
+    expect(readView("genre=rap&rating=9").chips).toEqual([exactly(9)]);
   });
 
   it("keeps only the first chip for a field", () => {
     expect(readView("rating=9&rating=4").chips).toEqual([exactly(9)]);
   });
+
+  it("reads a sort in either direction", () => {
+    expect(readView("sort=rating").sort).toEqual({ key: "rating", descending: false });
+    expect(readView("sort=-rating").sort).toEqual({ key: "rating", descending: true });
+    expect(readView("sort=reviewed").sort).toEqual({ key: "reviewed", descending: false });
+  });
+
+  it("sorts newest reviewed first when the URL doesn't say", () => {
+    expect(defaultSort).toEqual({ key: "reviewed", descending: true });
+    expect(readView("rating=9").sort).toEqual(defaultSort);
+  });
+
+  it.each(["sort=genre", "sort=", "sort=-", "sort=Rating", "sort=--rating"])(
+    "falls back to the default sort for one it can't parse: %s",
+    (query) => {
+      expect(readView(query).sort).toEqual(defaultSort);
+    },
+  );
+
+  it("keeps only the first sort", () => {
+    expect(readView("sort=rating&sort=-reviewed").sort).toEqual({ key: "rating", descending: false });
+  });
 });
 
 describe("writeView", () => {
   it("writes the URL's vocabulary, readably", () => {
-    expect(writeView({ chips: [{ ...exactly(9, 10), negated: true }] })).toBe("rating=!9,10");
-    expect(writeView({ chips: [between(7, null)] })).toBe("rating=7..");
-    expect(writeView({ chips: [between(null, 6)] })).toBe("rating=..6");
+    expect(writeView(viewWith({ ...exactly(9, 10), negated: true }))).toBe("rating=!9,10");
+    expect(writeView(viewWith(between(7, null)))).toBe("rating=7..");
+    expect(writeView(viewWith(between(null, 6)))).toBe("rating=..6");
   });
 
-  it("writes nothing for no chips", () => {
-    expect(writeView({ chips: [] })).toBe("");
+  it("writes nothing for no chips and the default sort", () => {
+    expect(writeView({ chips: [], sort: defaultSort })).toBe("");
   });
 
-  it.each(["rating=9,10", "rating=!7..", "rating=..6", "rating=4..6", "rating=!3"])(
+  it("writes a sort other than the default after the chips", () => {
+    expect(writeView({ chips: [exactly(9)], sort: { key: "rating", descending: true } })).toBe(
+      "rating=9&sort=-rating",
+    );
+    expect(writeView({ chips: [], sort: { key: "reviewed", descending: false } })).toBe("sort=reviewed");
+  });
+
+  it.each([
+    "rating=9,10",
+    "rating=!7..",
+    "rating=..6",
+    "rating=4..6",
+    "rating=!3",
+    "sort=rating",
+    "sort=-rating",
+    "sort=reviewed",
+    "rating=9&sort=rating",
+  ])(
     "round-trips %s",
     (query) => {
       expect(writeView(readView(query))).toBe(query);
@@ -81,6 +133,11 @@ describe("writeView", () => {
 describe("apiQuery", () => {
   it("is the URL's own query, less what couldn't be parsed", () => {
     expect(apiQuery(readView("genre=rap&rating=9,10"))).toBe("rating=9,10");
+  });
+
+  it("carries the sort, and drops one it couldn't parse", () => {
+    expect(apiQuery(readView("sort=-rating"))).toBe("sort=-rating");
+    expect(apiQuery(readView("rating=9&sort=genre"))).toBe("rating=9");
   });
 });
 
@@ -94,5 +151,25 @@ describe("chipLabel", () => {
     [between(4, 6), "Rating is 4–6"],
   ])("names %j as %s", (chip, label) => {
     expect(chipLabel(chip)).toBe(label);
+  });
+});
+
+describe("sortBy", () => {
+  it("starts each key at its top end", () => {
+    expect(sortBy("rating")).toEqual({ key: "rating", descending: true });
+    expect(sortBy("reviewed")).toEqual({ key: "reviewed", descending: true });
+  });
+});
+
+describe("rowDetail", () => {
+  const review = { rating: 9, dateReviewed: "2026-01-03" } as Review;
+
+  it("shows the date reviewed when sorting by it, either way", () => {
+    expect(rowDetail(review, defaultSort)).toBe("Sat · 3 Jan 2026");
+    expect(rowDetail(review, { key: "reviewed", descending: false })).toBe("Sat · 3 Jan 2026");
+  });
+
+  it("adds nothing for the rating, which every row already shows", () => {
+    expect(rowDetail(review, { key: "rating", descending: true })).toBeUndefined();
   });
 });

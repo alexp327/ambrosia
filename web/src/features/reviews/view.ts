@@ -1,7 +1,10 @@
+import type { Review } from "../../lib/api";
+import { linerNoteDate } from "./date";
+
 /**
- * The Reviews list's view — its filter chips — read from and written to the
- * URL. The URL is the only store: a bookmark, a reload and the back button all
- * see the same view because there is no other copy of it.
+ * The Reviews list's view — its filter chips and its sort — read from and
+ * written to the URL. The URL is the only store: a bookmark, a reload and the
+ * back button all see the same view because there is no other copy of it.
  *
  * The URL and the API share one vocabulary (ADR-0011), so the API request is
  * the URL's own query, less anything that could not be parsed. A stale or
@@ -9,7 +12,9 @@
  * than the API refusing the whole request.
  *
  * Rating, the one field so far, is written as exact values (`9,10`) or a range
- * (`7..`, `..6`, `4..6`), with a leading `!` for "is not".
+ * (`7..`, `..6`, `4..6`), with a leading `!` for "is not". The sort is one key,
+ * ascending, or descending with a leading `-` (`sort=-rating`); the default,
+ * newest reviewed first, is left out of the URL.
  */
 
 export type RatingCondition =
@@ -19,9 +24,52 @@ export type RatingCondition =
 
 export type Chip = { field: "rating"; negated: boolean; condition: RatingCondition };
 
-export type ListView = { chips: Chip[] };
+export type SortKey = "reviewed" | "rating";
+
+export type Sort = { key: SortKey; descending: boolean };
+
+export type ListView = { chips: Chip[]; sort: Sort };
 
 export const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+
+/**
+ * Every key the list can be sorted by, in the order the sort control offers
+ * them, with each direction named the way a reviewer thinks of it. `detail`
+ * is what a row adds when sorted by a key it doesn't already show, so the
+ * order makes sense; a key without one is already on every row.
+ */
+export const sortKeys: readonly {
+  key: SortKey;
+  label: string;
+  descending: string;
+  ascending: string;
+  detail?: (review: Review) => string;
+}[] = [
+  {
+    key: "reviewed",
+    label: "Date reviewed",
+    descending: "Newest first",
+    ascending: "Oldest first",
+    detail: (review) => linerNoteDate(review.dateReviewed),
+  },
+  { key: "rating", label: "Rating", descending: "Highest first", ascending: "Lowest first" },
+];
+
+export const defaultSort: Sort = { key: "reviewed", descending: true };
+
+/** A newly picked key starts at its top end: newest, highest. */
+export function sortBy(key: SortKey): Sort {
+  return { key, descending: true };
+}
+
+export function sortKeyOf(sort: Sort): (typeof sortKeys)[number] {
+  return sortKeys.find(({ key }) => key === sort.key)!;
+}
+
+/** What a row shows for the sort, beyond what it always shows. */
+export function rowDetail(review: Review, sort: Sort): string | undefined {
+  return sortKeyOf(sort).detail?.(review);
+}
 
 export function readView(query: string | URLSearchParams): ListView {
   const params = new URLSearchParams(query);
@@ -34,7 +82,9 @@ export function readView(query: string | URLSearchParams): ListView {
     if (chip !== null) chips.push(chip);
   }
 
-  return { chips };
+  const sort = params.get("sort");
+
+  return { chips, sort: (sort !== null && readSort(sort)) || defaultSort };
 }
 
 /**
@@ -44,9 +94,13 @@ export function readView(query: string | URLSearchParams): ListView {
  * `URLSearchParams`, which would escape them.
  */
 export function writeView(view: ListView): string {
-  return view.chips
-    .map((chip) => `${chip.field}=${encodeURIComponent(writeRating(chip)).replaceAll("%2C", ",")}`)
-    .join("&");
+  const { sort } = view;
+  const isDefault = sort.key === defaultSort.key && sort.descending === defaultSort.descending;
+
+  return [
+    ...view.chips.map((chip) => `${chip.field}=${encodeURIComponent(writeRating(chip)).replaceAll("%2C", ",")}`),
+    ...(isDefault ? [] : [`sort=${sort.descending ? "-" : ""}${sort.key}`]),
+  ].join("&");
 }
 
 /** What the list asks the API for. Read back from the URL, so already parsed. */
@@ -92,6 +146,13 @@ function readRating(value: string): Chip | null {
   }
 
   return condition === null ? null : { field: "rating", negated, condition };
+}
+
+function readSort(value: string): Sort | null {
+  const descending = value.startsWith("-");
+  const name = descending ? value.slice(1) : value;
+  const key = sortKeys.find((offered) => offered.key === name)?.key;
+  return key === undefined ? null : { key, descending };
 }
 
 /** Digits only, on the scale: the same rule the API applies. */

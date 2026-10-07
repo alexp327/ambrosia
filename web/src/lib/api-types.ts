@@ -167,6 +167,8 @@ export interface operations {
             query?: {
                 /** @description Exact ratings (9,10) or a range (7.., ..6, 4..6); a leading ! means "is not". */
                 rating?: string;
+                /** @description One key, reviewed or rating, ascending; a leading - means descending. Defaults to -reviewed. */
+                sort?: string;
             };
             header?: never;
             path?: never;

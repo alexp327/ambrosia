@@ -161,6 +161,46 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         Assert.True(problem.TryGetProperty("errors", out _));
     }
 
+    // With Dummy rated 6 and reviewed after the fixtures, Acid Rap and Dummy tie
+    // on rating, and the more recently reviewed of the two comes first either way.
+    [Theory]
+    [InlineData("", new[] { "Dummy", "Illmatic", "Acid Rap", "My Iron Lung" })]
+    [InlineData("sort=-reviewed", new[] { "Dummy", "Illmatic", "Acid Rap", "My Iron Lung" })]
+    [InlineData("sort=reviewed", new[] { "My Iron Lung", "Acid Rap", "Illmatic", "Dummy" })]
+    [InlineData("sort=-rating", new[] { "Illmatic", "Dummy", "Acid Rap", "My Iron Lung" })]
+    [InlineData("sort=rating", new[] { "My Iron Lung", "Dummy", "Acid Rap", "Illmatic" })]
+    [InlineData("sort=rating&rating=..6", new[] { "My Iron Lung", "Dummy", "Acid Rap" })]
+    public async Task Sort_the_list_by_one_key_in_either_direction(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        (await client.PostAsJsonAsync("/api/reviews", NewReview.Of(FakeCatalog.Unreviewed, rating: 6)))
+            .EnsureSuccessStatusCode();
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    [Theory]
+    [InlineData("sort=genre")]
+    [InlineData("sort=")]
+    [InlineData("sort=-")]
+    [InlineData("sort=Rating")]
+    [InlineData("sort=--rating")]
+    [InlineData("sort=rating&sort=-reviewed")]
+    public async Task Reject_a_sort_it_does_not_understand(string query)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var response = await client.GetAsync($"/api/reviews?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(problem.GetProperty("errors").TryGetProperty("sort", out _));
+    }
+
     [Fact]
     public async Task Narrow_only_within_the_users_own_reviews()
     {

@@ -1,17 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { PlusIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
-} from "@/components/ui/drawer";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ControlSheet } from "./ControlSheet";
 import { RatingEditor } from "./RatingEditor";
-import { useIsDesktop } from "./useIsDesktop";
-import { chipLabel, type Chip, type ListView } from "./view";
+import { chipLabel, type Chip } from "./view";
 
 /** Every field a chip can be added for, in the order "+ Filter" offers them. */
 const fields = [{ field: "rating", label: "Rating" }] as const;
@@ -25,23 +17,22 @@ const labelOf = (field: Chip["field"]) => fields.find((offered) => offered.field
  * the fields without one.
  */
 export function FilterChips({
-  view,
+  chips,
   onChange,
 }: {
-  view: ListView;
-  onChange: (view: ListView) => void;
+  chips: Chip[];
+  onChange: (chips: Chip[]) => void;
 }) {
   const replace = (chip: Chip) =>
-    onChange({ chips: view.chips.map((existing) => (existing.field === chip.field ? chip : existing)) });
-  const add = (chip: Chip) => onChange({ chips: [...view.chips, chip] });
-  const remove = (chip: Chip) =>
-    onChange({ chips: view.chips.filter((existing) => existing.field !== chip.field) });
+    onChange(chips.map((existing) => (existing.field === chip.field ? chip : existing)));
+  const add = (chip: Chip) => onChange([...chips, chip]);
+  const remove = (chip: Chip) => onChange(chips.filter((existing) => existing.field !== chip.field));
 
-  const unused = fields.filter(({ field }) => !view.chips.some((chip) => chip.field === field));
+  const unused = fields.filter(({ field }) => !chips.some((chip) => chip.field === field));
 
   return (
-    <div className="-mx-4 mb-3 flex items-center gap-2 overflow-x-auto px-4 pb-1">
-      {view.chips.map((chip) => (
+    <div className="-ml-4 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 pl-4">
+      {chips.map((chip) => (
         <div key={chip.field} className="flex shrink-0 items-center rounded-full border border-border">
           <EditChip chip={chip} onApply={replace} onRemove={() => remove(chip)} />
           <Button
@@ -57,13 +48,13 @@ export function FilterChips({
         </div>
       ))}
       {unused.length > 0 && <AddChip fields={unused} onAdd={add} />}
-      {view.chips.length > 0 && (
+      {chips.length > 0 && (
         <Button
           type="button"
           variant="link"
           size="sm"
           className="shrink-0"
-          onClick={() => onChange({ chips: [] })}
+          onClick={() => onChange([])}
         >
           Clear filters
         </Button>
@@ -84,7 +75,7 @@ function EditChip({
   const [open, setOpen] = useState(false);
 
   return (
-    <ChipSheet
+    <ControlSheet
       title={labelOf(chip.field)}
       open={open}
       onOpenChange={setOpen}
@@ -105,7 +96,7 @@ function EditChip({
           setOpen(false);
         }}
       />
-    </ChipSheet>
+    </ControlSheet>
   );
 }
 
@@ -130,7 +121,7 @@ function AddChip({
   };
 
   return (
-    <ChipSheet
+    <ControlSheet
       title={field === null ? "Filter by" : labelOf(field)}
       open={open}
       onOpenChange={openChange}
@@ -165,50 +156,6 @@ function AddChip({
           }}
         />
       )}
-    </ChipSheet>
-  );
-}
-
-/**
- * A bottom sheet on a phone, where a thumb reaches it, and a popover on a
- * desktop, where the list it narrows stays in view.
- */
-function ChipSheet({
-  title,
-  open,
-  onOpenChange,
-  trigger,
-  children,
-}: {
-  title: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  trigger: ReactNode;
-  children: ReactNode;
-}) {
-  const desktop = useIsDesktop();
-
-  if (desktop) {
-    return (
-      <Popover open={open} onOpenChange={onOpenChange}>
-        <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-        <PopoverContent align="start" className="w-80" aria-label={title}>
-          <h2 className="m-0 mb-3 text-sm font-semibold">{title}</h2>
-          {children}
-        </PopoverContent>
-      </Popover>
-    );
-  }
-
-  return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-      <DrawerContent>
-        <DrawerHeader>
-          <DrawerTitle>{title}</DrawerTitle>
-        </DrawerHeader>
-        <div className="px-4 pb-6">{children}</div>
-      </DrawerContent>
-    </Drawer>
+    </ControlSheet>
   );
 }

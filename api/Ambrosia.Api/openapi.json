@@ -52,6 +52,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "One key, reviewed or rating, ascending; a leading - means descending. Defaults to -reviewed.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
