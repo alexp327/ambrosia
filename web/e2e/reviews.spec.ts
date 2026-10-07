@@ -61,7 +61,10 @@ test("the list shows the seeded reviews", async ({ page }) => {
   await expect(page.getByRole("heading", { name: acidRap.title })).toBeVisible();
 });
 
-/** The sheet or popover a chip is edited in: one dialog on a phone or a desktop. */
+/**
+ * The sheet or popover a chip is edited in, or the sort is set in: one dialog
+ * on a phone or a desktop.
+ */
 const chipEditor = (page: Page) => page.getByRole("dialog");
 
 /**
@@ -140,6 +143,54 @@ test("a filter nothing matches says so, and Clear filters brings everything back
   await page.getByRole("main").getByRole("button", { name: "Clear filters" }).last().click();
   await expect(page.getByRole("button", { name: /^Rating is/ })).toHaveCount(0);
   await expect(rowFor(page, illmatic.title)).toBeVisible();
+});
+
+/**
+ * Waits for the rows' ratings, top to bottom, to be in the given order. Polled,
+ * because the last list stays on screen while the re-sorted one loads.
+ */
+const expectRatingsOrdered = async (page: Page, compare: (a: number, b: number) => number) =>
+  await expect
+    .poll(async () => {
+      // Each row's own rating, not the row's text, which runs the year into it.
+      const listed = (await rows(page).locator("a > p:last-child").allTextContents()).map((text) =>
+        Number(/^(\d+)\/10$/.exec(text)![1]),
+      );
+      return listed.length > 1 && listed.join() === [...listed].sort(compare).join();
+    })
+    .toBe(true);
+
+/** Picks a sort key, then a direction, in the sort control's sheet or popover. */
+const pickSort = async (page: Page, key: string, direction: string) => {
+  await page.getByRole("button", { name: /^Sort: / }).click();
+  await chipEditor(page).getByRole("radio", { name: key }).click();
+  await chipEditor(page).getByRole("radio", { name: direction }).click();
+  await page.keyboard.press("Escape");
+  await expect(chipEditor(page)).toBeHidden();
+};
+
+test("the list sorts by rating either way, and the sort survives reload", async ({ page }) => {
+  await page.goto("/");
+  // Newest reviewed first, with each row saying when it was reviewed.
+  await expect(page.getByRole("button", { name: "Sort: Date reviewed, newest first" })).toBeVisible();
+  await expect(rowFor(page, illmatic.title)).toContainText(/\w{3} · \d{1,2} \w{3} \d{4}/);
+
+  await pickSort(page, "Rating", "Highest first");
+  await expect(page).toHaveURL(/\?sort=-rating$/);
+  await expect(page.getByRole("button", { name: "Sort: Rating, highest first" })).toBeVisible();
+  await expectRatingsOrdered(page, (a, b) => b - a);
+  // The rating is already on every row, so the date makes way.
+  await expect(rowFor(page, illmatic.title)).not.toContainText(/\w{3} · \d{1,2} \w{3} \d{4}/);
+
+  await pickSort(page, "Rating", "Lowest first");
+  await expect(page).toHaveURL(/\?sort=rating$/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Sort: Rating, lowest first" })).toBeVisible();
+  await expectRatingsOrdered(page, (a, b) => a - b);
+
+  // Back to the default, which the URL leaves out.
+  await pickSort(page, "Date reviewed", "Newest first");
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("a Review's own screen shows its cover art", async ({ page }) => {
