@@ -184,6 +184,11 @@ Tailwind v4 and shadcn (Radix primitives), nothing else. No hand-written
 stylesheet rules beyond the theme tokens. If a shadcn component exists for a
 control, use it instead of a native element or a bespoke one.
 
+After `shadcn add`, change the component's `import { cn } from "cn"` to
+`@/lib/utils` and drop the `cn` dependency the CLI adds to `package.json`. The
+registry ships it that way and the CLI doesn't rewrite it; lint fails until you
+do.
+
 Design tokens live once, as CSS variables in the Tailwind theme. There is one
 theme, and it is dark: no `.dark` variant, no toggle (ADR-0010).
 
