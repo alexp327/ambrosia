@@ -3,12 +3,11 @@ import { PlusIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ControlSheet } from "./ControlSheet";
 import { RatingEditor } from "./RatingEditor";
-import { chipLabel, type Chip } from "./view";
+import { TextEditor } from "./TextEditor";
+import { chipLabel, fieldLabel, type Chip } from "./view";
 
 /** Every field a chip can be added for, in the order "+ Filter" offers them. */
-const fields = [{ field: "rating", label: "Rating" }] as const;
-
-const labelOf = (field: Chip["field"]) => fields.find((offered) => offered.field === field)!.label;
+const fields: readonly Chip["field"][] = ["artist", "rating", "recommender"];
 
 /**
  * "+ Filter" and the chips it has added, in one row that scrolls sideways on a
@@ -28,7 +27,7 @@ export function FilterChips({
   const add = (chip: Chip) => onChange([...chips, chip]);
   const remove = (chip: Chip) => onChange(chips.filter((existing) => existing.field !== chip.field));
 
-  const unused = fields.filter(({ field }) => !chips.some((chip) => chip.field === field));
+  const unused = fields.filter((field) => !chips.some((chip) => chip.field === field));
 
   return (
     <div className="-ml-4 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 pl-4">
@@ -76,7 +75,7 @@ function EditChip({
 
   return (
     <ControlSheet
-      title={labelOf(chip.field)}
+      title={fieldLabel(chip.field)}
       open={open}
       onOpenChange={setOpen}
       trigger={
@@ -85,7 +84,8 @@ function EditChip({
         </Button>
       }
     >
-      <RatingEditor
+      <Editor
+        field={chip.field}
         initial={chip}
         onApply={(edited) => {
           onApply(edited);
@@ -100,16 +100,46 @@ function EditChip({
   );
 }
 
+/** The editor for a chip's field, editing that chip or, with none, a new one. */
+function Editor({
+  field,
+  initial,
+  onApply,
+  onRemove,
+}: {
+  field: Chip["field"];
+  initial: Chip | null;
+  onApply: (chip: Chip) => void;
+  onRemove?: () => void;
+}) {
+  if (field === "rating") {
+    return (
+      <RatingEditor
+        initial={initial?.field === "rating" ? initial : null}
+        onApply={onApply}
+        onRemove={onRemove}
+      />
+    );
+  }
+  return (
+    <TextEditor
+      field={field}
+      initial={initial !== null && initial.field === field ? initial : null}
+      onApply={onApply}
+      onRemove={onRemove}
+    />
+  );
+}
+
 /**
  * Picks the field first, then edits a new chip for it. The field list is a
- * step of its own so that more fields slot in beside Rating without the
- * trigger changing.
+ * step of its own so that every field slots in without the trigger changing.
  */
 function AddChip({
   fields: offered,
   onAdd,
 }: {
-  fields: readonly (typeof fields)[number][];
+  fields: readonly Chip["field"][];
   onAdd: (chip: Chip) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -122,7 +152,7 @@ function AddChip({
 
   return (
     <ControlSheet
-      title={field === null ? "Filter by" : labelOf(field)}
+      title={field === null ? "Filter by" : fieldLabel(field)}
       open={open}
       onOpenChange={openChange}
       trigger={
@@ -134,7 +164,7 @@ function AddChip({
     >
       {field === null ? (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
-          {offered.map(({ field, label }) => (
+          {offered.map((field) => (
             <li key={field}>
               <Button
                 type="button"
@@ -142,13 +172,14 @@ function AddChip({
                 className="w-full justify-start"
                 onClick={() => setField(field)}
               >
-                {label}
+                {fieldLabel(field)}
               </Button>
             </li>
           ))}
         </ul>
       ) : (
-        <RatingEditor
+        <Editor
+          field={field}
           initial={null}
           onApply={(chip) => {
             onAdd(chip);

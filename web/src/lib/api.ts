@@ -9,6 +9,9 @@ import { failure } from "./problem";
 export type Project = components["schemas"]["ProjectResponse"];
 export type Review = components["schemas"]["ReviewResponse"];
 
+/** What the Artist and Recommender chips offer, across every Review. */
+export type PickerValues = components["schemas"]["PickerValuesResponse"];
+
 /** A release the catalogue offered, before anyone has reviewed it. */
 export type ProjectCandidate = components["schemas"]["ProjectCandidateResponse"];
 
@@ -31,6 +34,10 @@ export type NewReview = Omit<components["schemas"]["CreateReview"], "project">;
  */
 export async function fetchReviews(query: string, signal?: AbortSignal): Promise<Review[]> {
   return await request<Review[]>(query === "" ? "/api/reviews" : `/api/reviews?${query}`, { signal });
+}
+
+export async function fetchPickerValues(signal?: AbortSignal): Promise<PickerValues> {
+  return await request<PickerValues>("/api/reviews/picker-values", { signal });
 }
 
 export async function fetchReview(id: string, signal?: AbortSignal): Promise<Review> {

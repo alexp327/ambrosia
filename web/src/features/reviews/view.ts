@@ -11,8 +11,11 @@ import { linerNoteDate } from "./date";
  * hand-edited bookmark therefore opens the page with that chip dropped, rather
  * than the API refusing the whole request.
  *
- * Rating, the one field so far, is written as exact values (`9,10`) or a range
- * (`7..`, `..6`, `4..6`), with a leading `!` for "is not". The sort is one key,
+ * Rating is written as exact values (`9,10`) or a range (`7..`, `..6`,
+ * `4..6`), with a leading `!` for "is not". Artist and Recommender are exact
+ * values separated by commas, with the same `!`; a backslash escapes a comma, a
+ * `!` or a backslash inside a name ("Tyler\, The Creator"), and an empty
+ * Recommender is "none". The sort is one key,
  * ascending, or descending with a leading `-` (`sort=-rating`); the default,
  * newest reviewed first, is left out of the URL.
  */
@@ -22,9 +25,16 @@ export type RatingCondition =
   /** An open end runs to the edge of the scale; at least one end is set. */
   | { kind: "range"; from: number | null; to: number | null };
 
-export type Chip = { field: "rating"; negated: boolean; condition: RatingCondition };
+export type TextField = "artist" | "recommender";
 
-export type SortKey = "reviewed" | "rating";
+export type RatingChip = { field: "rating"; negated: boolean; condition: RatingCondition };
+
+/** Matched exactly as stored. An empty Recommender is "none". */
+export type TextChip = { field: TextField; negated: boolean; values: string[] };
+
+export type Chip = RatingChip | TextChip;
+
+export type SortKey = "reviewed" | "rating" | "artist" | "recommender";
 
 export type Sort = { key: SortKey; descending: boolean };
 
@@ -32,17 +42,33 @@ export type ListView = { chips: Chip[]; sort: Sort };
 
 export const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
+/** A Recommender left blank, as the URL and the API write it. */
+export const none = "";
+
+/** How a chip names a Recommender left blank. */
+export const noneLabel = "none";
+
+const fieldLabels: Record<Chip["field"], string> = {
+  rating: "Rating",
+  artist: "Artist",
+  recommender: "Recommender",
+};
+
+export const fieldLabel = (field: Chip["field"]) => fieldLabels[field];
+
 /**
  * Every key the list can be sorted by, in the order the sort control offers
  * them, with each direction named the way a reviewer thinks of it. `detail`
  * is what a row adds when sorted by a key it doesn't already show, so the
- * order makes sense; a key without one is already on every row.
+ * order makes sense; a key without one is already on every row. A key starts
+ * at its top end — newest, highest — except names, which start at A.
  */
 export const sortKeys: readonly {
   key: SortKey;
   label: string;
   descending: string;
   ascending: string;
+  startsAscending?: boolean;
   detail?: (review: Review) => string;
 }[] = [
   {
@@ -53,13 +79,21 @@ export const sortKeys: readonly {
     detail: (review) => linerNoteDate(review.dateReviewed),
   },
   { key: "rating", label: "Rating", descending: "Highest first", ascending: "Lowest first" },
+  { key: "artist", label: "Artist", descending: "Z to A", ascending: "A to Z", startsAscending: true },
+  {
+    key: "recommender",
+    label: "Recommender",
+    descending: "Z to A",
+    ascending: "A to Z",
+    startsAscending: true,
+    detail: (review) => (review.recommender === none ? "No recommender" : review.recommender),
+  },
 ];
 
 export const defaultSort: Sort = { key: "reviewed", descending: true };
 
-/** A newly picked key starts at its top end: newest, highest. */
 export function sortBy(key: SortKey): Sort {
-  return { key, descending: true };
+  return { key, descending: !sortKeys.find((offered) => offered.key === key)!.startsAscending };
 }
 
 export function sortKeyOf(sort: Sort): (typeof sortKeys)[number] {
@@ -77,8 +111,13 @@ export function readView(query: string | URLSearchParams): ListView {
 
   for (const [name, value] of params) {
     // One chip per field: a repeat would only be refused by the API.
-    if (name !== "rating" || chips.some((chip) => chip.field === name)) continue;
-    const chip = readRating(value);
+    if (chips.some((chip) => chip.field === name)) continue;
+    const chip =
+      name === "rating"
+        ? readRating(value)
+        : name === "artist" || name === "recommender"
+          ? readText(name, value)
+          : null;
     if (chip !== null) chips.push(chip);
   }
 
@@ -89,7 +128,8 @@ export function readView(query: string | URLSearchParams): ListView {
 
 /**
  * The view as a query string, without the `?`. Commas, dots and `!` are left
- * unescaped so the URL a reviewer bookmarks reads the way it was written,
+ * unescaped so the URL a reviewer bookmarks reads the way it was written — a
+ * comma inside a name is backslash-escaped first, so it stays a comma too —
  * which is why it is navigated to as a string rather than handed to
  * `URLSearchParams`, which would escape them.
  */
@@ -98,7 +138,7 @@ export function writeView(view: ListView): string {
   const isDefault = sort.key === defaultSort.key && sort.descending === defaultSort.descending;
 
   return [
-    ...view.chips.map((chip) => `${chip.field}=${encodeURIComponent(writeRating(chip)).replaceAll("%2C", ",")}`),
+    ...view.chips.map((chip) => `${chip.field}=${encodeURIComponent(writeChip(chip)).replaceAll("%2C", ",")}`),
     ...(isDefault ? [] : [`sort=${sort.descending ? "-" : ""}${sort.key}`]),
   ].join("&");
 }
@@ -108,16 +148,21 @@ export function apiQuery(view: ListView): string {
   return writeView(view);
 }
 
-/** The chip as a reviewer reads it: "Rating is not 4–6". */
+/** The chip as a reviewer reads it: "Rating is not 4–6", "Recommender is Mom or none". */
 export function chipLabel(chip: Chip): string {
-  return `Rating ${chip.negated ? "is not" : "is"} ${describe(chip.condition)}`;
+  const described =
+    chip.field === "rating"
+      ? describe(chip.condition)
+      : anyOf(chip.values.map((value) => (value === none ? noneLabel : value)));
+  return `${fieldLabel(chip.field)} ${chip.negated ? "is not" : "is"} ${described}`;
+}
+
+function anyOf(values: readonly (string | number)[]): string {
+  return values.length === 1 ? `${values[0]}` : `${values.slice(0, -1).join(", ")} or ${values.at(-1)}`;
 }
 
 function describe(condition: RatingCondition): string {
-  if (condition.kind === "values") {
-    const { values } = condition;
-    return values.length === 1 ? `${values[0]}` : `${values.slice(0, -1).join(", ")} or ${values.at(-1)}`;
-  }
+  if (condition.kind === "values") return anyOf(condition.values);
   const { from, to } = condition;
   if (to === null) return `≥ ${from}`;
   if (from === null) return `≤ ${to}`;
@@ -148,6 +193,35 @@ function readRating(value: string): Chip | null {
   return condition === null ? null : { field: "rating", negated, condition };
 }
 
+/**
+ * The API's own rule: a backslash escapes only a comma, a `!` or itself, and
+ * only a Recommender may be empty.
+ */
+function readText(field: TextField, value: string): Chip | null {
+  const negated = value.startsWith("!");
+  const values: string[] = [];
+  let current = "";
+
+  for (let i = negated ? 1 : 0; i < value.length; i++) {
+    const char = value[i];
+    if (char === "\\") {
+      const escaped = value[i + 1];
+      if (escaped !== "," && escaped !== "!" && escaped !== "\\") return null;
+      current += escaped;
+      i++;
+    } else if (char === ",") {
+      values.push(current);
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+  values.push(current);
+
+  if (field === "artist" && values.includes("")) return null;
+  return { field, negated, values };
+}
+
 function readSort(value: string): Sort | null {
   const descending = value.startsWith("-");
   const name = descending ? value.slice(1) : value;
@@ -162,7 +236,13 @@ function readOne(text: string): number | null {
   return (ratings as readonly number[]).includes(rating) ? rating : null;
 }
 
-function writeRating(chip: Chip): string {
+function writeChip(chip: Chip): string {
+  if (chip.field !== "rating") {
+    // Only the first name's leading `!` could be read as "is not", but
+    // escaping every name's keeps the rule the same for each.
+    const body = chip.values.map((value) => value.replace(/[\\,]/g, "\\$&").replace(/^!/, "\\!")).join(",");
+    return `${chip.negated ? "!" : ""}${body}`;
+  }
   const { condition } = chip;
   const body =
     condition.kind === "values"

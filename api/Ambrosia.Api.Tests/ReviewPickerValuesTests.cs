@@ -1,0 +1,101 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Ambrosia.Api.Models;
+using Ambrosia.Api.Tests.Harness;
+
+namespace Ambrosia.Api.Tests;
+
+[Collection(PostgresCollection.Name)]
+public sealed class ReviewPickerValuesTests(PostgresFixture postgres) : IDisposable
+{
+    private const string SomeoneElse = "7c9e4a11-0000-4000-8000-000000000abc";
+
+    private readonly List<AmbrosiaApiFactory> _factories = [];
+
+    [Fact]
+    public async Task Offer_nothing_before_anything_is_reviewed()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var values = await client.GetFromJsonAsync<JsonElement>("/api/reviews/picker-values");
+
+        Assert.Empty(Strings(values, "artists"));
+        Assert.Empty(Strings(values, "recommenders"));
+    }
+
+    // "none" is the picker's own option, so an empty recommender isn't a value.
+    [Fact]
+    public async Task Offer_each_artist_and_recommender_once_in_alphabetical_order()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await Save(client, Candidate("Radiohead", "OK Computer"), "new release");
+
+        var values = await client.GetFromJsonAsync<JsonElement>("/api/reviews/picker-values");
+
+        Assert.Equal(["Chance the Rapper", "Nas", "Radiohead"], Strings(values, "artists"));
+        Assert.Equal(["A friend", "new release"], Strings(values, "recommenders"));
+    }
+
+    [Fact]
+    public async Task Offer_recommenders_exactly_as_they_were_typed()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await Save(client, Candidate("dvsn", "Sept. 5th"), "bob");
+        await Save(client, Candidate("The Beatles", "Abbey Road"), "Bob");
+        await Save(client, Candidate("Arca", "Xen"), "Bob ");
+
+        var values = await client.GetFromJsonAsync<JsonElement>("/api/reviews/picker-values");
+
+        Assert.Equal(["Arca", "dvsn", "The Beatles"], Strings(values, "artists"));
+        Assert.Equal(["Bob", "bob", "Bob "], Strings(values, "recommenders"));
+    }
+
+    [Fact]
+    public async Task Offer_only_the_users_own_values()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var someoneElse = Client(connectionString, SomeoneElse);
+        await Save(someoneElse, Candidate("Portishead", "Dummy"), "Their sister");
+
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        var values = await client.GetFromJsonAsync<JsonElement>("/api/reviews/picker-values");
+
+        Assert.DoesNotContain("Portishead", Strings(values, "artists"));
+        Assert.DoesNotContain("Their sister", Strings(values, "recommenders"));
+        Assert.Equal(["Portishead"], Strings(
+            await someoneElse.GetFromJsonAsync<JsonElement>("/api/reviews/picker-values"), "artists"));
+    }
+
+    private static string[] Strings(JsonElement values, string property) =>
+        [.. values.GetProperty(property).EnumerateArray().Select(value => value.GetString()!)];
+
+    private static ProjectCandidate Candidate(string artist, string title) => new()
+    {
+        MusicBrainzId = Guid.NewGuid(),
+        Artist = artist,
+        Title = title,
+        PrimaryType = "Album",
+    };
+
+    private static async Task Save(HttpClient client, ProjectCandidate candidate, string recommender) =>
+        (await client.PostAsJsonAsync("/api/reviews", NewReview.Of(candidate, recommender: recommender)))
+        .EnsureSuccessStatusCode();
+
+    private HttpClient Client(string connectionString, string userId)
+    {
+        var factory = new AmbrosiaApiFactory(connectionString, userId);
+        _factories.Add(factory);
+        return factory.CreateClient();
+    }
+
+    public void Dispose()
+    {
+        foreach (var factory in _factories)
+        {
+            factory.Dispose();
+        }
+    }
+}

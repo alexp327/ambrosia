@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Models;
@@ -85,10 +86,56 @@ internal sealed record RatingFilter(bool Excluding, IReadOnlyList<int> Ratings)
             : null;
 }
 
+/// <summary>
+/// Which of a text field's values a Review may have, or must not have, compared
+/// exactly as stored: an Artist is the whole credit, so a collaboration is not
+/// its members, and a Recommender is what was typed, so "Bob" is not "bob".
+///
+/// On the wire: values separated by commas, with a leading <c>!</c> for "is
+/// not". Names have commas in them ("Tyler, The Creator") and can open with
+/// "!" ("!!!"), so a backslash escapes a comma, a "!" or another backslash.
+/// An empty value is the empty field, which is how a Recommender's "none" is
+/// written; an Artist is never empty, so there it is malformed.
+/// </summary>
+internal sealed record TextFilter(bool Excluding, IReadOnlyList<string> Values)
+{
+    public static TextFilter? Parse(string value, bool emptyAllowed)
+    {
+        var excluding = value.StartsWith('!');
+        var values = new List<string>();
+        var current = new StringBuilder();
+
+        for (var i = excluding ? 1 : 0; i < value.Length; i++)
+        {
+            switch (value[i])
+            {
+                case '\\' when i + 1 < value.Length && value[i + 1] is ',' or '!' or '\\':
+                    current.Append(value[++i]);
+                    break;
+                case '\\':
+                    return null;
+                case ',':
+                    values.Add(current.ToString());
+                    current.Clear();
+                    break;
+                default:
+                    current.Append(value[i]);
+                    break;
+            }
+        }
+
+        values.Add(current.ToString());
+
+        return emptyAllowed || values.All(text => text.Length > 0) ? new TextFilter(excluding, values) : null;
+    }
+}
+
 internal enum SortKey
 {
     Reviewed,
     Rating,
+    Artist,
+    Recommender,
 }
 
 /// <summary>
@@ -97,6 +144,9 @@ internal enum SortKey
 /// <c>-reviewed</c>. Whatever the key, ties fall back to date reviewed, newest
 /// first, so the order never depends on how the database happened to read the
 /// rows.
+///
+/// Text keys ignore case, so "dvsn" sits among the Ds, and keep a leading
+/// "The", so a name sorts as it is written. An empty value is the lowest.
 /// </summary>
 internal sealed record Sort(SortKey Key, bool Descending)
 {
@@ -110,6 +160,8 @@ internal sealed record Sort(SortKey Key, bool Descending)
         {
             "reviewed" => SortKey.Reviewed,
             "rating" => SortKey.Rating,
+            "artist" => SortKey.Artist,
+            "recommender" => SortKey.Recommender,
             _ => null,
         };
 
@@ -132,7 +184,7 @@ public sealed class ListReviewsValidator : AbstractValidator<ListReviews>
         {
             foreach (var (name, values) in parameters)
             {
-                if (name is not ("rating" or "sort"))
+                if (name is not ("rating" or "artist" or "recommender" or "sort"))
                 {
                     context.AddFailure(name, $"'{name}' is not something the list can be filtered or sorted by.");
                 }
@@ -146,11 +198,23 @@ public sealed class ListReviewsValidator : AbstractValidator<ListReviews>
                         name,
                         $"'{values[0]}' is not a rating filter. Use ratings from 1 to 10, as 9,10 or 4..6, with ! for \"is not\".");
                 }
+                else if (name == "artist" && TextFilter.Parse(values[0], emptyAllowed: false) is null)
+                {
+                    context.AddFailure(
+                        name,
+                        $"'{values[0]}' is not an artist filter. Use names separated by commas, with ! for \"is not\" and \\ before a comma, ! or \\ in a name.");
+                }
+                else if (name == "recommender" && TextFilter.Parse(values[0], emptyAllowed: true) is null)
+                {
+                    context.AddFailure(
+                        name,
+                        $"'{values[0]}' is not a recommender filter. Use values separated by commas, empty for none, with ! for \"is not\" and \\ before a comma, ! or \\ in a value.");
+                }
                 else if (name == "sort" && Sort.Parse(values[0]) is null)
                 {
                     context.AddFailure(
                         name,
-                        $"'{values[0]}' is not a sort. Use reviewed or rating, with - for descending.");
+                        $"'{values[0]}' is not a sort. Use reviewed, rating, artist or recommender, with - for descending.");
                 }
             }
         });
@@ -159,7 +223,12 @@ public sealed class ListReviewsValidator : AbstractValidator<ListReviews>
 
 internal sealed class ReviewsForUser : Specification<Review>
 {
-    public ReviewsForUser(Guid userId, RatingFilter? rating, Sort sort)
+    public ReviewsForUser(
+        Guid userId,
+        RatingFilter? rating,
+        TextFilter? artist,
+        TextFilter? recommender,
+        Sort sort)
     {
         Query.Where(r => r.UserId == userId);
 
@@ -170,6 +239,26 @@ internal sealed class ReviewsForUser : Specification<Review>
         else if (rating is { Excluding: true })
         {
             Query.Where(r => !rating.Ratings.Contains(r.Rating));
+        }
+
+        if (artist is { Excluding: false })
+        {
+            Query.Where(r => artist.Values.Contains(r.Project.Artist));
+        }
+        else if (artist is { Excluding: true })
+        {
+            Query.Where(r => !artist.Values.Contains(r.Project.Artist));
+        }
+
+        // No Recommender is the empty string rather than null, so "is not"
+        // keeps those Reviews unless "none", the empty value, is listed.
+        if (recommender is { Excluding: false })
+        {
+            Query.Where(r => recommender.Values.Contains(r.Recommender));
+        }
+        else if (recommender is { Excluding: true })
+        {
+            Query.Where(r => !recommender.Values.Contains(r.Recommender));
         }
 
         // The list screen shows artist, title and year on every row, so the
@@ -190,6 +279,25 @@ internal sealed class ReviewsForUser : Specification<Review>
             case { Key: SortKey.Rating, Descending: false }:
                 Query.OrderBy(r => r.Rating).ThenByDescending(r => r.DateReviewed);
                 break;
+
+            // Within one artist the list reads like a discography whichever way
+            // the artists run: oldest release first, an undated one oldest of all.
+            case { Key: SortKey.Artist, Descending: true }:
+                Query.OrderByDescending(r => r.Project.Artist.ToLower())
+                    .ThenBy(r => r.Project.FirstReleaseDate ?? string.Empty)
+                    .ThenByDescending(r => r.DateReviewed);
+                break;
+            case { Key: SortKey.Artist, Descending: false }:
+                Query.OrderBy(r => r.Project.Artist.ToLower())
+                    .ThenBy(r => r.Project.FirstReleaseDate ?? string.Empty)
+                    .ThenByDescending(r => r.DateReviewed);
+                break;
+            case { Key: SortKey.Recommender, Descending: true }:
+                Query.OrderByDescending(r => r.Recommender.ToLower()).ThenByDescending(r => r.DateReviewed);
+                break;
+            case { Key: SortKey.Recommender, Descending: false }:
+                Query.OrderBy(r => r.Recommender.ToLower()).ThenByDescending(r => r.DateReviewed);
+                break;
         }
 
         Query.AsNoTracking();
@@ -207,11 +315,17 @@ public sealed class ListReviewsHandler(IReviewRepository reviews, AmbrosiaOption
         var rating = request.Parameters.TryGetValue("rating", out var ratings)
             ? RatingFilter.Parse(ratings[0])
             : null;
+        var artist = request.Parameters.TryGetValue("artist", out var artists)
+            ? TextFilter.Parse(artists[0], emptyAllowed: false)
+            : null;
+        var recommender = request.Parameters.TryGetValue("recommender", out var recommenders)
+            ? TextFilter.Parse(recommenders[0], emptyAllowed: true)
+            : null;
         var sort = request.Parameters.TryGetValue("sort", out var sorts)
             ? Sort.Parse(sorts[0])!
             : Sort.Default;
 
-        var found = await reviews.ListAsync(new ReviewsForUser(options.UserId, rating, sort), cancellationToken);
+        var found = await reviews.ListAsync(new ReviewsForUser(options.UserId, rating, artist, recommender, sort), cancellationToken);
 
         return found.Select(review => ReviewResponse.From(review)).ToArray();
     }

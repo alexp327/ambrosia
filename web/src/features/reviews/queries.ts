@@ -1,7 +1,14 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import {
   createReview,
   deleteReview,
+  fetchPickerValues,
   fetchReview,
   fetchReviews,
   updateReview,
@@ -21,7 +28,19 @@ export const reviewKeys = {
   lists: () => [...reviewKeys.all, "list"] as const,
   list: (query: string) => [...reviewKeys.lists(), query] as const,
   detail: (id: string) => [...reviewKeys.all, "detail", id] as const,
+  pickerValues: () => [...reviewKeys.all, "picker-values"] as const,
 };
+
+/**
+ * Invalidated with the lists: any write can add, rename or remove the last
+ * Review with an artist or recommender.
+ */
+async function invalidateLists(queryClient: QueryClient) {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: reviewKeys.lists() }),
+    queryClient.invalidateQueries({ queryKey: reviewKeys.pickerValues() }),
+  ]);
+}
 
 /**
  * The query's own signal is passed through, so a request the reviewer navigates
@@ -36,6 +55,14 @@ export function useReviews(query = "") {
     queryKey: reviewKeys.list(query),
     queryFn: ({ signal }) => fetchReviews(query, signal),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Every artist and recommender, whatever the list is filtered to. */
+export function usePickerValues() {
+  return useQuery({
+    queryKey: reviewKeys.pickerValues(),
+    queryFn: ({ signal }) => fetchPickerValues(signal),
   });
 }
 
@@ -54,7 +81,7 @@ export function useCreateReview() {
     mutationFn: ({ project, values }: { project: ReviewedProject; values: NewReview }) =>
       createReview(project, values),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: reviewKeys.lists() });
+      await invalidateLists(queryClient);
     },
   });
 }
@@ -71,7 +98,7 @@ export function useUpdateReview(id: string) {
     mutationFn: (edit: ReviewEdit) => updateReview(id, edit),
     onSuccess: async (updated) => {
       queryClient.setQueryData(reviewKeys.detail(id), updated);
-      await queryClient.invalidateQueries({ queryKey: reviewKeys.lists() });
+      await invalidateLists(queryClient);
     },
   });
 }
@@ -83,7 +110,7 @@ export function useDeleteReview() {
     mutationFn: (id: string) => deleteReview(id),
     onSuccess: async (_, id) => {
       queryClient.removeQueries({ queryKey: reviewKeys.detail(id) });
-      await queryClient.invalidateQueries({ queryKey: reviewKeys.lists() });
+      await invalidateLists(queryClient);
     },
   });
 }

@@ -23,6 +23,9 @@ const between = (from: number | null, to: number | null, negated = false): Chip 
   condition: { kind: "range", from, to },
 });
 
+const artist = (...values: string[]): Chip => ({ field: "artist", negated: false, values });
+const recommender = (...values: string[]): Chip => ({ field: "recommender", negated: false, values });
+
 const viewWith = (chip: Chip): ListView => ({ chips: [chip], sort: defaultSort });
 
 describe("readView", () => {
@@ -71,6 +74,41 @@ describe("readView", () => {
     expect(readView("rating=9&rating=4").chips).toEqual([exactly(9)]);
   });
 
+  it("reads artists and recommenders, exactly as written", () => {
+    expect(readView("artist=Nas,Radiohead").chips).toEqual([artist("Nas", "Radiohead")]);
+    expect(readView("recommender=!A%20friend").chips).toEqual([{ ...recommender("A friend"), negated: true }]);
+    expect(readView("artist=dvsn").chips).toEqual([artist("dvsn")]);
+  });
+
+  it("reads an escaped comma, ! or backslash as part of a name", () => {
+    expect(readView("artist=Tyler%5C,%20The%20Creator,%5C!!!").chips).toEqual([
+      artist("Tyler, The Creator", "!!!"),
+    ]);
+    expect(readView("artist=!%5C!!!").chips).toEqual([{ ...artist("!!!"), negated: true }]);
+    expect(readView("artist=AC%5C%5CDC").chips).toEqual([artist("AC\\DC")]);
+  });
+
+  it("reads an empty recommender as none", () => {
+    expect(readView("recommender=").chips).toEqual([recommender("")]);
+    expect(readView("recommender=!").chips).toEqual([{ ...recommender(""), negated: true }]);
+    expect(readView("recommender=Mom,").chips).toEqual([recommender("Mom", "")]);
+  });
+
+  it("keeps a chip per field, in the URL's order", () => {
+    expect(readView("recommender=Mom&artist=Nas&rating=9").chips).toEqual([
+      recommender("Mom"),
+      artist("Nas"),
+      exactly(9),
+    ]);
+  });
+
+  it.each(["artist=", "artist=!", "artist=Nas,", "artist=Nas%5C", "artist=N%5Cas", "recommender=Mom%5C"])(
+    "drops a text chip it can't parse: %s",
+    (query) => {
+      expect(readView(query).chips).toEqual([]);
+    },
+  );
+
   it("reads a sort in either direction", () => {
     expect(readView("sort=rating").sort).toEqual({ key: "rating", descending: false });
     expect(readView("sort=-rating").sort).toEqual({ key: "rating", descending: true });
@@ -101,6 +139,18 @@ describe("writeView", () => {
     expect(writeView(viewWith(between(null, 6)))).toBe("rating=..6");
   });
 
+  it("escapes what would otherwise read as a separator or a not", () => {
+    expect(writeView(viewWith(artist("Tyler, The Creator", "!!!", "AC\\DC")))).toBe(
+      "artist=Tyler%5C,%20The%20Creator,%5C!!!,AC%5C%5CDC",
+    );
+    expect(writeView(viewWith({ ...artist("!!!"), negated: true }))).toBe("artist=!%5C!!!");
+  });
+
+  it("writes none as an empty recommender", () => {
+    expect(writeView(viewWith(recommender("Mom", "")))).toBe("recommender=Mom,");
+    expect(writeView(viewWith({ ...recommender(""), negated: true }))).toBe("recommender=!");
+  });
+
   it("writes nothing for no chips and the default sort", () => {
     expect(writeView({ chips: [], sort: defaultSort })).toBe("");
   });
@@ -122,6 +172,13 @@ describe("writeView", () => {
     "sort=-rating",
     "sort=reviewed",
     "rating=9&sort=rating",
+    "artist=Nas,Tyler%5C,%20The%20Creator",
+    "artist=!%5C!!!",
+    "recommender=",
+    "recommender=!A%20friend,",
+    "sort=artist",
+    "sort=-recommender",
+    "recommender=Mom&artist=Nas&sort=-artist",
   ])(
     "round-trips %s",
     (query) => {
@@ -149,6 +206,10 @@ describe("chipLabel", () => {
     [between(7, null), "Rating is ≥ 7"],
     [between(null, 6, true), "Rating is not ≤ 6"],
     [between(4, 6), "Rating is 4–6"],
+    [artist("Nas"), "Artist is Nas"],
+    [{ ...artist("Nas", "Radiohead"), negated: true }, "Artist is not Nas or Radiohead"],
+    [recommender("Mom", "Dad", ""), "Recommender is Mom, Dad or none"],
+    [{ ...recommender(""), negated: true }, "Recommender is not none"],
   ])("names %j as %s", (chip, label) => {
     expect(chipLabel(chip)).toBe(label);
   });
@@ -159,17 +220,30 @@ describe("sortBy", () => {
     expect(sortBy("rating")).toEqual({ key: "rating", descending: true });
     expect(sortBy("reviewed")).toEqual({ key: "reviewed", descending: true });
   });
+
+  it("starts names at A", () => {
+    expect(sortBy("artist")).toEqual({ key: "artist", descending: false });
+    expect(sortBy("recommender")).toEqual({ key: "recommender", descending: false });
+  });
 });
 
 describe("rowDetail", () => {
-  const review = { rating: 9, dateReviewed: "2026-01-03" } as Review;
+  const review = { rating: 9, dateReviewed: "2026-01-03", recommender: "A friend" } as Review;
 
   it("shows the date reviewed when sorting by it, either way", () => {
     expect(rowDetail(review, defaultSort)).toBe("Sat · 3 Jan 2026");
     expect(rowDetail(review, { key: "reviewed", descending: false })).toBe("Sat · 3 Jan 2026");
   });
 
-  it("adds nothing for the rating, which every row already shows", () => {
+  it("adds nothing for the rating or artist, which every row already shows", () => {
     expect(rowDetail(review, { key: "rating", descending: true })).toBeUndefined();
+    expect(rowDetail(review, { key: "artist", descending: false })).toBeUndefined();
+  });
+
+  it("shows the recommender when sorting by it, or that there wasn't one", () => {
+    expect(rowDetail(review, { key: "recommender", descending: false })).toBe("A friend");
+    expect(rowDetail({ ...review, recommender: "" }, { key: "recommender", descending: false })).toBe(
+      "No recommender",
+    );
   });
 });
