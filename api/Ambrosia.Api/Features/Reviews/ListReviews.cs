@@ -101,6 +101,11 @@ internal sealed record RatingFilter(bool Excluding, IReadOnlyList<int> Ratings)
 /// A Type is the one a row shows, "Mixtape" rather than MusicBrainz's
 /// "Mixtape/Street", and exact like the rest. A Project with no type has no
 /// value to list, so "is not" keeps it.
+///
+/// A Title is the exception: one value, matched as part of the title and
+/// ignoring case, because a reviewer remembers a name in part and picks a
+/// title from nowhere. Written the same way, escapes and all, so the browser
+/// has one rule to write and the list one to read.
 /// </summary>
 internal sealed record TextFilter(bool Excluding, IReadOnlyList<string> Values)
 {
@@ -135,6 +140,55 @@ internal sealed record TextFilter(bool Excluding, IReadOnlyList<string> Values)
     }
 }
 
+/// <summary>
+/// One end of a range or both, each end in it: a release year
+/// (<c>1990..1999</c>) or a date reviewed (<c>2026-01-01..2026-03-31</c>).
+/// Either end may be left open (<c>1990..</c>, <c>..1999</c>), not both. There
+/// is no "is not": outside a range is two ranges, and no chip is two ranges.
+///
+/// A year is four digits and a date is <c>YYYY-MM-DD</c>, a whole day, because
+/// that is how the URL writes them and anything else is a mistake to report.
+/// </summary>
+internal sealed record Range<T>(T? From, T? To)
+    where T : struct, IComparable<T>
+{
+    public static Range<T>? Parse(string value, Func<string, T?> parseEnd)
+    {
+        var bounds = value.Split("..");
+
+        if (bounds.Length != 2 || (bounds[0].Length == 0 && bounds[1].Length == 0))
+        {
+            return null;
+        }
+
+        var from = bounds[0].Length == 0 ? null : parseEnd(bounds[0]);
+        var to = bounds[1].Length == 0 ? null : parseEnd(bounds[1]);
+
+        var malformed = (bounds[0].Length > 0 && from is null)
+            || (bounds[1].Length > 0 && to is null)
+            || (from is not null && to is not null && from.Value.CompareTo(to.Value) > 0);
+
+        return malformed ? null : new Range<T>(from, to);
+    }
+}
+
+internal static class Ranges
+{
+    public static Range<int>? Years(string value) => Range<int>.Parse(value, Year);
+
+    public static Range<DateOnly>? Dates(string value) => Range<DateOnly>.Parse(value, Date);
+
+    private static int? Year(string value) =>
+        value.Length == 4 && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var year)
+            ? year
+            : null;
+
+    private static DateOnly? Date(string value) =>
+        DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            ? date
+            : null;
+}
+
 internal enum SortKey
 {
     Reviewed,
@@ -142,6 +196,8 @@ internal enum SortKey
     Artist,
     Recommender,
     Type,
+    Title,
+    Released,
 }
 
 /// <summary>
@@ -169,6 +225,8 @@ internal sealed record Sort(SortKey Key, bool Descending)
             "artist" => SortKey.Artist,
             "recommender" => SortKey.Recommender,
             "type" => SortKey.Type,
+            "title" => SortKey.Title,
+            "released" => SortKey.Released,
             _ => null,
         };
 
@@ -191,7 +249,7 @@ public sealed class ListReviewsValidator : AbstractValidator<ListReviews>
         {
             foreach (var (name, values) in parameters)
             {
-                if (name is not ("rating" or "artist" or "recommender" or "type" or "sort"))
+                if (name is not ("rating" or "artist" or "recommender" or "type" or "title" or "released" or "reviewed" or "sort"))
                 {
                     context.AddFailure(name, $"'{name}' is not something the list can be filtered or sorted by.");
                 }
@@ -223,11 +281,29 @@ public sealed class ListReviewsValidator : AbstractValidator<ListReviews>
                         name,
                         $"'{values[0]}' is not a type filter. Use types separated by commas, with ! for \"is not\" and \\ before a comma, ! or \\ in a type.");
                 }
+                else if (name == "title" && TextFilter.Parse(values[0], emptyAllowed: false) is not { Values.Count: 1 })
+                {
+                    context.AddFailure(
+                        name,
+                        $"'{values[0]}' is not a title filter. Use part of a title, with ! for \"is not\" and \\ before a comma, ! or \\ in it.");
+                }
+                else if (name == "released" && Ranges.Years(values[0]) is null)
+                {
+                    context.AddFailure(
+                        name,
+                        $"'{values[0]}' is not a release year filter. Use four-digit years as 1990.., ..1999 or 1990..1999.");
+                }
+                else if (name == "reviewed" && Ranges.Dates(values[0]) is null)
+                {
+                    context.AddFailure(
+                        name,
+                        $"'{values[0]}' is not a date reviewed filter. Use YYYY-MM-DD dates as 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31.");
+                }
                 else if (name == "sort" && Sort.Parse(values[0]) is null)
                 {
                     context.AddFailure(
                         name,
-                        $"'{values[0]}' is not a sort. Use reviewed, rating, artist, recommender or type, with - for descending.");
+                        $"'{values[0]}' is not a sort. Use reviewed, rating, artist, recommender, type, title or released, with - for descending.");
                 }
             }
         });
@@ -242,6 +318,9 @@ internal sealed class ReviewsForUser : Specification<Review>
         TextFilter? artist,
         TextFilter? recommender,
         TextFilter? type,
+        TextFilter? title,
+        Range<int>? released,
+        Range<DateOnly>? reviewed,
         Sort sort)
     {
         Query.Where(r => r.UserId == userId);
@@ -287,6 +366,47 @@ internal sealed class ReviewsForUser : Specification<Review>
             Query.Where(DisplayType.Of((Review r) => r.Project, displayed => !type.Values.Contains(displayed!)));
         }
 
+        // Part of the title, ignoring case. Contains rather than LIKE, so a "%"
+        // or "_" in what was typed is itself and not a wildcard.
+        if (title is { Excluding: false })
+        {
+            var part = title.Values[0].ToLower();
+            Query.Where(r => r.Project.Title.ToLower().Contains(part));
+        }
+        else if (title is { Excluding: true })
+        {
+            var part = title.Values[0].ToLower();
+            Query.Where(r => !r.Project.Title.ToLower().Contains(part));
+        }
+
+        // A release date is partial text ("1994", "1994-09", "1994-09-13"), so
+        // the year is its first four characters, compared as text: four digits
+        // order the same either way. A Project with no date has no year in any
+        // range.
+        if (released?.From is { } fromYear)
+        {
+            var from = fromYear.ToString("D4", CultureInfo.InvariantCulture);
+            Query.Where(r => r.Project.FirstReleaseDate != null
+                && string.Compare(r.Project.FirstReleaseDate.Substring(0, 4), from) >= 0);
+        }
+
+        if (released?.To is { } toYear)
+        {
+            var to = toYear.ToString("D4", CultureInfo.InvariantCulture);
+            Query.Where(r => r.Project.FirstReleaseDate != null
+                && string.Compare(r.Project.FirstReleaseDate.Substring(0, 4), to) <= 0);
+        }
+
+        if (reviewed?.From is { } fromDate)
+        {
+            Query.Where(r => r.DateReviewed >= fromDate);
+        }
+
+        if (reviewed?.To is { } toDate)
+        {
+            Query.Where(r => r.DateReviewed <= toDate);
+        }
+
         // The list screen shows artist, title and year on every row, so the
         // Project comes with the Review rather than in a request per row.
         Query.Include(r => r.Project);
@@ -330,6 +450,23 @@ internal sealed class ReviewsForUser : Specification<Review>
             case { Key: SortKey.Type, Descending: false }:
                 Query.OrderBy(TypeKey).ThenByDescending(r => r.DateReviewed);
                 break;
+            case { Key: SortKey.Title, Descending: true }:
+                Query.OrderByDescending(r => r.Project.Title.ToLower()).ThenByDescending(r => r.DateReviewed);
+                break;
+            case { Key: SortKey.Title, Descending: false }:
+                Query.OrderBy(r => r.Project.Title.ToLower()).ThenByDescending(r => r.DateReviewed);
+                break;
+
+            // Release dates are partial text in one shape, so text order is
+            // date order, and a year alone sorts before any day within it.
+            case { Key: SortKey.Released, Descending: true }:
+                Query.OrderByDescending(r => r.Project.FirstReleaseDate ?? string.Empty)
+                    .ThenByDescending(r => r.DateReviewed);
+                break;
+            case { Key: SortKey.Released, Descending: false }:
+                Query.OrderBy(r => r.Project.FirstReleaseDate ?? string.Empty)
+                    .ThenByDescending(r => r.DateReviewed);
+                break;
         }
 
         Query.AsNoTracking();
@@ -360,11 +497,20 @@ public sealed class ListReviewsHandler(IReviewRepository reviews, AmbrosiaOption
         var type = request.Parameters.TryGetValue("type", out var types)
             ? TextFilter.Parse(types[0], emptyAllowed: false)
             : null;
+        var title = request.Parameters.TryGetValue("title", out var titles)
+            ? TextFilter.Parse(titles[0], emptyAllowed: false)
+            : null;
+        var released = request.Parameters.TryGetValue("released", out var years)
+            ? Ranges.Years(years[0])
+            : null;
+        var reviewed = request.Parameters.TryGetValue("reviewed", out var dates)
+            ? Ranges.Dates(dates[0])
+            : null;
         var sort = request.Parameters.TryGetValue("sort", out var sorts)
             ? Sort.Parse(sorts[0])!
             : Sort.Default;
 
-        var found = await reviews.ListAsync(new ReviewsForUser(options.UserId, rating, artist, recommender, type, sort), cancellationToken);
+        var found = await reviews.ListAsync(new ReviewsForUser(options.UserId, rating, artist, recommender, type, title, released, reviewed, sort), cancellationToken);
 
         return found.Select(review => ReviewResponse.From(review)).ToArray();
     }

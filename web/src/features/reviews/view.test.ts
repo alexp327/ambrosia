@@ -10,22 +10,28 @@ import {
   writeView,
   type Chip,
   type ListView,
+  type RatingChip,
+  type TextChip,
 } from "./view";
 
-const exactly = (...values: number[]): Chip => ({
+const exactly = (...values: number[]): RatingChip => ({
   field: "rating",
   negated: false,
   condition: { kind: "values", values },
 });
-const between = (from: number | null, to: number | null, negated = false): Chip => ({
+const between = (from: number | null, to: number | null, negated = false): RatingChip => ({
   field: "rating",
   negated,
   condition: { kind: "range", from, to },
 });
 
-const artist = (...values: string[]): Chip => ({ field: "artist", negated: false, values });
-const recommender = (...values: string[]): Chip => ({ field: "recommender", negated: false, values });
-const type = (...values: string[]): Chip => ({ field: "type", negated: false, values });
+const artist = (...values: string[]): TextChip => ({ field: "artist", negated: false, values });
+const recommender = (...values: string[]): TextChip => ({ field: "recommender", negated: false, values });
+const type = (...values: string[]): TextChip => ({ field: "type", negated: false, values });
+
+const title = (text: string, negated = false): Chip => ({ field: "title", negated, text });
+const released = (from: number | null, to: number | null): Chip => ({ field: "released", from, to });
+const reviewed = (from: string | null, to: string | null): Chip => ({ field: "reviewed", from, to });
 
 const viewWith = (chip: Chip): ListView => ({ chips: [chip], sort: defaultSort });
 
@@ -125,6 +131,46 @@ describe("readView", () => {
     },
   );
 
+  it("reads a title as the part of it to match", () => {
+    expect(readView("title=good%20kid").chips).toEqual([title("good kid")]);
+    expect(readView("title=!ill").chips).toEqual([title("ill", true)]);
+    expect(readView("title=kid%5C,%20m").chips).toEqual([title("kid, m")]);
+    expect(readView("title=%5C!!!").chips).toEqual([title("!!!")]);
+  });
+
+  it.each(["title=", "title=!", "title=kid,m", "title=ill%5C"])("drops a title chip it can't parse: %s", (query) => {
+    expect(readView(query).chips).toEqual([]);
+  });
+
+  it("reads release years and dates reviewed as ranges", () => {
+    expect(readView("released=1990..").chips).toEqual([released(1990, null)]);
+    expect(readView("released=..1999").chips).toEqual([released(null, 1999)]);
+    expect(readView("released=1990..1999").chips).toEqual([released(1990, 1999)]);
+    expect(readView("reviewed=2026-01-01..").chips).toEqual([reviewed("2026-01-01", null)]);
+    expect(readView("reviewed=..2026-03-31").chips).toEqual([reviewed(null, "2026-03-31")]);
+    expect(readView("reviewed=2026-01-01..2026-03-31").chips).toEqual([reviewed("2026-01-01", "2026-03-31")]);
+  });
+
+  it.each([
+    "released=1995",
+    "released=..",
+    "released=95..",
+    "released=1999..1990",
+    "released=!1990..",
+    "released=1990-01-01..",
+    "released=1990..1995..2000",
+    "reviewed=2026-01-01",
+    "reviewed=..",
+    "reviewed=2026-13-01..",
+    "reviewed=2026-02-30..",
+    "reviewed=..2026-1-1",
+    "reviewed=2026-03-01..2026-02-01",
+    "reviewed=!2026-01-01..",
+    "reviewed=2026..",
+  ])("drops a range chip it can't parse: %s", (query) => {
+    expect(readView(query).chips).toEqual([]);
+  });
+
   it("reads a sort in either direction", () => {
     expect(readView("sort=rating").sort).toEqual({ key: "rating", descending: false });
     expect(readView("sort=-rating").sort).toEqual({ key: "rating", descending: true });
@@ -219,6 +265,13 @@ describe("writeView", () => {
     "~rating=9,10",
     "~artist=!Nas&rating=4..6",
     "rating=9&~recommender=&sort=rating",
+    "title=good%20kid&sort=title",
+    "title=!kid%5C,%20m",
+    "title=%5C!!!",
+    "released=1990..&sort=-released",
+    "~released=..1999",
+    "released=1990..1999&reviewed=2026-01-01..2026-03-31",
+    "~reviewed=..2026-03-31&sort=released",
   ])(
     "round-trips %s",
     (query) => {
@@ -259,6 +312,16 @@ describe("chipLabel", () => {
     [{ ...recommender(""), negated: true }, "Recommender is not none"],
     [type("Album", "EP"), "Type is Album or EP"],
     [{ ...type("Single"), negated: true }, "Type is not Single"],
+    [title("kid"), "Title contains kid"],
+    [title("kid", true), "Title does not contain kid"],
+    [released(1990, null), "Release year is ≥ 1990"],
+    [released(null, 1999), "Release year is ≤ 1999"],
+    [released(1990, 1999), "Release year is 1990–1999"],
+    [released(2004, 2004), "Release year is 2004"],
+    [reviewed("2026-01-03", null), "Date reviewed is ≥ 3 Jan 2026"],
+    [reviewed(null, "2026-03-31"), "Date reviewed is ≤ 31 Mar 2026"],
+    [reviewed("2026-01-03", "2026-03-31"), "Date reviewed is 3 Jan 2026–31 Mar 2026"],
+    [reviewed("2026-01-03", "2026-01-03"), "Date reviewed is 3 Jan 2026"],
   ])("names %j as %s", (chip, label) => {
     expect(chipLabel(chip)).toBe(label);
   });
@@ -274,6 +337,11 @@ describe("sortBy", () => {
     expect(sortBy("artist")).toEqual({ key: "artist", descending: false });
     expect(sortBy("recommender")).toEqual({ key: "recommender", descending: false });
     expect(sortBy("type")).toEqual({ key: "type", descending: false });
+    expect(sortBy("title")).toEqual({ key: "title", descending: false });
+  });
+
+  it("starts release dates at the newest", () => {
+    expect(sortBy("released")).toEqual({ key: "released", descending: true });
   });
 });
 
@@ -303,5 +371,18 @@ describe("rowDetail", () => {
     expect(rowDetail({ ...typed, project: { type: null } } as Review, { key: "type", descending: true })).toBe(
       "No type",
     );
+  });
+
+  it("adds nothing for the title, which every row already shows", () => {
+    expect(rowDetail(review, { key: "title", descending: false })).toBeUndefined();
+  });
+
+  it("shows a release date more precise than the row's year, or that there isn't one", () => {
+    const dated = (firstReleaseDate: string | null) => ({ ...review, project: { firstReleaseDate } }) as Review;
+    const byRelease = { key: "released", descending: true } as const;
+    expect(rowDetail(dated("1994-09-13"), byRelease)).toBe("13 Sep 1994");
+    expect(rowDetail(dated("1994-09"), byRelease)).toBe("Sep 1994");
+    expect(rowDetail(dated("1994"), byRelease)).toBeUndefined();
+    expect(rowDetail(dated(null), byRelease)).toBe("No release date");
   });
 });

@@ -194,7 +194,13 @@ export interface operations {
                 recommender?: string;
                 /** @description Exact display types (Mixtape, not Mixtape/Street), comma-separated; a leading ! means "is not". \ escapes a comma, ! or \ in a type. */
                 type?: string;
-                /** @description One key, reviewed, rating, artist, recommender or type, ascending; a leading - means descending. Defaults to -reviewed. */
+                /** @description Part of the title, ignoring case; a leading ! means "is not". \ escapes a comma, ! or \ in it. */
+                title?: string;
+                /** @description A range of first-release years, each end included: 1990.., ..1999 or 1990..1999. */
+                released?: string;
+                /** @description A range of dates reviewed, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. */
+                reviewed?: string;
+                /** @description One key, reviewed, rating, artist, recommender, type, title or released, ascending; a leading - means descending. Defaults to -reviewed. */
                 sort?: string;
             };
             header?: never;

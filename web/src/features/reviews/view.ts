@@ -1,5 +1,6 @@
 import type { Review } from "../../lib/api";
-import { linerNoteDate } from "./date";
+import { fromIsoDate, linerNoteDate, shortDate, toIsoDate } from "./date";
+import { releaseDate } from "./format";
 
 /**
  * The Reviews list's view — its filter chips and its sort — read from and
@@ -15,8 +16,11 @@ import { linerNoteDate } from "./date";
  * `4..6`), with a leading `!` for "is not". Artist, Recommender and Type are
  * exact values separated by commas, with the same `!`; a backslash escapes a
  * comma, a `!` or a backslash inside a name ("Tyler\, The Creator"), and an
- * empty Recommender is "none". A Type is the one a row shows ("Mixtape"). A
- * chip switched off keeps its place in the URL with a `~` before its field
+ * empty Recommender is "none". A Type is the one a row shows ("Mixtape").
+ * Title is one piece of text to find in the title, escaped the same way.
+ * Release year and date reviewed are ranges, with no `!`: `1990..`,
+ * `..1999` and `1990..1999` for years, and the same with `YYYY-MM-DD` dates
+ * for the date reviewed. A chip switched off keeps its place in the URL with a `~` before its field
  * (`~rating=9`), so a reload keeps it, but it is never sent to the API. The
  * sort is one key, ascending, or descending with a leading `-`
  * (`sort=-rating`); the default, newest reviewed first, is left out of the URL.
@@ -37,9 +41,18 @@ export type RatingChip = Switchable & { field: "rating"; negated: boolean; condi
 /** Matched exactly as stored. An empty Recommender is "none". */
 export type TextChip = Switchable & { field: TextField; negated: boolean; values: string[] };
 
-export type Chip = RatingChip | TextChip;
+/** Part of the title, ignoring case. */
+export type TitleChip = Switchable & { field: "title"; negated: boolean; text: string };
 
-export type SortKey = "reviewed" | "rating" | "artist" | "recommender" | "type";
+/** Whole years; an open end runs on forever, and at least one end is set. */
+export type ReleasedChip = Switchable & { field: "released"; from: number | null; to: number | null };
+
+/** Whole days, as `YYYY-MM-DD`; an open end runs on forever, and at least one end is set. */
+export type ReviewedChip = Switchable & { field: "reviewed"; from: string | null; to: string | null };
+
+export type Chip = RatingChip | TextChip | TitleChip | ReleasedChip | ReviewedChip;
+
+export type SortKey = "reviewed" | "rating" | "artist" | "recommender" | "type" | "title" | "released";
 
 export type Sort = { key: SortKey; descending: boolean };
 
@@ -58,6 +71,9 @@ const fieldLabels: Record<Chip["field"], string> = {
   artist: "Artist",
   recommender: "Recommender",
   type: "Type",
+  title: "Title",
+  released: "Release year",
+  reviewed: "Date reviewed",
 };
 
 export const fieldLabel = (field: Chip["field"]) => fieldLabels[field];
@@ -104,6 +120,16 @@ export const sortKeys: readonly {
     // The type's badge is on the row already; only its absence needs saying.
     detail: (review) => (review.project.type === null ? "No type" : undefined),
   },
+  { key: "title", label: "Title", descending: "Z to A", ascending: "A to Z", startsAscending: true },
+  {
+    key: "released",
+    label: "Release date",
+    descending: "Newest first",
+    ascending: "Oldest first",
+    // The row shows the year; only a more precise date, or none, adds anything.
+    detail: (review) =>
+      review.project.firstReleaseDate === null ? "No release date" : releaseDate(review.project.firstReleaseDate),
+  },
 ];
 
 export const defaultSort: Sort = { key: "reviewed", descending: true };
@@ -135,7 +161,13 @@ export function readView(query: string | URLSearchParams): ListView {
         ? readRating(value)
         : name === "artist" || name === "recommender" || name === "type"
           ? readText(name, value)
-          : null;
+          : name === "title"
+            ? readTitle(value)
+            : name === "released"
+              ? readRange(name, value, readYear)
+              : name === "reviewed"
+                ? readRange(name, value, readDate)
+                : null;
     if (chip !== null) chips.push(off ? { ...chip, off } : chip);
   }
 
@@ -174,13 +206,27 @@ export function activeChips(view: ListView): Chip[] {
   return view.chips.filter((chip) => !chip.off);
 }
 
-/** The chip as a reviewer reads it: "Rating is not 4–6", "Recommender is Mom or none". */
+/**
+ * The chip as a reviewer reads it: "Rating is not 4–6", "Recommender is Mom or
+ * none", "Title contains kid".
+ */
 export function chipLabel(chip: Chip): string {
-  const described =
-    chip.field === "rating"
-      ? describe(chip.condition)
-      : anyOf(chip.values.map((value) => (value === none ? noneLabel : value)));
-  return `${fieldLabel(chip.field)} ${chip.negated ? "is not" : "is"} ${described}`;
+  const label = fieldLabel(chip.field);
+  switch (chip.field) {
+    case "title":
+      return `${label} ${chip.negated ? "does not contain" : "contains"} ${chip.text}`;
+    case "released":
+      return `${label} is ${describeRange(chip.from, chip.to)}`;
+    case "reviewed":
+      return `${label} is ${describeRange(
+        chip.from === null ? null : shortDate(chip.from),
+        chip.to === null ? null : shortDate(chip.to),
+      )}`;
+    case "rating":
+      return `${label} ${chip.negated ? "is not" : "is"} ${describe(chip.condition)}`;
+    default:
+      return `${label} ${chip.negated ? "is not" : "is"} ${anyOf(chip.values.map((value) => (value === none ? noneLabel : value)))}`;
+  }
 }
 
 function anyOf(values: readonly (string | number)[]): string {
@@ -189,10 +235,14 @@ function anyOf(values: readonly (string | number)[]): string {
 
 function describe(condition: RatingCondition): string {
   if (condition.kind === "values") return anyOf(condition.values);
-  const { from, to } = condition;
+  return describeRange(condition.from, condition.to);
+}
+
+/** A range with both ends the same is that one value. */
+function describeRange(from: string | number | null, to: string | number | null): string {
   if (to === null) return `≥ ${from}`;
   if (from === null) return `≤ ${to}`;
-  return `${from}–${to}`;
+  return from === to ? `${from}` : `${from}–${to}`;
 }
 
 function readRating(value: string): Chip | null {
@@ -224,6 +274,21 @@ function readRating(value: string): Chip | null {
  * only a Recommender may be empty.
  */
 function readText(field: TextField, value: string): Chip | null {
+  const read = readValues(value);
+  if (read === null) return null;
+  const { negated, values } = read;
+  if (field !== "recommender" && values.includes("")) return null;
+  return { field, negated, values };
+}
+
+/** Written as a text chip is, but always exactly one piece of text. */
+function readTitle(value: string): Chip | null {
+  const read = readValues(value);
+  if (read === null || read.values.length !== 1 || read.values[0] === "") return null;
+  return { field: "title", negated: read.negated, text: read.values[0] };
+}
+
+function readValues(value: string): { negated: boolean; values: string[] } | null {
   const negated = value.startsWith("!");
   const values: string[] = [];
   let current = "";
@@ -244,8 +309,36 @@ function readText(field: TextField, value: string): Chip | null {
   }
   values.push(current);
 
-  if (field !== "recommender" && values.includes("")) return null;
-  return { field, negated, values };
+  return { negated, values };
+}
+
+/** The API's own rule: one end or both, never reversed, and no "is not". */
+function readRange<T extends string | number>(
+  field: "released" | "reviewed",
+  value: string,
+  readEnd: (text: string) => T | null,
+): Chip | null {
+  const bounds = value.split("..");
+  if (bounds.length !== 2) return null;
+  const [fromText, toText] = bounds;
+  const from = fromText === "" ? null : readEnd(fromText);
+  const to = toText === "" ? null : readEnd(toText);
+  const malformed =
+    (fromText !== "" && from === null) ||
+    (toText !== "" && to === null) ||
+    (from === null && to === null) ||
+    (from !== null && to !== null && from > to);
+  return malformed ? null : ({ field, from, to } as Chip);
+}
+
+/** Four digits, as the API takes them. */
+function readYear(text: string): number | null {
+  return /^\d{4}$/.test(text) ? Number(text) : null;
+}
+
+/** `YYYY-MM-DD`, and a day the calendar has: a 30 February is refused, not rolled over. */
+function readDate(text: string): string | null {
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) && toIsoDate(fromIsoDate(text)) === text ? text : null;
 }
 
 function readSort(value: string): Sort | null {
@@ -263,16 +356,21 @@ function readOne(text: string): number | null {
 }
 
 function writeChip(chip: Chip): string {
-  if (chip.field !== "rating") {
-    // Only the first name's leading `!` could be read as "is not", but
-    // escaping every name's keeps the rule the same for each.
-    const body = chip.values.map((value) => value.replace(/[\\,]/g, "\\$&").replace(/^!/, "\\!")).join(",");
-    return `${chip.negated ? "!" : ""}${body}`;
-  }
+  if (chip.field === "released" || chip.field === "reviewed") return `${chip.from ?? ""}..${chip.to ?? ""}`;
+  if (chip.field === "title") return `${chip.negated ? "!" : ""}${escape(chip.text)}`;
+  if (chip.field !== "rating") return `${chip.negated ? "!" : ""}${chip.values.map(escape).join(",")}`;
   const { condition } = chip;
   const body =
     condition.kind === "values"
       ? condition.values.join(",")
       : `${condition.from ?? ""}..${condition.to ?? ""}`;
   return `${chip.negated ? "!" : ""}${body}`;
+}
+
+/**
+ * Only the first value's leading `!` could be read as "is not", but escaping
+ * every value's keeps the rule the same for each.
+ */
+function escape(value: string): string {
+  return value.replace(/[\\,]/g, "\\$&").replace(/^!/, "\\!");
 }
