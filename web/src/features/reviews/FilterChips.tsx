@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { PlusIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import { ControlSheet } from "./ControlSheet";
 import { RatingEditor } from "./RatingEditor";
 import { TextEditor } from "./TextEditor";
@@ -12,8 +14,9 @@ const fields: readonly Chip["field"][] = ["artist", "rating", "recommender"];
 /**
  * "+ Filter" and the chips it has added, in one row that scrolls sideways on a
  * phone rather than pushing the list down. A chip opens its editor when
- * tapped; its cross removes it. One chip per field, so "+ Filter" only offers
- * the fields without one.
+ * tapped; its switch turns it off without losing it, and its cross removes it.
+ * One chip per field, on or off, so "+ Filter" only offers the fields without
+ * one.
  */
 export function FilterChips({
   chips,
@@ -32,7 +35,18 @@ export function FilterChips({
   return (
     <div className="-ml-4 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 pl-4">
       {chips.map((chip) => (
-        <div key={chip.field} className="flex shrink-0 items-center rounded-full border border-border">
+        <div
+          key={chip.field}
+          className={cn(
+            "flex shrink-0 items-center rounded-full border border-border pl-2",
+            chip.off && "border-dashed text-muted-foreground",
+          )}
+        >
+          <Switch
+            checked={!chip.off}
+            onCheckedChange={(on) => replace({ ...chip, off: !on })}
+            aria-label={chipLabel(chip)}
+          />
           <EditChip chip={chip} onApply={replace} onRemove={() => remove(chip)} />
           <Button
             type="button"
@@ -88,7 +102,8 @@ function EditChip({
         field={chip.field}
         initial={chip}
         onApply={(edited) => {
-          onApply(edited);
+          // An edit changes what the chip matches, not whether it's on.
+          onApply({ ...edited, off: chip.off });
           setOpen(false);
         }}
         onRemove={() => {

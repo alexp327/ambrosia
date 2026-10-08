@@ -15,7 +15,9 @@ import { linerNoteDate } from "./date";
  * `4..6`), with a leading `!` for "is not". Artist and Recommender are exact
  * values separated by commas, with the same `!`; a backslash escapes a comma, a
  * `!` or a backslash inside a name ("Tyler\, The Creator"), and an empty
- * Recommender is "none". The sort is one key,
+ * Recommender is "none". A chip switched off keeps its place in the URL with a
+ * `~` before its field (`~rating=9`), so a reload keeps it, but it is never
+ * sent to the API. The sort is one key,
  * ascending, or descending with a leading `-` (`sort=-rating`); the default,
  * newest reviewed first, is left out of the URL.
  */
@@ -27,10 +29,13 @@ export type RatingCondition =
 
 export type TextField = "artist" | "recommender";
 
-export type RatingChip = { field: "rating"; negated: boolean; condition: RatingCondition };
+/** A chip switched off stays on screen, greyed, but doesn't filter the list. */
+type Switchable = { off?: boolean };
+
+export type RatingChip = Switchable & { field: "rating"; negated: boolean; condition: RatingCondition };
 
 /** Matched exactly as stored. An empty Recommender is "none". */
-export type TextChip = { field: TextField; negated: boolean; values: string[] };
+export type TextChip = Switchable & { field: TextField; negated: boolean; values: string[] };
 
 export type Chip = RatingChip | TextChip;
 
@@ -109,8 +114,10 @@ export function readView(query: string | URLSearchParams): ListView {
   const params = new URLSearchParams(query);
   const chips: Chip[] = [];
 
-  for (const [name, value] of params) {
-    // One chip per field: a repeat would only be refused by the API.
+  for (const [param, value] of params) {
+    const off = param.startsWith("~");
+    const name = off ? param.slice(1) : param;
+    // One chip per field, on or off: a repeat would only be refused by the API.
     if (chips.some((chip) => chip.field === name)) continue;
     const chip =
       name === "rating"
@@ -118,7 +125,7 @@ export function readView(query: string | URLSearchParams): ListView {
         : name === "artist" || name === "recommender"
           ? readText(name, value)
           : null;
-    if (chip !== null) chips.push(chip);
+    if (chip !== null) chips.push(off ? { ...chip, off } : chip);
   }
 
   const sort = params.get("sort");
@@ -138,14 +145,22 @@ export function writeView(view: ListView): string {
   const isDefault = sort.key === defaultSort.key && sort.descending === defaultSort.descending;
 
   return [
-    ...view.chips.map((chip) => `${chip.field}=${encodeURIComponent(writeChip(chip)).replaceAll("%2C", ",")}`),
+    ...view.chips.map((chip) => `${chip.off ? "~" : ""}${chip.field}=${encodeURIComponent(writeChip(chip)).replaceAll("%2C", ",")}`),
     ...(isDefault ? [] : [`sort=${sort.descending ? "-" : ""}${sort.key}`]),
   ].join("&");
 }
 
-/** What the list asks the API for. Read back from the URL, so already parsed. */
+/**
+ * What the list asks the API for: the URL's query without the chips switched
+ * off. Read back from the URL, so already parsed.
+ */
 export function apiQuery(view: ListView): string {
-  return writeView(view);
+  return writeView({ ...view, chips: activeChips(view) });
+}
+
+/** The chips switched on: the ones that narrow the list. */
+export function activeChips(view: ListView): Chip[] {
+  return view.chips.filter((chip) => !chip.off);
 }
 
 /** The chip as a reviewer reads it: "Rating is not 4–6", "Recommender is Mom or none". */

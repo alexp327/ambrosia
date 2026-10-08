@@ -127,6 +127,24 @@ describe("readView", () => {
     },
   );
 
+  it("reads a ~ before the field as a chip switched off", () => {
+    expect(readView("~rating=9,10").chips).toEqual([{ ...exactly(9, 10), off: true }]);
+    expect(readView("~artist=!Nas").chips).toEqual([{ ...artist("Nas"), negated: true, off: true }]);
+    expect(readView("%7Erecommender=").chips).toEqual([{ ...recommender(""), off: true }]);
+  });
+
+  it("keeps only the first chip for a field, whether on or off", () => {
+    expect(readView("~rating=9&rating=4").chips).toEqual([{ ...exactly(9), off: true }]);
+    expect(readView("rating=9&~rating=4").chips).toEqual([exactly(9)]);
+  });
+
+  it.each(["~rating=11", "~genre=rap", "~~rating=9", "~=9", "~sort=rating"])(
+    "drops a switched-off chip it can't parse: %s",
+    (query) => {
+      expect(readView(query).chips).toEqual([]);
+    },
+  );
+
   it("keeps only the first sort", () => {
     expect(readView("sort=rating&sort=-reviewed").sort).toEqual({ key: "rating", descending: false });
   });
@@ -179,6 +197,9 @@ describe("writeView", () => {
     "sort=artist",
     "sort=-recommender",
     "recommender=Mom&artist=Nas&sort=-artist",
+    "~rating=9,10",
+    "~artist=!Nas&rating=4..6",
+    "rating=9&~recommender=&sort=rating",
   ])(
     "round-trips %s",
     (query) => {
@@ -195,6 +216,13 @@ describe("apiQuery", () => {
   it("carries the sort, and drops one it couldn't parse", () => {
     expect(apiQuery(readView("sort=-rating"))).toBe("sort=-rating");
     expect(apiQuery(readView("rating=9&sort=genre"))).toBe("rating=9");
+  });
+
+  it("leaves out chips switched off", () => {
+    expect(apiQuery(readView("~rating=9,10"))).toBe("");
+    expect(apiQuery(readView("~artist=Nas&rating=9&~recommender=Mom&sort=-rating"))).toBe(
+      "rating=9&sort=-rating",
+    );
   });
 });
 
