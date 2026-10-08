@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { ratings, type Chip } from "./view";
+import { ratings, type RatingChip } from "./view";
 
 type Mode = "exactly" | "atLeast" | "atMost" | "between";
 
@@ -23,8 +23,8 @@ export function RatingEditor({
   onApply,
   onRemove,
 }: {
-  initial: Chip | null;
-  onApply: (chip: Chip) => void;
+  initial: RatingChip | null;
+  onApply: (chip: RatingChip) => void;
   onRemove?: () => void;
 }) {
   const [draft, setDraft] = useState(() => draftOf(initial));
@@ -132,7 +132,7 @@ type Draft = {
   range: [number, number];
 };
 
-function draftOf(chip: Chip | null): Draft {
+function draftOf(chip: RatingChip | null): Draft {
   const draft: Draft = { negated: chip?.negated ?? false, mode: "exactly", values: [], bound: 7, range: [4, 7] };
   const condition = chip?.condition;
   if (condition === undefined) return draft;
@@ -143,9 +143,9 @@ function draftOf(chip: Chip | null): Draft {
   return { ...draft, mode: "between", range: [from, to] };
 }
 
-function chipOf(draft: Draft): Chip {
+function chipOf(draft: Draft): RatingChip {
   const { negated } = draft;
-  const condition: Chip["condition"] =
+  const condition: RatingChip["condition"] =
     draft.mode === "exactly"
       ? { kind: "values", values: draft.values }
       : draft.mode === "atLeast"

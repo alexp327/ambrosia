@@ -54,9 +54,25 @@
             }
           },
           {
+            "name": "artist",
+            "in": "query",
+            "description": "Exact credited artists, comma-separated; a leading ! means \"is not\". \\ escapes a comma, ! or \\ in a name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recommender",
+            "in": "query",
+            "description": "Exact recommenders, comma-separated, an empty one meaning none; a leading ! means \"is not\". \\ escapes a comma, ! or \\ in a value.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sort",
             "in": "query",
-            "description": "One key, reviewed or rating, ascending; a leading - means descending. Defaults to -reviewed.",
+            "description": "One key, reviewed, rating, artist or recommender, ascending; a leading - means descending. Defaults to -reviewed.",
             "schema": {
               "type": "string"
             }
@@ -100,6 +116,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reviews/picker-values": {
+      "get": {
+        "tags": [
+          "Ambrosia.Api"
+        ],
+        "operationId": "ListPickerValues",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickerValuesResponse"
                 }
               }
             }
@@ -249,6 +285,27 @@
           },
           "needsReduxReview": {
             "type": "boolean"
+          }
+        }
+      },
+      "PickerValuesResponse": {
+        "required": [
+          "artists",
+          "recommenders"
+        ],
+        "type": "object",
+        "properties": {
+          "artists": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recommenders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

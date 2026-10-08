@@ -9,19 +9,21 @@ namespace Ambrosia.Api.Tests.Harness;
 /// </summary>
 public static class NewReview
 {
-    public static object Of(ProjectCandidate candidate) => Of(candidate, rating: 8);
-
-    public static object Of(ProjectCandidate candidate, int rating) => new
-    {
-        project = Project(candidate),
-        rating,
-        notes = "Everything I thought about it.",
-        highlights = "The closing track",
-        recommender = "A friend",
-        dateReviewed = "2026-03-04",
-        ownsVinyl = true,
-        needsReduxReview = true,
-    };
+    public static object Of(
+        ProjectCandidate candidate,
+        int rating = 8,
+        string recommender = "A friend",
+        string dateReviewed = "2026-03-04") => new
+        {
+            project = Project(candidate),
+            rating,
+            notes = "Everything I thought about it.",
+            highlights = "The closing track",
+            recommender,
+            dateReviewed,
+            ownsVinyl = true,
+            needsReduxReview = true,
+        };
 
     public static object Project(ProjectCandidate candidate) => new
     {

@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reviews/picker-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListPickerValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reviews/{id}": {
         parameters: {
             query?: never;
@@ -67,6 +83,10 @@ export interface components {
             dateReviewed: string;
             ownsVinyl: boolean;
             needsReduxReview: boolean;
+        };
+        PickerValuesResponse: {
+            artists: string[];
+            recommenders: string[];
         };
         ProjectCandidateResponse: {
             /** Format: uuid */
@@ -167,7 +187,11 @@ export interface operations {
             query?: {
                 /** @description Exact ratings (9,10) or a range (7.., ..6, 4..6); a leading ! means "is not". */
                 rating?: string;
-                /** @description One key, reviewed or rating, ascending; a leading - means descending. Defaults to -reviewed. */
+                /** @description Exact credited artists, comma-separated; a leading ! means "is not". \ escapes a comma, ! or \ in a name. */
+                artist?: string;
+                /** @description Exact recommenders, comma-separated, an empty one meaning none; a leading ! means "is not". \ escapes a comma, ! or \ in a value. */
+                recommender?: string;
+                /** @description One key, reviewed, rating, artist or recommender, ascending; a leading - means descending. Defaults to -reviewed. */
                 sort?: string;
             };
             header?: never;
@@ -207,6 +231,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewResponse"];
+                };
+            };
+        };
+    };
+    ListPickerValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickerValuesResponse"];
                 };
             };
         };

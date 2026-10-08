@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Ambrosia.Api.Data;
+using Ambrosia.Api.Models;
 using Ambrosia.Api.Tests.Harness;
 
 namespace Ambrosia.Api.Tests;
@@ -214,6 +215,151 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
 
         Assert.Equal(["Illmatic"], TitlesOf(reviews!));
     }
+
+    // The fixture artists are Nas (Illmatic), Chance the Rapper (Acid Rap) and
+    // Radiohead (My Iron Lung).
+    [Theory]
+    [InlineData("artist=Nas", new[] { "Illmatic" })]
+    [InlineData("artist=Nas,Radiohead", new[] { "Illmatic", "My Iron Lung" })]
+    [InlineData("artist=!Nas,Radiohead", new[] { "Acid Rap" })]
+    [InlineData("artist=nas", new string[0])]
+    [InlineData("artist=Chance", new string[0])]
+    [InlineData("artist=Nas&rating=..6", new string[0])]
+    [InlineData("artist=Nas,Radiohead&rating=..6", new[] { "My Iron Lung" })]
+    public async Task Narrow_the_list_by_the_exact_credited_artist(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    // A comma inside a name, and a "!" opening one, are escaped with a
+    // backslash (%5C) so they read as part of the name.
+    [Theory]
+    [InlineData("artist=Jay-Z", new[] { "The Blueprint" })]
+    [InlineData("artist=Tyler%5C, The Creator", new[] { "IGOR" })]
+    [InlineData("artist=Tyler", new string[0])]
+    [InlineData("artist=%5C!!!", new[] { "Myth Takes" })]
+    [InlineData("artist=Jay-Z,Tyler%5C, The Creator", new[] { "IGOR", "The Blueprint" })]
+    [InlineData("artist=!Jay-Z,%5C!!!", new[] { "IGOR", "Watch the Throne" })]
+    public async Task Match_a_collaboration_or_a_name_with_punctuation_only_as_credited(
+        string query,
+        string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await Save(client, Candidate("Jay-Z & Kanye West", "Watch the Throne"), dateReviewed: "2026-03-01");
+        await Save(client, Candidate("Jay-Z", "The Blueprint"), dateReviewed: "2026-03-02");
+        await Save(client, Candidate("Tyler, The Creator", "IGOR"), dateReviewed: "2026-03-03");
+        await Save(client, Candidate("!!!", "Myth Takes"), dateReviewed: "2026-03-04");
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    // The fixture recommenders are "new release" (Illmatic), "A friend" (Acid
+    // Rap) and none (My Iron Lung). An empty item is "none".
+    [Theory]
+    [InlineData("recommender=A friend", new[] { "Acid Rap" })]
+    [InlineData("recommender=a friend", new string[0])]
+    [InlineData("recommender=", new[] { "My Iron Lung" })]
+    [InlineData("recommender=A friend,", new[] { "Acid Rap", "My Iron Lung" })]
+    [InlineData("recommender=A friend,new release", new[] { "Illmatic", "Acid Rap" })]
+    [InlineData("recommender=!A friend", new[] { "Illmatic", "My Iron Lung" })]
+    [InlineData("recommender=!A friend,", new[] { "Illmatic" })]
+    [InlineData("recommender=!", new[] { "Illmatic", "Acid Rap" })]
+    [InlineData("recommender=!&rating=..6", new[] { "Acid Rap" })]
+    public async Task Narrow_the_list_by_recommender_as_typed(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    [Theory]
+    [InlineData("artist=", "artist")]
+    [InlineData("artist=Nas,", "artist")]
+    [InlineData("artist=!", "artist")]
+    [InlineData("artist=Nas%5C", "artist")]
+    [InlineData("artist=N%5Cas", "artist")]
+    [InlineData("artist=Nas&artist=Radiohead", "artist")]
+    [InlineData("recommender=Mom%5C", "recommender")]
+    [InlineData("recommender=Mom&recommender=Dad", "recommender")]
+    public async Task Reject_a_text_filter_it_cannot_read(string query, string parameter)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var response = await client.GetAsync($"/api/reviews?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(problem.GetProperty("errors").TryGetProperty(parameter, out _));
+    }
+
+    // Lower-case "dvsn" sorts among the Ds, "The Beatles" among the Ts. Within
+    // one artist, oldest release first whichever way the artists run. "Bob" and
+    // "bob" are one place in the order, so the more recently reviewed comes first.
+    [Theory]
+    [InlineData("sort=artist", new[] { "Xen", "Sept. 5th", "Morning After", "Carrie & Lowell", "Abbey Road" })]
+    [InlineData("sort=-artist", new[] { "Abbey Road", "Carrie & Lowell", "Sept. 5th", "Morning After", "Xen" })]
+    [InlineData("sort=recommender", new[] { "Abbey Road", "Carrie & Lowell", "Xen", "Morning After", "Sept. 5th" })]
+    [InlineData("sort=-recommender", new[] { "Morning After", "Sept. 5th", "Carrie & Lowell", "Xen", "Abbey Road" })]
+    public async Task Sort_text_without_regard_to_case_keeping_a_leading_the(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await Save(client, Candidate("dvsn", "Sept. 5th", "2016-04-01"), "Zoe", "2026-03-01");
+        await Save(client, Candidate("The Beatles", "Abbey Road", "1969-09-26"), "", "2026-03-02");
+        await Save(client, Candidate("Arca", "Xen", "2014-11-03"), "Bob", "2026-03-03");
+        await Save(client, Candidate("Sufjan Stevens", "Carrie & Lowell", "2015"), "bob", "2026-03-04");
+        await Save(client, Candidate("dvsn", "Morning After", "2016-10-28"), "zoe", "2026-03-05");
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    // A Project with no release date is the oldest of its artist's.
+    [Fact]
+    public async Task Put_an_undated_project_first_among_its_artists()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await Save(client, Candidate("Radiohead", "OK Computer", "1997-05-21"), dateReviewed: "2026-03-01");
+        await Save(client, Candidate("Radiohead", "My Iron Lung", null), dateReviewed: "2026-03-02");
+        await Save(client, Candidate("Radiohead", "Pablo Honey", "1993"), dateReviewed: "2026-03-03");
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews?sort=-artist");
+
+        Assert.Equal(["My Iron Lung", "Pablo Honey", "OK Computer"], TitlesOf(reviews!));
+    }
+
+    private static ProjectCandidate Candidate(string artist, string title, string? firstReleaseDate = "2020") => new()
+    {
+        MusicBrainzId = Guid.NewGuid(),
+        Artist = artist,
+        Title = title,
+        PrimaryType = "Album",
+        FirstReleaseDate = firstReleaseDate,
+    };
+
+    private static async Task Save(
+        HttpClient client,
+        ProjectCandidate candidate,
+        string recommender = "A friend",
+        string dateReviewed = "2026-03-04") =>
+        (await client.PostAsJsonAsync(
+            "/api/reviews",
+            NewReview.Of(candidate, recommender: recommender, dateReviewed: dateReviewed)))
+        .EnsureSuccessStatusCode();
 
     private static string[] TitlesOf(JsonElement[] reviews) =>
         [.. reviews.Select(r => r.GetProperty("project").GetProperty("title").GetString()!)];

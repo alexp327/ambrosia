@@ -193,6 +193,63 @@ test("the list sorts by rating either way, and the sort survives reload", async 
   await expect(page).toHaveURL(/\/$/);
 });
 
+/** Adds an Artist or Recommender chip through "+ Filter", picking from what was entered. */
+const addTextChip = async (page: Page, field: string, values: string[]) => {
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await chipEditor(page).getByRole("button", { name: field }).click();
+  for (const value of values) {
+    await chipEditor(page).getByLabel(`${field}s`).getByRole("button", { name: value, exact: true }).click();
+  }
+  await chipEditor(page).getByRole("button", { name: "Apply" }).click();
+  await expect(chipEditor(page)).toBeHidden();
+};
+
+/** Waits for the fixture Reviews, top to bottom, to be in the given order, whatever else is listed. */
+const expectFixturesOrdered = async (page: Page, titles: string[]) =>
+  await expect
+    .poll(async () =>
+      (await rows(page).getByRole("heading").allTextContents()).filter((title) => titles.includes(title)),
+    )
+    .toEqual(titles);
+
+test("Artist and Recommender chips pick from what was entered, and both sort", async ({ page }) => {
+  await page.goto("/");
+
+  await addTextChip(page, "Artist", [illmatic.artist]);
+  await expect(page).toHaveURL(/\?artist=Nas$/);
+  await expect(rowFor(page, illmatic.title)).toBeVisible();
+  await expect(rowFor(page, acidRap.title)).toBeHidden();
+
+  // Flipped in place to "is not".
+  await page.getByRole("button", { name: "Artist is Nas", exact: true }).click();
+  await chipEditor(page).getByRole("radio", { name: "is not" }).click();
+  await chipEditor(page).getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/\?artist=!Nas$/);
+  await expect(rowFor(page, illmatic.title)).toBeHidden();
+  await expect(rowFor(page, acidRap.title)).toBeVisible();
+  await page.getByRole("button", { name: "Remove Artist is not Nas" }).click();
+
+  // My Iron Lung was reviewed with no recommender, Acid Rap with one. Illmatic
+  // is left out: a later journey re-reviews it, and the next project sees that.
+  await addTextChip(page, "Recommender", ["none"]);
+  await expect(page).toHaveURL(/\?recommender=$/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Recommender is none", exact: true })).toBeVisible();
+  await expect(rowFor(page, myIronLung.title)).toBeVisible();
+  await expect(rowFor(page, acidRap.title)).toBeHidden();
+  await page.getByRole("button", { name: "Remove Recommender is none" }).click();
+
+  await pickSort(page, "Artist", "A to Z");
+  await expect(page).toHaveURL(/\?sort=artist$/);
+  await expectFixturesOrdered(page, [acidRap.title, illmatic.title, myIronLung.title]);
+
+  // The recommender isn't otherwise on a row, so sorting by it shows it.
+  await pickSort(page, "Recommender", "A to Z");
+  await expect(page).toHaveURL(/\?sort=recommender$/);
+  await expectFixturesOrdered(page, [myIronLung.title, acidRap.title]);
+  await expect(rowFor(page, myIronLung.title)).toContainText("No recommender");
+});
+
 test("a Review's own screen shows its cover art", async ({ page }) => {
   await page.goto("/");
 

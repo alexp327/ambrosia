@@ -52,7 +52,10 @@ public sealed class PostgresFixture : IAsyncLifetime
             await command.ExecuteNonQueryAsync();
         }
 
-        return new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name }
+        // Unpooled: every database is a pool of its own, used by one test, and
+        // a pool's idle connections outlive it. Enough tests' worth of those
+        // exhausts the container's connections.
+        return new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name, Pooling = false }
             .ConnectionString;
     }
 }

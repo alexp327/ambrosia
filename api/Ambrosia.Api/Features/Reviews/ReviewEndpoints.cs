@@ -45,14 +45,39 @@ public static class ReviewEndpoints
                 });
                 operation.Parameters.Add(new OpenApiParameter
                 {
+                    Name = "artist",
+                    In = ParameterLocation.Query,
+                    Description = "Exact credited artists, comma-separated; a leading ! means \"is not\". \\ escapes a comma, ! or \\ in a name.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                });
+                operation.Parameters.Add(new OpenApiParameter
+                {
+                    Name = "recommender",
+                    In = ParameterLocation.Query,
+                    Description = "Exact recommenders, comma-separated, an empty one meaning none; a leading ! means \"is not\". \\ escapes a comma, ! or \\ in a value.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                });
+                operation.Parameters.Add(new OpenApiParameter
+                {
                     Name = "sort",
                     In = ParameterLocation.Query,
-                    Description = "One key, reviewed or rating, ascending; a leading - means descending. Defaults to -reviewed.",
+                    Description = "One key, reviewed, rating, artist or recommender, ascending; a leading - means descending. Defaults to -reviewed.",
                     Schema = new OpenApiSchema { Type = JsonSchemaType.String },
                 });
 
                 return Task.CompletedTask;
             });
+
+        app.MapGet("/api/reviews/picker-values", async (
+                IDispatcher dispatcher,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await dispatcher.SendAsync(new ListPickerValues(), cancellationToken);
+
+                return result.ToHttp(values => Results.Ok(values));
+            })
+            .WithName("ListPickerValues")
+            .Produces<PickerValuesResponse>();
 
         app.MapGet("/api/reviews/{id:guid}", async (
                 Guid id,
