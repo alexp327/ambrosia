@@ -12,14 +12,14 @@ import { linerNoteDate } from "./date";
  * than the API refusing the whole request.
  *
  * Rating is written as exact values (`9,10`) or a range (`7..`, `..6`,
- * `4..6`), with a leading `!` for "is not". Artist and Recommender are exact
- * values separated by commas, with the same `!`; a backslash escapes a comma, a
- * `!` or a backslash inside a name ("Tyler\, The Creator"), and an empty
- * Recommender is "none". A chip switched off keeps its place in the URL with a
- * `~` before its field (`~rating=9`), so a reload keeps it, but it is never
- * sent to the API. The sort is one key,
- * ascending, or descending with a leading `-` (`sort=-rating`); the default,
- * newest reviewed first, is left out of the URL.
+ * `4..6`), with a leading `!` for "is not". Artist, Recommender and Type are
+ * exact values separated by commas, with the same `!`; a backslash escapes a
+ * comma, a `!` or a backslash inside a name ("Tyler\, The Creator"), and an
+ * empty Recommender is "none". A Type is the one a row shows ("Mixtape"). A
+ * chip switched off keeps its place in the URL with a `~` before its field
+ * (`~rating=9`), so a reload keeps it, but it is never sent to the API. The
+ * sort is one key, ascending, or descending with a leading `-`
+ * (`sort=-rating`); the default, newest reviewed first, is left out of the URL.
  */
 
 export type RatingCondition =
@@ -27,7 +27,7 @@ export type RatingCondition =
   /** An open end runs to the edge of the scale; at least one end is set. */
   | { kind: "range"; from: number | null; to: number | null };
 
-export type TextField = "artist" | "recommender";
+export type TextField = "artist" | "recommender" | "type";
 
 /** A chip switched off stays on screen, greyed, but doesn't filter the list. */
 type Switchable = { off?: boolean };
@@ -39,7 +39,7 @@ export type TextChip = Switchable & { field: TextField; negated: boolean; values
 
 export type Chip = RatingChip | TextChip;
 
-export type SortKey = "reviewed" | "rating" | "artist" | "recommender";
+export type SortKey = "reviewed" | "rating" | "artist" | "recommender" | "type";
 
 export type Sort = { key: SortKey; descending: boolean };
 
@@ -57,6 +57,7 @@ const fieldLabels: Record<Chip["field"], string> = {
   rating: "Rating",
   artist: "Artist",
   recommender: "Recommender",
+  type: "Type",
 };
 
 export const fieldLabel = (field: Chip["field"]) => fieldLabels[field];
@@ -65,8 +66,9 @@ export const fieldLabel = (field: Chip["field"]) => fieldLabels[field];
  * Every key the list can be sorted by, in the order the sort control offers
  * them, with each direction named the way a reviewer thinks of it. `detail`
  * is what a row adds when sorted by a key it doesn't already show, so the
- * order makes sense; a key without one is already on every row. A key starts
- * at its top end — newest, highest — except names, which start at A.
+ * order makes sense; a key without one, or a row it gives nothing for, already
+ * shows it. A key starts at its top end — newest, highest — except names,
+ * which start at A.
  */
 export const sortKeys: readonly {
   key: SortKey;
@@ -74,7 +76,7 @@ export const sortKeys: readonly {
   descending: string;
   ascending: string;
   startsAscending?: boolean;
-  detail?: (review: Review) => string;
+  detail?: (review: Review) => string | undefined;
 }[] = [
   {
     key: "reviewed",
@@ -92,6 +94,15 @@ export const sortKeys: readonly {
     ascending: "A to Z",
     startsAscending: true,
     detail: (review) => (review.recommender === none ? "No recommender" : review.recommender),
+  },
+  {
+    key: "type",
+    label: "Type",
+    descending: "Z to A",
+    ascending: "A to Z",
+    startsAscending: true,
+    // The type's badge is on the row already; only its absence needs saying.
+    detail: (review) => (review.project.type === null ? "No type" : undefined),
   },
 ];
 
@@ -122,7 +133,7 @@ export function readView(query: string | URLSearchParams): ListView {
     const chip =
       name === "rating"
         ? readRating(value)
-        : name === "artist" || name === "recommender"
+        : name === "artist" || name === "recommender" || name === "type"
           ? readText(name, value)
           : null;
     if (chip !== null) chips.push(off ? { ...chip, off } : chip);
@@ -233,7 +244,7 @@ function readText(field: TextField, value: string): Chip | null {
   }
   values.push(current);
 
-  if (field === "artist" && values.includes("")) return null;
+  if (field !== "recommender" && values.includes("")) return null;
   return { field, negated, values };
 }
 

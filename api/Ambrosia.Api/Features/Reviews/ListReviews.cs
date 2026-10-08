@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using System.Text;
 using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Configuration;
@@ -96,6 +97,10 @@ internal sealed record RatingFilter(bool Excluding, IReadOnlyList<int> Ratings)
 /// "!" ("!!!"), so a backslash escapes a comma, a "!" or another backslash.
 /// An empty value is the empty field, which is how a Recommender's "none" is
 /// written; an Artist is never empty, so there it is malformed.
+///
+/// A Type is the one a row shows, "Mixtape" rather than MusicBrainz's
+/// "Mixtape/Street", and exact like the rest. A Project with no type has no
+/// value to list, so "is not" keeps it.
 /// </summary>
 internal sealed record TextFilter(bool Excluding, IReadOnlyList<string> Values)
 {
@@ -136,6 +141,7 @@ internal enum SortKey
     Rating,
     Artist,
     Recommender,
+    Type,
 }
 
 /// <summary>
@@ -162,6 +168,7 @@ internal sealed record Sort(SortKey Key, bool Descending)
             "rating" => SortKey.Rating,
             "artist" => SortKey.Artist,
             "recommender" => SortKey.Recommender,
+            "type" => SortKey.Type,
             _ => null,
         };
 
@@ -184,7 +191,7 @@ public sealed class ListReviewsValidator : AbstractValidator<ListReviews>
         {
             foreach (var (name, values) in parameters)
             {
-                if (name is not ("rating" or "artist" or "recommender" or "sort"))
+                if (name is not ("rating" or "artist" or "recommender" or "type" or "sort"))
                 {
                     context.AddFailure(name, $"'{name}' is not something the list can be filtered or sorted by.");
                 }
@@ -210,11 +217,17 @@ public sealed class ListReviewsValidator : AbstractValidator<ListReviews>
                         name,
                         $"'{values[0]}' is not a recommender filter. Use values separated by commas, empty for none, with ! for \"is not\" and \\ before a comma, ! or \\ in a value.");
                 }
+                else if (name == "type" && TextFilter.Parse(values[0], emptyAllowed: false) is null)
+                {
+                    context.AddFailure(
+                        name,
+                        $"'{values[0]}' is not a type filter. Use types separated by commas, with ! for \"is not\" and \\ before a comma, ! or \\ in a type.");
+                }
                 else if (name == "sort" && Sort.Parse(values[0]) is null)
                 {
                     context.AddFailure(
                         name,
-                        $"'{values[0]}' is not a sort. Use reviewed, rating, artist or recommender, with - for descending.");
+                        $"'{values[0]}' is not a sort. Use reviewed, rating, artist, recommender or type, with - for descending.");
                 }
             }
         });
@@ -228,6 +241,7 @@ internal sealed class ReviewsForUser : Specification<Review>
         RatingFilter? rating,
         TextFilter? artist,
         TextFilter? recommender,
+        TextFilter? type,
         Sort sort)
     {
         Query.Where(r => r.UserId == userId);
@@ -259,6 +273,18 @@ internal sealed class ReviewsForUser : Specification<Review>
         else if (recommender is { Excluding: true })
         {
             Query.Where(r => !recommender.Values.Contains(r.Recommender));
+        }
+
+        // Type is derived, never stored, so the query derives it the way a row
+        // does. A Project with no type is in no list of types, so "is not"
+        // keeps it.
+        if (type is { Excluding: false })
+        {
+            Query.Where(DisplayType.Of((Review r) => r.Project, displayed => type.Values.Contains(displayed!)));
+        }
+        else if (type is { Excluding: true })
+        {
+            Query.Where(DisplayType.Of((Review r) => r.Project, displayed => !type.Values.Contains(displayed!)));
         }
 
         // The list screen shows artist, title and year on every row, so the
@@ -298,10 +324,20 @@ internal sealed class ReviewsForUser : Specification<Review>
             case { Key: SortKey.Recommender, Descending: false }:
                 Query.OrderBy(r => r.Recommender.ToLower()).ThenByDescending(r => r.DateReviewed);
                 break;
+            case { Key: SortKey.Type, Descending: true }:
+                Query.OrderByDescending(TypeKey).ThenByDescending(r => r.DateReviewed);
+                break;
+            case { Key: SortKey.Type, Descending: false }:
+                Query.OrderBy(TypeKey).ThenByDescending(r => r.DateReviewed);
+                break;
         }
 
         Query.AsNoTracking();
     }
+
+    /// <summary>No type is the empty string, so it is the lowest of all.</summary>
+    private static readonly Expression<Func<Review, object?>> TypeKey =
+        DisplayType.Of((Review r) => r.Project, displayed => (object?)(displayed ?? string.Empty).ToLower());
 }
 
 public sealed class ListReviewsHandler(IReviewRepository reviews, AmbrosiaOptions options)
@@ -321,11 +357,14 @@ public sealed class ListReviewsHandler(IReviewRepository reviews, AmbrosiaOption
         var recommender = request.Parameters.TryGetValue("recommender", out var recommenders)
             ? TextFilter.Parse(recommenders[0], emptyAllowed: true)
             : null;
+        var type = request.Parameters.TryGetValue("type", out var types)
+            ? TextFilter.Parse(types[0], emptyAllowed: false)
+            : null;
         var sort = request.Parameters.TryGetValue("sort", out var sorts)
             ? Sort.Parse(sorts[0])!
             : Sort.Default;
 
-        var found = await reviews.ListAsync(new ReviewsForUser(options.UserId, rating, artist, recommender, sort), cancellationToken);
+        var found = await reviews.ListAsync(new ReviewsForUser(options.UserId, rating, artist, recommender, type, sort), cancellationToken);
 
         return found.Select(review => ReviewResponse.From(review)).ToArray();
     }

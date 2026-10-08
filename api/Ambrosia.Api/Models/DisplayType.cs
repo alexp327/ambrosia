@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+
 namespace Ambrosia.Api.Models;
 
 /// <summary>
@@ -27,4 +29,37 @@ public static class DisplayType
         secondaryTypes.Any(type => string.Equals(type, MixtapeSecondaryType, StringComparison.OrdinalIgnoreCase))
             ? Mixtape
             : primaryType;
+
+    /// <summary>
+    /// <see cref="For"/> again, written so a database can run it: filtering
+    /// and sorting by type happen in the query (ADR-0011), and a second copy of
+    /// the rule anywhere else would let the list disagree with its own rows.
+    /// Lower-casing both sides is the query's case-insensitive comparison.
+    /// </summary>
+    private static readonly Expression<Func<Project, string?>> Rule = project =>
+        project.SecondaryTypes.Any(type => type.ToLower() == MixtapeSecondaryType.ToLower())
+            ? Mixtape
+            : project.PrimaryType;
+
+    /// <summary>
+    /// The display type of the Project <paramref name="project"/> reaches, fed
+    /// into <paramref name="then"/>, as one expression. A query is over Reviews
+    /// and the rule is about a Project, so the rule is spliced in where the
+    /// query reaches its Project rather than written out again there.
+    /// </summary>
+    public static Expression<Func<T, TResult>> Of<T, TResult>(
+        Expression<Func<T, Project>> project,
+        Expression<Func<string?, TResult>> then)
+    {
+        var type = new Substitute(Rule.Parameters[0], project.Body).Visit(Rule.Body);
+        var body = new Substitute(then.Parameters[0], type).Visit(then.Body);
+
+        return Expression.Lambda<Func<T, TResult>>(body, project.Parameters);
+    }
+
+    private sealed class Substitute(ParameterExpression parameter, Expression replacement) : ExpressionVisitor
+    {
+        protected override Expression VisitParameter(ParameterExpression node) =>
+            node == parameter ? replacement : node;
+    }
 }

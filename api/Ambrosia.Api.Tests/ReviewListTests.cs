@@ -342,6 +342,91 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         Assert.Equal(["My Iron Lung", "Pablo Honey", "OK Computer"], TitlesOf(reviews!));
     }
 
+    // Six Projects whose display types are, newest reviewed first: Single,
+    // EP, none, Mixtape (an EP classified mixtape, in lower case), Mixtape (an
+    // album classified mixtape) and Album. A Project with no type is kept by
+    // "is not", since nothing listed is its type.
+    [Theory]
+    [InlineData("type=Album", new[] { "The Blueprint" })]
+    [InlineData("type=Mixtape", new[] { "Lil Nas EP", "Coloring Book" })]
+    [InlineData("type=Album,EP", new[] { "Kid A Mnesia EP", "The Blueprint" })]
+    [InlineData("type=!Album", new[] { "Old Town Road", "Kid A Mnesia EP", "Untitled", "Lil Nas EP", "Coloring Book" })]
+    [InlineData("type=!Mixtape,Single", new[] { "Kid A Mnesia EP", "Untitled", "The Blueprint" })]
+    [InlineData("type=album", new string[0])]
+    [InlineData("type=Mixtape/Street", new string[0])]
+    [InlineData("type=Mixtape&rating=..6", new string[0])]
+    [InlineData("sort=type", new[] { "Untitled", "The Blueprint", "Kid A Mnesia EP", "Lil Nas EP", "Coloring Book", "Old Town Road" })]
+    [InlineData("sort=-type", new[] { "Old Town Road", "Lil Nas EP", "Coloring Book", "Kid A Mnesia EP", "The Blueprint", "Untitled" })]
+    [InlineData("sort=-type&type=!Single", new[] { "Lil Nas EP", "Coloring Book", "Kid A Mnesia EP", "The Blueprint", "Untitled" })]
+    public async Task Narrow_and_sort_the_list_by_the_type_a_reviewer_sees(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await SaveTyped(client);
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    // Whatever type a row shows, filtering by that type finds exactly the rows
+    // that show it, and sorting by type groups them in that order.
+    [Fact]
+    public async Task Filter_and_sort_by_type_agree_with_the_type_each_review_shows()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await SaveTyped(client);
+
+        var all = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var shown = all!.GroupBy(TypeOf).ToArray();
+
+        foreach (var group in shown.Where(group => group.Key is not null))
+        {
+            var matching = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?type={group.Key}");
+            Assert.Equal(TitlesOf([.. group]), TitlesOf(matching!));
+        }
+
+        var sorted = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews?sort=type");
+        Assert.Equal(
+            shown.Select(group => group.Key).OrderBy(type => type?.ToLowerInvariant(), StringComparer.Ordinal),
+            sorted!.Select(TypeOf).Distinct());
+    }
+
+    [Theory]
+    [InlineData("type=")]
+    [InlineData("type=!")]
+    [InlineData("type=Album,")]
+    [InlineData("type=Album%5C")]
+    [InlineData("type=Album&type=EP")]
+    public async Task Reject_a_type_filter_it_cannot_read(string query)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var response = await client.GetAsync($"/api/reviews?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(problem.GetProperty("errors").TryGetProperty("type", out _));
+    }
+
+    private static async Task SaveTyped(HttpClient client)
+    {
+        await Save(client, Typed("The Blueprint", "Album", []), dateReviewed: "2026-03-01");
+        await Save(client, Typed("Coloring Book", "Album", ["Mixtape/Street"]), dateReviewed: "2026-03-02");
+        await Save(client, Typed("Lil Nas EP", "EP", ["Live", "mixtape/street"]), dateReviewed: "2026-03-03");
+        await Save(client, Typed("Untitled", null, []), dateReviewed: "2026-03-04");
+        await Save(client, Typed("Kid A Mnesia EP", "EP", []), dateReviewed: "2026-03-05");
+        await Save(client, Typed("Old Town Road", "Single", ["Live"]), dateReviewed: "2026-03-06");
+    }
+
+    private static ProjectCandidate Typed(string title, string? primaryType, string[] secondaryTypes) =>
+        Candidate("Various", title) with { PrimaryType = primaryType, SecondaryTypes = secondaryTypes };
+
+    private static string? TypeOf(JsonElement review) =>
+        review.GetProperty("project").GetProperty("type").GetString();
+
     private static ProjectCandidate Candidate(string artist, string title, string? firstReleaseDate = "2020") => new()
     {
         MusicBrainzId = Guid.NewGuid(),

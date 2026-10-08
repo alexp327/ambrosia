@@ -59,9 +59,16 @@ public static class ReviewEndpoints
                 });
                 operation.Parameters.Add(new OpenApiParameter
                 {
+                    Name = "type",
+                    In = ParameterLocation.Query,
+                    Description = "Exact display types (Mixtape, not Mixtape/Street), comma-separated; a leading ! means \"is not\". \\ escapes a comma, ! or \\ in a type.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                });
+                operation.Parameters.Add(new OpenApiParameter
+                {
                     Name = "sort",
                     In = ParameterLocation.Query,
-                    Description = "One key, reviewed, rating, artist or recommender, ascending; a leading - means descending. Defaults to -reviewed.",
+                    Description = "One key, reviewed, rating, artist, recommender or type, ascending; a leading - means descending. Defaults to -reviewed.",
                     Schema = new OpenApiSchema { Type = JsonSchemaType.String },
                 });
 

@@ -9,7 +9,7 @@ import { TextEditor } from "./TextEditor";
 import { chipLabel, fieldLabel, type Chip } from "./view";
 
 /** Every field a chip can be added for, in the order "+ Filter" offers them. */
-const fields: readonly Chip["field"][] = ["artist", "rating", "recommender"];
+const fields: readonly Chip["field"][] = ["artist", "rating", "recommender", "type"];
 
 /**
  * "+ Filter" and the chips it has added, in one row that scrolls sideways on a
