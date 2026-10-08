@@ -8,7 +8,7 @@ import { FilterChips } from "./FilterChips";
 import { useReviews } from "./queries";
 import { ReviewRow } from "./ReviewRow";
 import { SortControl } from "./SortControl";
-import { apiQuery, readView, rowDetail, writeView, type ListView } from "./view";
+import { activeChips, apiQuery, readView, rowDetail, writeView, type ListView } from "./view";
 
 /**
  * Every Review on one page, narrowed by the chips in the URL and ordered by
@@ -36,7 +36,8 @@ export function ReviewList() {
 
   // A new history entry per change, so back steps through the views.
   const changeView = (next: ListView) => navigate({ search: writeView(next) });
-  const narrowed = view.chips.length > 0 || filter !== "";
+  const filtering = activeChips(view).length > 0;
+  const narrowed = filtering || filter !== "";
 
   if (error !== null) {
     return (
@@ -63,9 +64,12 @@ export function ReviewList() {
         placeholder="Filter by artist or title"
         aria-label="Filter by artist or title"
       />
-      <div className="mb-3 flex items-center gap-2">
+      {/* The sort on a line of its own, so a long row of chips scrolls without it. */}
+      <div className="mb-3 flex flex-col gap-2">
         <FilterChips chips={view.chips} onChange={(chips) => changeView({ ...view, chips })} />
-        <SortControl sort={view.sort} onChange={(sort) => changeView({ ...view, sort })} />
+        <div>
+          <SortControl sort={view.sort} onChange={(sort) => changeView({ ...view, sort })} />
+        </div>
       </div>
       {narrowed && everything !== undefined && (
         <p className="m-0 mb-1 text-sm text-muted-foreground" aria-live="polite">
@@ -75,7 +79,7 @@ export function ReviewList() {
       {everything !== undefined && everything.length > 0 && matching.length === 0 && (
         <div className="my-8 flex flex-col items-center gap-3 text-center">
           <p className="m-0 font-display text-2xl tracking-wide">Nothing in the stacks fits that.</p>
-          {view.chips.length > 0 ? (
+          {filtering ? (
             <Button type="button" variant="outline" onClick={() => changeView({ ...view, chips: [] })}>
               Clear filters
             </Button>

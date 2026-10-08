@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PlusIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import { ControlSheet } from "./ControlSheet";
 import { RatingEditor } from "./RatingEditor";
 import { TextEditor } from "./TextEditor";
@@ -11,9 +13,12 @@ const fields: readonly Chip["field"][] = ["artist", "rating", "recommender"];
 
 /**
  * "+ Filter" and the chips it has added, in one row that scrolls sideways on a
- * phone rather than pushing the list down. A chip opens its editor when
- * tapped; its cross removes it. One chip per field, so "+ Filter" only offers
- * the fields without one.
+ * phone rather than pushing the list down. An edge fades out while there is
+ * more of the row past it, so a chip cut off reads as one to scroll to rather
+ * than as the end of the row. A chip opens its editor when
+ * tapped; its switch turns it off without losing it, and its cross removes it.
+ * One chip per field, on or off, so "+ Filter" only offers the fields without
+ * one.
  */
 export function FilterChips({
   chips,
@@ -28,11 +33,32 @@ export function FilterChips({
   const remove = (chip: Chip) => onChange(chips.filter((existing) => existing.field !== chip.field));
 
   const unused = fields.filter((field) => !chips.some((chip) => chip.field === field));
+  const { row, before, after } = useOverflow(chips);
 
   return (
-    <div className="-ml-4 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 pl-4">
+    <div
+      ref={row}
+      // Out to the screen's edges, so a chip scrolls off the screen rather
+      // than off the column, and the fades sit in the margin.
+      className={cn(
+        "-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1",
+        before && "mask-l-from-[calc(100%-2rem)]",
+        after && "mask-r-from-[calc(100%-2rem)]",
+      )}
+    >
       {chips.map((chip) => (
-        <div key={chip.field} className="flex shrink-0 items-center rounded-full border border-border">
+        <div
+          key={chip.field}
+          className={cn(
+            "flex shrink-0 items-center rounded-full border border-border pl-2",
+            chip.off && "border-dashed text-muted-foreground",
+          )}
+        >
+          <Switch
+            checked={!chip.off}
+            onCheckedChange={(on) => replace({ ...chip, off: !on })}
+            aria-label={chipLabel(chip)}
+          />
           <EditChip chip={chip} onApply={replace} onRemove={() => remove(chip)} />
           <Button
             type="button"
@@ -88,7 +114,8 @@ function EditChip({
         field={chip.field}
         initial={chip}
         onApply={(edited) => {
-          onApply(edited);
+          // An edit changes what the chip matches, not whether it's on.
+          onApply({ ...edited, off: chip.off });
           setOpen(false);
         }}
         onRemove={() => {
@@ -189,4 +216,36 @@ function AddChip({
       )}
     </ControlSheet>
   );
+}
+
+/**
+ * Whether the row runs on past its start or its end. Measured again on a
+ * scroll, on a resize and when the chips change, which is everything that
+ * moves either edge.
+ */
+function useOverflow(chips: Chip[]) {
+  const row = useRef<HTMLDivElement>(null);
+  const [overflow, setOverflow] = useState({ before: false, after: false });
+
+  useEffect(() => {
+    const element = row.current!;
+    const measure = () => {
+      const { scrollLeft, clientWidth, scrollWidth } = element;
+      // A pixel's slack: scrollLeft is fractional on a high-density screen.
+      const before = scrollLeft > 1;
+      const after = scrollLeft + clientWidth < scrollWidth - 1;
+      setOverflow((last) => (last.before === before && last.after === after ? last : { before, after }));
+    };
+
+    measure();
+    element.addEventListener("scroll", measure, { passive: true });
+    const resized = new ResizeObserver(measure);
+    resized.observe(element);
+    return () => {
+      element.removeEventListener("scroll", measure);
+      resized.disconnect();
+    };
+  }, [chips]);
+
+  return { row, ...overflow };
 }

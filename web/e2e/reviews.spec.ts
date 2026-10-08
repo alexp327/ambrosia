@@ -145,6 +145,35 @@ test("a filter nothing matches says so, and Clear filters brings everything back
   await expect(rowFor(page, illmatic.title)).toBeVisible();
 });
 
+test("a chip switched off stays put but stops filtering, through reload", async ({ page }) => {
+  await page.goto("/");
+  const rating = await ratingOf(page, illmatic.title);
+  const toggle = page.getByRole("switch", { name: `Rating is not ${rating}`, exact: true });
+
+  await addRatingChip(page, { compare: "Exactly", ratings: [rating], negated: true });
+  await expect(rowFor(page, illmatic.title)).toBeHidden();
+
+  await toggle.click();
+  await expect(page).toHaveURL(new RegExp(`\\?~rating=!${rating}$`));
+  await expect(toggle).not.toBeChecked();
+  await expect(rowFor(page, illmatic.title)).toBeVisible();
+  await expect(page.getByText(/ of \d+ Reviews$/)).toBeHidden();
+
+  await page.reload();
+  await expect(toggle).not.toBeChecked();
+  await expect(rowFor(page, illmatic.title)).toBeVisible();
+
+  await toggle.click();
+  await expect(page).toHaveURL(new RegExp(`\\?rating=!${rating}$`));
+  await expect(rowFor(page, illmatic.title)).toBeHidden();
+
+  // Clear filters takes switched-off chips with it.
+  await toggle.click();
+  await page.getByRole("main").getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(toggle).toHaveCount(0);
+});
+
 /**
  * Waits for the rows' ratings, top to bottom, to be in the given order. Polled,
  * because the last list stays on screen while the re-sorted one loads.
