@@ -64,9 +64,12 @@ export function ReviewList() {
         placeholder="Filter by artist or title"
         aria-label="Filter by artist or title"
       />
-      <div className="mb-3 flex items-center gap-2">
+      {/* The sort on a line of its own, so a long row of chips scrolls without it. */}
+      <div className="mb-3 flex flex-col gap-2">
         <FilterChips chips={view.chips} onChange={(chips) => changeView({ ...view, chips })} />
-        <SortControl sort={view.sort} onChange={(sort) => changeView({ ...view, sort })} />
+        <div>
+          <SortControl sort={view.sort} onChange={(sort) => changeView({ ...view, sort })} />
+        </div>
       </div>
       {narrowed && everything !== undefined && (
         <p className="m-0 mb-1 text-sm text-muted-foreground" aria-live="polite">
