@@ -87,6 +87,7 @@ export interface components {
         PickerValuesResponse: {
             artists: string[];
             recommenders: string[];
+            types: string[];
         };
         ProjectCandidateResponse: {
             /** Format: uuid */
@@ -191,7 +192,9 @@ export interface operations {
                 artist?: string;
                 /** @description Exact recommenders, comma-separated, an empty one meaning none; a leading ! means "is not". \ escapes a comma, ! or \ in a value. */
                 recommender?: string;
-                /** @description One key, reviewed, rating, artist or recommender, ascending; a leading - means descending. Defaults to -reviewed. */
+                /** @description Exact display types (Mixtape, not Mixtape/Street), comma-separated; a leading ! means "is not". \ escapes a comma, ! or \ in a type. */
+                type?: string;
+                /** @description One key, reviewed, rating, artist, recommender or type, ascending; a leading - means descending. Defaults to -reviewed. */
                 sort?: string;
             };
             header?: never;

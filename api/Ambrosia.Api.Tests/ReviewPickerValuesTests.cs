@@ -22,6 +22,7 @@ public sealed class ReviewPickerValuesTests(PostgresFixture postgres) : IDisposa
 
         Assert.Empty(Strings(values, "artists"));
         Assert.Empty(Strings(values, "recommenders"));
+        Assert.Empty(Strings(values, "types"));
     }
 
     // "none" is the picker's own option, so an empty recommender isn't a value.
@@ -53,18 +54,37 @@ public sealed class ReviewPickerValuesTests(PostgresFixture postgres) : IDisposa
         Assert.Equal(["Bob", "bob", "Bob "], Strings(values, "recommenders"));
     }
 
+    // Each as a row shows it: an album classified mixtape is a Mixtape, not an
+    // Album, and a Project with no type offers nothing to pick.
+    [Fact]
+    public async Task Offer_each_type_once_as_a_reviewer_sees_it()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await Save(client, Candidate("Chance the Rapper", "Coloring Book") with { SecondaryTypes = ["Mixtape/Street"] }, "");
+        await Save(client, Candidate("Lil Nas X", "7") with { PrimaryType = "EP" }, "");
+        await Save(client, Candidate("Nas", "Illmatic"), "");
+        await Save(client, Candidate("Nas", "Untitled") with { PrimaryType = null }, "");
+        await Save(client, Candidate("Lil Nas X", "Panini") with { PrimaryType = "EP" }, "");
+
+        var values = await client.GetFromJsonAsync<JsonElement>("/api/reviews/picker-values");
+
+        Assert.Equal(["Album", "EP", "Mixtape"], Strings(values, "types"));
+    }
+
     [Fact]
     public async Task Offer_only_the_users_own_values()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
         using var someoneElse = Client(connectionString, SomeoneElse);
-        await Save(someoneElse, Candidate("Portishead", "Dummy"), "Their sister");
+        await Save(someoneElse, Candidate("Portishead", "Dummy") with { PrimaryType = "Single" }, "Their sister");
 
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
         var values = await client.GetFromJsonAsync<JsonElement>("/api/reviews/picker-values");
 
         Assert.DoesNotContain("Portishead", Strings(values, "artists"));
         Assert.DoesNotContain("Their sister", Strings(values, "recommenders"));
+        Assert.DoesNotContain("Single", Strings(values, "types"));
         Assert.Equal(["Portishead"], Strings(
             await someoneElse.GetFromJsonAsync<JsonElement>("/api/reviews/picker-values"), "artists"));
     }

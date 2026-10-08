@@ -222,7 +222,7 @@ test("the list sorts by rating either way, and the sort survives reload", async 
   await expect(page).toHaveURL(/\/$/);
 });
 
-/** Adds an Artist or Recommender chip through "+ Filter", picking from what was entered. */
+/** Adds an Artist, Recommender or Type chip through "+ Filter", picking from what was entered. */
 const addTextChip = async (page: Page, field: string, values: string[]) => {
   await page.getByRole("button", { name: "Filter", exact: true }).click();
   await chipEditor(page).getByRole("button", { name: field }).click();
@@ -277,6 +277,31 @@ test("Artist and Recommender chips pick from what was entered, and both sort", a
   await expect(page).toHaveURL(/\?sort=recommender$/);
   await expectFixturesOrdered(page, [myIronLung.title, acidRap.title]);
   await expect(rowFor(page, myIronLung.title)).toContainText("No recommender");
+});
+
+// The fixtures are an Album (Illmatic), an album MusicBrainz classifies as a
+// mixtape (Acid Rap) and an EP (My Iron Lung).
+test("a Type chip matches the type a row shows, and the list sorts by it", async ({ page }) => {
+  await page.goto("/");
+
+  await addTextChip(page, "Type", ["Mixtape"]);
+  await expect(page).toHaveURL(/\?type=Mixtape$/);
+  await expect(rowFor(page, acidRap.title)).toBeVisible();
+  await expect(rowFor(page, illmatic.title)).toBeHidden();
+
+  await page.getByRole("button", { name: "Type is Mixtape", exact: true }).click();
+  await chipEditor(page).getByRole("radio", { name: "is not" }).click();
+  await chipEditor(page).getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/\?type=!Mixtape$/);
+  await expect(rowFor(page, acidRap.title)).toBeHidden();
+  await expect(rowFor(page, illmatic.title)).toBeVisible();
+  await page.getByRole("button", { name: "Remove Type is not Mixtape" }).click();
+
+  await pickSort(page, "Type", "A to Z");
+  await expect(page).toHaveURL(/\?sort=type$/);
+  await expectFixturesOrdered(page, [illmatic.title, myIronLung.title, acidRap.title]);
+  await pickSort(page, "Type", "Z to A");
+  await expectFixturesOrdered(page, [acidRap.title, myIronLung.title, illmatic.title]);
 });
 
 test("a Review's own screen shows its cover art", async ({ page }) => {

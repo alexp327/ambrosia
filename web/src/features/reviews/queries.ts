@@ -33,7 +33,7 @@ export const reviewKeys = {
 
 /**
  * Invalidated with the lists: any write can add, rename or remove the last
- * Review with an artist or recommender.
+ * Review with an artist, recommender or type.
  */
 async function invalidateLists(queryClient: QueryClient) {
   await Promise.all([
@@ -58,7 +58,7 @@ export function useReviews(query = "") {
   });
 }
 
-/** Every artist and recommender, whatever the list is filtered to. */
+/** Every artist, recommender and type, whatever the list is filtered to. */
 export function usePickerValues() {
   return useQuery({
     queryKey: reviewKeys.pickerValues(),

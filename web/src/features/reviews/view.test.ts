@@ -25,6 +25,7 @@ const between = (from: number | null, to: number | null, negated = false): Chip 
 
 const artist = (...values: string[]): Chip => ({ field: "artist", negated: false, values });
 const recommender = (...values: string[]): Chip => ({ field: "recommender", negated: false, values });
+const type = (...values: string[]): Chip => ({ field: "type", negated: false, values });
 
 const viewWith = (chip: Chip): ListView => ({ chips: [chip], sort: defaultSort });
 
@@ -102,7 +103,22 @@ describe("readView", () => {
     ]);
   });
 
-  it.each(["artist=", "artist=!", "artist=Nas,", "artist=Nas%5C", "artist=N%5Cas", "recommender=Mom%5C"])(
+  it("reads types as a row shows them", () => {
+    expect(readView("type=Mixtape,EP").chips).toEqual([type("Mixtape", "EP")]);
+    expect(readView("type=!Single").chips).toEqual([{ ...type("Single"), negated: true }]);
+  });
+
+  it.each([
+    "artist=",
+    "artist=!",
+    "artist=Nas,",
+    "artist=Nas%5C",
+    "artist=N%5Cas",
+    "recommender=Mom%5C",
+    "type=",
+    "type=!",
+    "type=Album,",
+  ])(
     "drops a text chip it can't parse: %s",
     (query) => {
       expect(readView(query).chips).toEqual([]);
@@ -197,6 +213,9 @@ describe("writeView", () => {
     "sort=artist",
     "sort=-recommender",
     "recommender=Mom&artist=Nas&sort=-artist",
+    "type=Mixtape,Album",
+    "type=!Single&sort=type",
+    "~type=EP&sort=-type",
     "~rating=9,10",
     "~artist=!Nas&rating=4..6",
     "rating=9&~recommender=&sort=rating",
@@ -238,6 +257,8 @@ describe("chipLabel", () => {
     [{ ...artist("Nas", "Radiohead"), negated: true }, "Artist is not Nas or Radiohead"],
     [recommender("Mom", "Dad", ""), "Recommender is Mom, Dad or none"],
     [{ ...recommender(""), negated: true }, "Recommender is not none"],
+    [type("Album", "EP"), "Type is Album or EP"],
+    [{ ...type("Single"), negated: true }, "Type is not Single"],
   ])("names %j as %s", (chip, label) => {
     expect(chipLabel(chip)).toBe(label);
   });
@@ -252,6 +273,7 @@ describe("sortBy", () => {
   it("starts names at A", () => {
     expect(sortBy("artist")).toEqual({ key: "artist", descending: false });
     expect(sortBy("recommender")).toEqual({ key: "recommender", descending: false });
+    expect(sortBy("type")).toEqual({ key: "type", descending: false });
   });
 });
 
@@ -272,6 +294,14 @@ describe("rowDetail", () => {
     expect(rowDetail(review, { key: "recommender", descending: false })).toBe("A friend");
     expect(rowDetail({ ...review, recommender: "" }, { key: "recommender", descending: false })).toBe(
       "No recommender",
+    );
+  });
+
+  it("adds nothing for a type the row's badge shows, and says when there is none", () => {
+    const typed = { ...review, project: { type: "Mixtape" } } as Review;
+    expect(rowDetail(typed, { key: "type", descending: false })).toBeUndefined();
+    expect(rowDetail({ ...typed, project: { type: null } } as Review, { key: "type", descending: true })).toBe(
+      "No type",
     );
   });
 });

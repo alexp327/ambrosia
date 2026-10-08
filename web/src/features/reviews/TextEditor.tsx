@@ -6,7 +6,7 @@ import { usePickerValues } from "./queries";
 import { fieldLabel, none, noneLabel, type TextChip, type TextField } from "./view";
 
 /**
- * An Artist or Recommender chip's contents: is or is not, then any number of
+ * An Artist, Recommender or Type chip's contents: is or is not, then any number of
  * the values the reviewer has actually entered, OR'd. The values come from
  * every Review rather than the filtered list, so another chip never hides
  * one. Recommender also offers "none", for the Reviews where it was left
@@ -31,7 +31,8 @@ export function TextEditor({
   const [values, setValues] = useState(initial?.values ?? []);
   const [find, setFind] = useState("");
 
-  const entered = data === undefined ? [] : field === "artist" ? data.artists : data.recommenders;
+  const entered =
+    data === undefined ? [] : { artist: data.artists, recommender: data.recommenders, type: data.types }[field];
   // A bookmarked value nobody has any more is still shown, so it can be unpicked.
   const options = [
     ...(field === "recommender" ? [none] : []),
