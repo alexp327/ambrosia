@@ -20,7 +20,9 @@ import { releaseDate } from "./format";
  * Title is one piece of text to find in the title, escaped the same way.
  * Release year and date reviewed are ranges, with no `!`: `1990..`,
  * `..1999` and `1990..1999` for years, and the same with `YYYY-MM-DD` dates
- * for the date reviewed. A chip switched off keeps its place in the URL with a `~` before its field
+ * for the date reviewed. Owned Physically and the Redux flag are `yes` or
+ * `no` (`ownedPhysically=yes`, `redux=no`), with no `!`, since "is not yes" is
+ * "no". A chip switched off keeps its place in the URL with a `~` before its field
  * (`~rating=9`), so a reload keeps it, but it is never sent to the API. The
  * sort is one key, ascending, or descending with a leading `-`
  * (`sort=-rating`); the default, newest reviewed first, is left out of the URL.
@@ -50,9 +52,35 @@ export type ReleasedChip = Switchable & { field: "released"; from: number | null
 /** Whole days, as `YYYY-MM-DD`; an open end runs on forever, and at least one end is set. */
 export type ReviewedChip = Switchable & { field: "reviewed"; from: string | null; to: string | null };
 
-export type Chip = RatingChip | TextChip | TitleChip | ReleasedChip | ReviewedChip;
+/** Yes or no; there is no "is not", because "is not yes" is "no". */
+export type FlagChip = Switchable & { field: FlagField; value: boolean };
 
-export type SortKey = "reviewed" | "rating" | "artist" | "recommender" | "type" | "title" | "released";
+const flagFields = ["ownedPhysically", "redux"] as const;
+
+export type FlagField = (typeof flagFields)[number];
+
+const isFlagField = (name: string): name is FlagField => (flagFields as readonly string[]).includes(name);
+
+export type Chip = RatingChip | TextChip | TitleChip | ReleasedChip | ReviewedChip | FlagChip;
+
+/**
+ * Narrows by field, which a plain comparison can't: both flags share one chip
+ * type, so ruling out one field leaves the type in play.
+ */
+export function isFlag(chip: Chip): chip is FlagChip {
+  return isFlagField(chip.field);
+}
+
+export type SortKey =
+  | "reviewed"
+  | "rating"
+  | "artist"
+  | "recommender"
+  | "type"
+  | "title"
+  | "released"
+  | "ownedPhysically"
+  | "redux";
 
 export type Sort = { key: SortKey; descending: boolean };
 
@@ -74,6 +102,8 @@ const fieldLabels: Record<Chip["field"], string> = {
   title: "Title",
   released: "Release year",
   reviewed: "Date reviewed",
+  ownedPhysically: "Owned physically",
+  redux: "In the Crate",
 };
 
 export const fieldLabel = (field: Chip["field"]) => fieldLabels[field];
@@ -83,8 +113,8 @@ export const fieldLabel = (field: Chip["field"]) => fieldLabels[field];
  * them, with each direction named the way a reviewer thinks of it. `detail`
  * is what a row adds when sorted by a key it doesn't already show, so the
  * order makes sense; a key without one, or a row it gives nothing for, already
- * shows it. A key starts at its top end — newest, highest — except names,
- * which start at A.
+ * shows it. A key starts at its top end — newest, highest, yes — except
+ * names, which start at A.
  */
 export const sortKeys: readonly {
   key: SortKey;
@@ -130,6 +160,9 @@ export const sortKeys: readonly {
     detail: (review) =>
       review.project.firstReleaseDate === null ? "No release date" : releaseDate(review.project.firstReleaseDate),
   },
+  // Every row marks both with an icon already.
+  { key: "ownedPhysically", label: "Owned physically", descending: "Yes first", ascending: "No first" },
+  { key: "redux", label: "In the Crate", descending: "Yes first", ascending: "No first" },
 ];
 
 export const defaultSort: Sort = { key: "reviewed", descending: true };
@@ -167,7 +200,9 @@ export function readView(query: string | URLSearchParams): ListView {
               ? readRange(name, value, readYear)
               : name === "reviewed"
                 ? readRange(name, value, readDate)
-                : null;
+                : isFlagField(name)
+                  ? readFlag(name, value)
+                  : null;
     if (chip !== null) chips.push(off ? { ...chip, off } : chip);
   }
 
@@ -222,6 +257,9 @@ export function chipLabel(chip: Chip): string {
         chip.from === null ? null : shortDate(chip.from),
         chip.to === null ? null : shortDate(chip.to),
       )}`;
+    case "ownedPhysically":
+    case "redux":
+      return `${label} is ${chip.value ? "yes" : "no"}`;
     case "rating":
       return `${label} ${chip.negated ? "is not" : "is"} ${describe(chip.condition)}`;
     default:
@@ -331,6 +369,11 @@ function readRange<T extends string | number>(
   return malformed ? null : ({ field, from, to } as Chip);
 }
 
+/** Exactly `yes` or `no`, as the API takes them. */
+function readFlag(field: FlagField, value: string): Chip | null {
+  return value === "yes" || value === "no" ? { field, value: value === "yes" } : null;
+}
+
 /** Four digits, as the API takes them. */
 function readYear(text: string): number | null {
   return /^\d{4}$/.test(text) ? Number(text) : null;
@@ -357,6 +400,7 @@ function readOne(text: string): number | null {
 
 function writeChip(chip: Chip): string {
   if (chip.field === "released" || chip.field === "reviewed") return `${chip.from ?? ""}..${chip.to ?? ""}`;
+  if (isFlag(chip)) return chip.value ? "yes" : "no";
   if (chip.field === "title") return `${chip.negated ? "!" : ""}${escape(chip.text)}`;
   if (chip.field !== "rating") return `${chip.negated ? "!" : ""}${chip.values.map(escape).join(",")}`;
   const { condition } = chip;

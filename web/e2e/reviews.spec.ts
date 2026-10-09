@@ -364,6 +364,63 @@ test("Title, Release year and Date reviewed chips narrow the list, and both new 
   await expect(rowFor(page, illmatic.title)).toContainText("15 Apr 1994");
 });
 
+/** Sets whether the Review on screen is owned physically, and saves. */
+const setOwnedPhysically = async (page: Page, owned: boolean) => {
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("switch", { name: "I own a physical copy" }).setChecked(owned);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
+};
+
+// Acid Rap is flagged for a Redux Review and not owned. My Iron Lung is
+// neither until this journey marks it owned, which it undoes at the end for the
+// next project's run. Illmatic is left out: a later journey recreates it.
+test("Owned Physically and Redux chips narrow the list, both sort yes first, and rows mark them", async ({ page }) => {
+  await page.goto("/");
+  await rowFor(page, myIronLung.title).click();
+  await setOwnedPhysically(page, true);
+  await reviewsTab(page).click();
+
+  await expect(rowFor(page, myIronLung.title).getByRole("img", { name: "Owned physically" })).toBeVisible();
+  await expect(rowFor(page, myIronLung.title).getByRole("img", { name: "In the Crate" })).toBeHidden();
+  await expect(rowFor(page, acidRap.title).getByRole("img", { name: "In the Crate" })).toBeVisible();
+  await expect(rowFor(page, acidRap.title).getByRole("img", { name: "Owned physically" })).toBeHidden();
+
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await chipEditor(page).getByRole("button", { name: "Owned physically", exact: true }).click();
+  await chipEditor(page).getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/\?ownedPhysically=yes$/);
+  await expect(rowFor(page, myIronLung.title)).toBeVisible();
+  await expect(rowFor(page, acidRap.title)).toBeHidden();
+
+  // Combined with another chip, each narrows further.
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await chipEditor(page).getByRole("button", { name: "In the Crate", exact: true }).click();
+  await chipEditor(page).getByRole("radio", { name: "No" }).click();
+  await chipEditor(page).getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/\?ownedPhysically=yes&redux=no$/);
+  await expect(rowFor(page, myIronLung.title)).toBeVisible();
+  await page.getByRole("button", { name: "In the Crate is no", exact: true }).click();
+  await chipEditor(page).getByRole("radio", { name: "Yes" }).click();
+  await chipEditor(page).getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/\?ownedPhysically=yes&redux=yes$/);
+  await expect(rowFor(page, myIronLung.title)).toBeHidden();
+  await expect(rowFor(page, acidRap.title)).toBeHidden();
+  await page.goto("/");
+
+  await pickSort(page, "Owned physically", "Yes first");
+  await expect(page).toHaveURL(/\?sort=-ownedPhysically$/);
+  await expectFixturesOrdered(page, [myIronLung.title, acidRap.title]);
+  await pickSort(page, "In the Crate", "Yes first");
+  await expect(page).toHaveURL(/\?sort=-redux$/);
+  await expectFixturesOrdered(page, [acidRap.title, myIronLung.title]);
+  await pickSort(page, "In the Crate", "No first");
+  await expectFixturesOrdered(page, [myIronLung.title, acidRap.title]);
+
+  await rowFor(page, myIronLung.title).click();
+  await setOwnedPhysically(page, false);
+});
+
 test("a Review's own screen shows its cover art", async ({ page }) => {
   await page.goto("/");
 
