@@ -204,6 +204,8 @@ export interface operations {
                 ownedPhysically?: string;
                 /** @description yes or no: whether the Review is flagged for a Redux Review. */
                 redux?: string;
+                /** @description Part of the artist or the title, ignoring case, taken as typed, with no spaces either side. */
+                q?: string;
                 /** @description One key, reviewed, rating, artist, recommender, type, title, released, ownedPhysically or redux, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed. */
                 sort?: string;
             };

@@ -24,8 +24,10 @@ import { releaseDate } from "./format";
  * `no` (`ownedPhysically=yes`, `redux=no`), with no `!`, since "is not yes" is
  * "no". A chip switched off keeps its place in the URL with a `~` before its field
  * (`~rating=9`), so a reload keeps it, but it is never sent to the API. The
- * sort is one key, ascending, or descending with a leading `-`
- * (`sort=-rating`); the default, newest reviewed first, is left out of the URL.
+ * search is `q`, part of the artist or the title, taken as typed: it is never
+ * a list and has no "is not", so it has nothing to escape. The sort is one
+ * key, ascending, or descending with a leading `-` (`sort=-rating`); the
+ * default, newest reviewed first, is left out of the URL.
  */
 
 export type RatingCondition =
@@ -84,7 +86,8 @@ export type SortKey =
 
 export type Sort = { key: SortKey; descending: boolean };
 
-export type ListView = { chips: Chip[]; sort: Sort };
+/** No search is no `search`, never an empty one. */
+export type ListView = { chips: Chip[]; sort: Sort; search?: string };
 
 export const ratings = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
@@ -207,8 +210,14 @@ export function readView(query: string | URLSearchParams): ListView {
   }
 
   const sort = params.get("sort");
+  // Spaces either side are never what was meant, and only whitespace is no search.
+  const search = params.get("q")?.trim();
 
-  return { chips, sort: (sort !== null && readSort(sort)) || defaultSort };
+  return {
+    chips,
+    sort: (sort !== null && readSort(sort)) || defaultSort,
+    ...(search ? { search } : {}),
+  };
 }
 
 /**
@@ -223,9 +232,14 @@ export function writeView(view: ListView): string {
   const isDefault = sort.key === defaultSort.key && sort.descending === defaultSort.descending;
 
   return [
-    ...view.chips.map((chip) => `${chip.off ? "~" : ""}${chip.field}=${encodeURIComponent(writeChip(chip)).replaceAll("%2C", ",")}`),
+    ...view.chips.map((chip) => `${chip.off ? "~" : ""}${chip.field}=${encodeKeepingCommas(writeChip(chip))}`),
+    ...(view.search ? [`q=${encodeKeepingCommas(view.search)}`] : []),
     ...(isDefault ? [] : [`sort=${sort.descending ? "-" : ""}${sort.key}`]),
   ].join("&");
+}
+
+function encodeKeepingCommas(value: string): string {
+  return encodeURIComponent(value).replaceAll("%2C", ",");
 }
 
 /**

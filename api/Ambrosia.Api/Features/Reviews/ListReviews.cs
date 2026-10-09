@@ -268,7 +268,7 @@ public sealed class ListReviewsValidator : AbstractValidator<ListReviews>
         {
             foreach (var (name, values) in parameters)
             {
-                if (name is not ("rating" or "artist" or "recommender" or "type" or "title" or "released" or "reviewed" or "ownedPhysically" or "redux" or "sort"))
+                if (name is not ("rating" or "artist" or "recommender" or "type" or "title" or "released" or "reviewed" or "ownedPhysically" or "redux" or "q" or "sort"))
                 {
                     context.AddFailure(name, $"'{name}' is not something the list can be filtered or sorted by.");
                 }
@@ -322,6 +322,15 @@ public sealed class ListReviewsValidator : AbstractValidator<ListReviews>
                 {
                     context.AddFailure(name, $"'{values[0]}' is not a yes or no filter. Use yes or no.");
                 }
+                // The browser trims what was typed, so spaces either side
+                // are a hand-written URL that would match differently here
+                // than it reads there.
+                else if (name == "q" && (values[0].Trim().Length == 0 || values[0].Trim() != values[0]))
+                {
+                    context.AddFailure(
+                        name,
+                        $"'{values[0]}' is not a search. Use the text to find, with no spaces either side; leave q out to search for nothing.");
+                }
                 else if (name == "sort" && Sort.Parse(values[0]) is null)
                 {
                     context.AddFailure(
@@ -346,6 +355,7 @@ internal sealed class ReviewsForUser : Specification<Review>
         Range<DateOnly>? reviewed,
         bool? ownedPhysically,
         bool? redux,
+        string? search,
         Sort sort)
     {
         Query.Where(r => r.UserId == userId);
@@ -440,6 +450,15 @@ internal sealed class ReviewsForUser : Specification<Review>
         if (redux is { } flagged)
         {
             Query.Where(r => r.NeedsReduxReview == flagged);
+        }
+
+        // Search is the one text taken as typed, with nothing to escape: it is
+        // never a list of values and has no "is not". Contains for the same
+        // reason as Title.
+        if (search is not null)
+        {
+            var part = search.ToLower();
+            Query.Where(r => r.Project.Artist.ToLower().Contains(part) || r.Project.Title.ToLower().Contains(part));
         }
 
         // The list screen shows artist, title and year on every row, so the
@@ -561,13 +580,16 @@ public sealed class ListReviewsHandler(IReviewRepository reviews, AmbrosiaOption
         var redux = request.Parameters.TryGetValue("redux", out var flagged)
             ? YesNo.Parse(flagged[0])
             : null;
+        var search = request.Parameters.TryGetValue("q", out var searches)
+            ? searches[0]
+            : null;
         var sort = request.Parameters.TryGetValue("sort", out var sorts)
             ? Sort.Parse(sorts[0])!
             : Sort.Default;
 
         var found = await reviews.ListAsync(
             new ReviewsForUser(
-                options.UserId, rating, artist, recommender, type, title, released, reviewed, ownedPhysically, redux, sort),
+                options.UserId, rating, artist, recommender, type, title, released, reviewed, ownedPhysically, redux, search, sort),
             cancellationToken);
 
         return found.Select(review => ReviewResponse.From(review)).ToArray();

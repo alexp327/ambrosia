@@ -434,6 +434,50 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         Assert.Equal(titles, TitlesOf(reviews!));
     }
 
+    // The same five. Search is part of the artist or part of the title,
+    // ignoring case, and taken as typed: no escapes, no "!", no wildcards.
+    [Theory]
+    [InlineData("q=nas", new[] { "Illmatic" })]
+    [InlineData("q=MOBB", new[] { "The Infamous" })]
+    [InlineData("q=ill", new[] { "Madvillainy", "Illmatic" })]
+    [InlineData("q=mad", new[] { "Madvillainy" })]
+    [InlineData("q=kid, m", new[] { "good kid, m.A.A.d city" })]
+    [InlineData("q=Nas Ill", new string[0])]
+    [InlineData("q=!ill", new string[0])]
+    [InlineData("q=%25", new string[0])]
+    [InlineData("q=_", new string[0])]
+    [InlineData("q=ill&released=..2000", new[] { "Illmatic" })]
+    [InlineData("q=ill&title=!mad", new[] { "Illmatic" })]
+    [InlineData("q=a&sort=title", new[] { "good kid, m.A.A.d city", "Illmatic", "Madvillainy", "My Iron Lung", "The Infamous" })]
+    public async Task Search_the_list_by_part_of_the_artist_or_title(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await SaveDated(client);
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    [Theory]
+    [InlineData("q=")]
+    [InlineData("q=%20%20")]
+    [InlineData("q=%20nas")]
+    [InlineData("q=nas%20")]
+    [InlineData("q=nas&q=ill")]
+    public async Task Reject_a_search_it_cannot_read(string query)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var response = await client.GetAsync($"/api/reviews?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(problem.GetProperty("errors").TryGetProperty("q", out _));
+    }
+
     // The year is the first release date's, however precise the date; a
     // Project with none has no year to be in range.
     [Theory]

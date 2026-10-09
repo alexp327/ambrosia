@@ -101,6 +101,13 @@ public static class ReviewEndpoints
                 });
                 operation.Parameters.Add(new OpenApiParameter
                 {
+                    Name = "q",
+                    In = ParameterLocation.Query,
+                    Description = "Part of the artist or the title, ignoring case, taken as typed, with no spaces either side.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                });
+                operation.Parameters.Add(new OpenApiParameter
+                {
                     Name = "sort",
                     In = ParameterLocation.Query,
                     Description = "One key, reviewed, rating, artist, recommender, type, title, released, ownedPhysically or redux, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed.",

@@ -223,6 +223,25 @@ describe("readView", () => {
     },
   );
 
+  it("reads q as the search, exactly as typed", () => {
+    expect(readView("q=kid,%20m").search).toBe("kid, m");
+    expect(readView("q=!!!").search).toBe("!!!");
+    expect(readView("q=AC%5CDC").search).toBe("AC\\DC");
+    expect(readView("q=nas&rating=9")).toEqual({ chips: [exactly(9)], sort: defaultSort, search: "nas" });
+  });
+
+  it.each(["q=", "q=%20%20"])("reads no search from %s", (query) => {
+    expect(readView(query)).toEqual({ chips: [], sort: defaultSort });
+  });
+
+  it("ignores the spaces around a search", () => {
+    expect(readView("q=%20nas%20").search).toBe("nas");
+  });
+
+  it("keeps only the first search", () => {
+    expect(readView("q=nas&q=ill").search).toBe("nas");
+  });
+
   it("keeps only the first sort", () => {
     expect(readView("sort=rating&sort=-reviewed").sort).toEqual({ key: "rating", descending: false });
   });
@@ -258,6 +277,16 @@ describe("writeView", () => {
     expect(writeView({ chips: [], sort: { key: "reviewed", descending: false } })).toBe("sort=reviewed");
   });
 
+  it("writes the search after the chips and before the sort, escaped only where it must be", () => {
+    expect(writeView({ chips: [exactly(9)], sort: { key: "rating", descending: true }, search: "kid, m&a" })).toBe(
+      "rating=9&q=kid,%20m%26a&sort=-rating",
+    );
+  });
+
+  it("writes nothing for an empty search", () => {
+    expect(writeView({ chips: [], sort: defaultSort, search: "" })).toBe("");
+  });
+
   it.each([
     "rating=9,10",
     "rating=!7..",
@@ -290,6 +319,10 @@ describe("writeView", () => {
     "~reviewed=..2026-03-31&sort=released",
     "ownedPhysically=yes&redux=no&sort=-ownedPhysically",
     "~redux=yes&sort=redux",
+    "q=nas",
+    "q=!!!",
+    "q=AC%5CDC",
+    "artist=Nas&q=ill&sort=title",
   ])(
     "round-trips %s",
     (query) => {
@@ -306,6 +339,11 @@ describe("apiQuery", () => {
   it("carries the sort, and drops one it couldn't parse", () => {
     expect(apiQuery(readView("sort=-rating"))).toBe("sort=-rating");
     expect(apiQuery(readView("rating=9&sort=genre"))).toBe("rating=9");
+  });
+
+  it("carries the search, alongside the chips it is combined with", () => {
+    expect(apiQuery(readView("q=ill"))).toBe("q=ill");
+    expect(apiQuery(readView("~rating=9&q=ill&sort=title"))).toBe("q=ill&sort=title");
   });
 
   it("leaves out chips switched off", () => {

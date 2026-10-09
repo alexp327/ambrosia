@@ -40,6 +40,13 @@ const rate = async (page: Page, rating: number) => {
   await expect(slider).toHaveAttribute("aria-valuenow", String(rating));
 };
 
+/** The list's search, folded behind its icon until tapped. */
+const searchField = (page: Page) => page.getByLabel("Search by artist or title");
+const openSearch = async (page: Page) => {
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(searchField(page)).toBeFocused();
+};
+
 /** The Reviews on the screen, once the list has loaded. */
 const rows = (page: Page) => page.getByRole("main").getByRole("listitem");
 
@@ -519,12 +526,11 @@ test("the footer credits its sources and its author", async ({ page }) => {
 test("on a phone the bar steps aside while a field is being typed in", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "the keyboard it makes room for is a phone's");
   await page.goto("/");
-  const filter = page.getByLabel("Filter by artist or title");
 
-  await filter.focus();
+  await openSearch(page);
   await expect(bar(page)).toBeHidden();
 
-  await filter.blur();
+  await searchField(page).blur();
   await expect(bar(page)).toBeVisible();
 });
 
@@ -532,17 +538,39 @@ test("on a desktop the bar stays put while a field is being typed in", async ({ 
   test.skip(testInfo.project.name === "phone", "a desktop has no on-screen keyboard to make room for");
   await page.goto("/");
 
-  await page.getByLabel("Filter by artist or title").focus();
+  await openSearch(page);
   await expect(bar(page)).toBeVisible();
 });
 
-test("filtering narrows the list to what was typed", async ({ page }) => {
+test("searching narrows the list with the chips, survives reload, and folds away when emptied", async ({ page }) => {
   await page.goto("/");
+  const rating = await ratingOf(page, illmatic.title);
 
-  await page.getByLabel("Filter by artist or title").fill(illmatic.artist);
+  await openSearch(page);
+  await searchField(page).fill(illmatic.artist.toUpperCase());
+  await expect(page).toHaveURL(new RegExp(`\\?q=${illmatic.artist.toUpperCase()}$`));
+  await expect(rowFor(page, illmatic.title)).toBeVisible();
+  await expect(rowFor(page, acidRap.title)).toBeHidden();
+  await expect(page.getByText(/^\d+ of \d+ Reviews$/)).toBeVisible();
 
-  await expect(page.getByRole("heading", { name: illmatic.title })).toBeVisible();
-  await expect(page.getByRole("heading", { name: acidRap.title })).toBeHidden();
+  await page.reload();
+  await expect(searchField(page)).toHaveValue(illmatic.artist.toUpperCase());
+  await expect(rowFor(page, illmatic.title)).toBeVisible();
+  await expect(rowFor(page, acidRap.title)).toBeHidden();
+
+  // ANDed with the chips: excluding the rating it has leaves nothing.
+  await addRatingChip(page, { compare: "Exactly", ratings: [rating], negated: true });
+  await expect(page).toHaveURL(new RegExp(`\\?rating=!${rating}&q=${illmatic.artist.toUpperCase()}$`));
+  await expect(rows(page)).toHaveCount(0);
+  await page.getByRole("button", { name: `Remove Rating is not ${rating}` }).click();
+  await expect(rowFor(page, illmatic.title)).toBeVisible();
+
+  await searchField(page).fill("");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(rowFor(page, acidRap.title)).toBeVisible();
+  await searchField(page).blur();
+  await expect(searchField(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Search", exact: true })).toBeVisible();
 });
 
 test("editing a review shows the new rating straight away", async ({ page }) => {
