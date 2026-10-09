@@ -21,7 +21,7 @@ column. A column that is not there is a value left at its default.
 | `rating` | 1–10. The API refuses anything else, and the row is reported. |
 | `notes`, `highlights`, `recommender` | Free text. |
 | `date reviewed` | `yyyy-mm-dd` or `dd/mm/yyyy`. A date no format explains is reported and the row is skipped, never invented. |
-| `owns vinyl`, `redux review` | `yes`/`no`, `true`/`false`, `1`/`0`, `x`. |
+| `owned physically` (or `owns vinyl`), `redux review` | `yes`/`no`, `true`/`false`, `1`/`0`, `x`. |
 
 ## Two passes, and why
 

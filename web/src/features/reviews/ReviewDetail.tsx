@@ -90,7 +90,7 @@ export function ReviewDetail() {
             <Field label="Highlights" value={review.highlights} />
             <Field label="Recommended by" value={review.recommender} />
             <Field label="Reviewed on" value={review.dateReviewed} />
-            <Field label="On vinyl" value={review.ownsVinyl ? "Yes" : "No"} />
+            <Field label="Owned physically" value={review.ownedPhysically ? "Yes" : "No"} />
             <Field label="In the Crate" value={review.needsReduxReview ? "Yes" : "No"} />
           </dl>
 

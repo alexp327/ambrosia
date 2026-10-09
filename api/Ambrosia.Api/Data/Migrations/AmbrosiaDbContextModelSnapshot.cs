@@ -23,7 +23,7 @@ namespace Ambrosia.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Ambrosia.Api.Data.Project", b =>
+            modelBuilder.Entity("Ambrosia.Api.Models.Project", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -78,7 +78,7 @@ namespace Ambrosia.Api.Data.Migrations
                     b.ToTable("projects", (string)null);
                 });
 
-            modelBuilder.Entity("Ambrosia.Api.Data.Review", b =>
+            modelBuilder.Entity("Ambrosia.Api.Models.Review", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -102,9 +102,9 @@ namespace Ambrosia.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("notes");
 
-                    b.Property<bool>("OwnsVinyl")
+                    b.Property<bool>("OwnedPhysically")
                         .HasColumnType("boolean")
-                        .HasColumnName("owns_vinyl");
+                        .HasColumnName("owned_physically");
 
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid")
@@ -137,9 +137,9 @@ namespace Ambrosia.Api.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Ambrosia.Api.Data.Review", b =>
+            modelBuilder.Entity("Ambrosia.Api.Models.Review", b =>
                 {
-                    b.HasOne("Ambrosia.Api.Data.Project", "Project")
+                    b.HasOne("Ambrosia.Api.Models.Project", "Project")
                         .WithMany()
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Restrict)

@@ -18,7 +18,7 @@ public sealed record UpdateReview(
     string? Highlights,
     string? Recommender,
     DateOnly? DateReviewed,
-    bool? OwnsVinyl,
+    bool? OwnedPhysically,
     bool? NeedsReduxReview) : ICommand<ReviewResponse>;
 
 /// <summary>
@@ -31,11 +31,11 @@ public sealed record UpdateReviewRequest(
     string? Highlights,
     string? Recommender,
     DateOnly? DateReviewed,
-    bool? OwnsVinyl,
+    bool? OwnedPhysically,
     bool? NeedsReduxReview)
 {
     public UpdateReview For(Guid id) => new(
-        id, Rating, Notes, Highlights, Recommender, DateReviewed, OwnsVinyl, NeedsReduxReview);
+        id, Rating, Notes, Highlights, Recommender, DateReviewed, OwnedPhysically, NeedsReduxReview);
 }
 
 public sealed class UpdateReviewValidator : AbstractValidator<UpdateReview>
@@ -81,7 +81,7 @@ public sealed class UpdateReviewHandler(IReviewRepository reviews, AmbrosiaOptio
             request.Highlights,
             request.Recommender,
             request.DateReviewed,
-            request.OwnsVinyl,
+            request.OwnedPhysically,
             request.NeedsReduxReview);
 
         if (!revised.IsSuccess)

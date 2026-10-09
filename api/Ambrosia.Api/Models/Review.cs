@@ -54,7 +54,7 @@ public sealed class Review
 
     public DateOnly DateReviewed { get; private set; }
 
-    public bool OwnsVinyl { get; private set; }
+    public bool OwnedPhysically { get; private set; }
 
     /// <summary>An intention to relisten, not a second Review.</summary>
     public bool NeedsReduxReview { get; private set; }
@@ -68,7 +68,7 @@ public sealed class Review
         string? highlights,
         string? recommender,
         DateOnly dateReviewed,
-        bool ownsVinyl,
+        bool ownedPhysically,
         bool needsReduxReview)
     {
         if (RatingOutOfRange(rating) is { } error)
@@ -86,7 +86,7 @@ public sealed class Review
             Highlights = highlights ?? string.Empty,
             Recommender = recommender ?? string.Empty,
             DateReviewed = dateReviewed,
-            OwnsVinyl = ownsVinyl,
+            OwnedPhysically = ownedPhysically,
             NeedsReduxReview = needsReduxReview,
         };
     }
@@ -109,13 +109,13 @@ public sealed class Review
         string? highlights,
         string? recommender,
         DateOnly dateReviewed,
-        bool ownsVinyl,
+        bool ownedPhysically,
         bool needsReduxReview,
         bool projectIsNew)
     {
         var review = Create(
             id, userId, project.Id, rating, notes, highlights, recommender,
-            dateReviewed, ownsVinyl, needsReduxReview);
+            dateReviewed, ownedPhysically, needsReduxReview);
 
         if (review.IsSuccess && projectIsNew)
         {
@@ -136,7 +136,7 @@ public sealed class Review
         string? highlights,
         string? recommender,
         DateOnly? dateReviewed,
-        bool? ownsVinyl,
+        bool? ownedPhysically,
         bool? needsReduxReview)
     {
         if (rating is { } supplied && RatingOutOfRange(supplied) is { } error)
@@ -149,7 +149,7 @@ public sealed class Review
         Highlights = highlights ?? Highlights;
         Recommender = recommender ?? Recommender;
         DateReviewed = dateReviewed ?? DateReviewed;
-        OwnsVinyl = ownsVinyl ?? OwnsVinyl;
+        OwnedPhysically = ownedPhysically ?? OwnedPhysically;
         NeedsReduxReview = needsReduxReview ?? NeedsReduxReview;
 
         return this;

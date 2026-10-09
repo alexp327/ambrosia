@@ -8,7 +8,7 @@ export type ReviewValues = {
   highlights: string;
   recommender: string;
   dateReviewed: string;
-  ownsVinyl: boolean;
+  ownedPhysically: boolean;
   needsReduxReview: boolean;
 };
 
@@ -19,7 +19,7 @@ export const emptyReview = (): ReviewValues => ({
   highlights: "",
   recommender: "",
   dateReviewed: localToday(),
-  ownsVinyl: false,
+  ownedPhysically: false,
   needsReduxReview: false,
 });
 
@@ -30,7 +30,7 @@ export function valuesOf(review: Review): ReviewValues {
     highlights: review.highlights,
     recommender: review.recommender,
     dateReviewed: review.dateReviewed,
-    ownsVinyl: review.ownsVinyl,
+    ownedPhysically: review.ownedPhysically,
     needsReduxReview: review.needsReduxReview,
   };
 }

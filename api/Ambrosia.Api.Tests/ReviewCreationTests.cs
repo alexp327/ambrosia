@@ -36,7 +36,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         Assert.Equal("The closing track", review.GetProperty("highlights").GetString());
         Assert.Equal("A friend", review.GetProperty("recommender").GetString());
         Assert.Equal("2026-03-04", review.GetProperty("dateReviewed").GetString());
-        Assert.True(review.GetProperty("ownsVinyl").GetBoolean());
+        Assert.True(review.GetProperty("ownedPhysically").GetBoolean());
         Assert.True(review.GetProperty("needsReduxReview").GetBoolean());
     }
 

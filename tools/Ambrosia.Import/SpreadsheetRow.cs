@@ -28,7 +28,7 @@ public sealed record SpreadsheetRow
     /// </summary>
     public DateOnly? DateReviewed { get; init; }
 
-    public bool OwnsVinyl { get; init; }
+    public bool OwnedPhysically { get; init; }
 
     public bool NeedsReduxReview { get; init; }
 

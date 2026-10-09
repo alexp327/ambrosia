@@ -21,7 +21,7 @@ public static class SpreadsheetFile
     public static IReadOnlyList<string> Headers { get; } =
     [
         "artist", "title", "rating", "notes", "highlights", "recommender",
-        "date reviewed", "owns vinyl", "redux review",
+        "date reviewed", "owned physically", "redux review",
         "musicbrainz id",
         "matched artist", "matched title", "primary type", "secondary types",
         "first release date", "genres",
@@ -66,7 +66,9 @@ public static class SpreadsheetFile
             Highlights = Value(fields, "highlights"),
             Recommender = Value(fields, "recommender"),
             DateReviewed = Date(Value(fields, "datereviewed")),
-            OwnsVinyl = Flag(Value(fields, "ownsvinyl")),
+            // The sheet itself predates the term and says "owns vinyl"; this
+            // tool's own files say what the app does.
+            OwnedPhysically = Flag(Value(fields, "ownedphysically")) || Flag(Value(fields, "ownsvinyl")),
             NeedsReduxReview = Flag(Value(fields, "reduxreview")) || Flag(Value(fields, "needsreduxreview")),
             MusicBrainzId = musicBrainzId,
             // Only a row the first pass matched carries metadata; one rescued by
@@ -94,7 +96,7 @@ public static class SpreadsheetFile
         row.Highlights,
         row.Recommender,
         row.DateReviewed?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty,
-        row.OwnsVinyl ? "yes" : "no",
+        row.OwnedPhysically ? "yes" : "no",
         row.NeedsReduxReview ? "yes" : "no",
         row.MusicBrainzId?.ToString() ?? string.Empty,
         row.Project?.Artist ?? string.Empty,

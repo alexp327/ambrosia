@@ -66,7 +66,7 @@ rule can change without a migration.
 | `highlights` | text — standout tracks as prose, not a relation |
 | `recommender` | text — a name, not a foreign key |
 | `date_reviewed` | date |
-| `owns_vinyl` | bool |
+| `owned_physically` | bool |
 | `needs_redux_review` | bool |
 
 Unique on `(user_id, project_id)`: one Review per Project per user. Revisiting
