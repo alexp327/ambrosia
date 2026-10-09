@@ -49,7 +49,7 @@ public sealed class SchemaConstraintTests(PostgresFixture postgres)
             """
             INSERT INTO reviews
                 (id, user_id, project_id, rating, notes, highlights, recommender,
-                 date_reviewed, owns_vinyl, needs_redux_review)
+                 date_reviewed, owned_physically, needs_redux_review)
             VALUES (@id, @user_id, @project_id, @rating, '', '', '', DATE '2026-01-01', false, false)
             """,
             connection);

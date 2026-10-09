@@ -21,7 +21,7 @@ public sealed record CreateReview(
     string? Highlights,
     string? Recommender,
     DateOnly DateReviewed,
-    bool OwnsVinyl,
+    bool OwnedPhysically,
     bool NeedsReduxReview) : ICommand<ReviewResponse>;
 
 /// <summary>
@@ -164,7 +164,7 @@ public sealed class CreateReviewHandler(
             request.Highlights,
             request.Recommender,
             request.DateReviewed,
-            request.OwnsVinyl,
+            request.OwnedPhysically,
             request.NeedsReduxReview,
             // A Project already stored is attached by identifier alone: the row
             // was read untracked, and handing EF the instance would ask it to

@@ -38,7 +38,7 @@ public sealed class CreateReviewHandlerTests
         "Highlights",
         "A friend",
         new DateOnly(2026, 3, 4),
-        OwnsVinyl: true,
+        OwnedPhysically: true,
         NeedsReduxReview: false);
 
     private static (CreateReviewHandler Handler, FakeReviewRepository Reviews) Handler(

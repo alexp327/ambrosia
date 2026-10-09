@@ -1,5 +1,7 @@
+using Ambrosia.Api.Data;
 using Ambrosia.Api.Startup;
 using Ambrosia.Api.Tests.Harness;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 
@@ -65,6 +67,43 @@ public sealed class MigrationTests(PostgresFixture postgres)
 
         Assert.Equal(0, await RowCountAsync(connectionString, "projects"));
         Assert.Equal(0, await RowCountAsync(connectionString, "reviews"));
+    }
+
+    /// <summary>
+    /// A column renamed under rows a reviewer already has: a rename that drops
+    /// and re-adds would reset every Review to not owned.
+    /// </summary>
+    [Fact]
+    public async Task Keep_whether_a_Review_is_owned_physically_across_the_rename()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        await using (var db = new AmbrosiaDbContext(
+            new DbContextOptionsBuilder<AmbrosiaDbContext>().UseNpgsql(connectionString).Options))
+        {
+            await db.Database.MigrateAsync("20260901023347_CoreSchema");
+        }
+
+        var project = Guid.NewGuid();
+        await ExecuteAsync(
+            connectionString,
+            $$"""
+            INSERT INTO projects (id, musicbrainz_id, artist, title, primary_type, secondary_types, first_release_date, genres)
+            VALUES ('{{project}}', '{{Guid.NewGuid()}}', 'Nas', 'Illmatic', 'Album', '{}', '1994', '{}');
+            INSERT INTO reviews (id, user_id, project_id, rating, notes, highlights, recommender, date_reviewed, owns_vinyl, needs_redux_review)
+            VALUES ('{{Guid.NewGuid()}}', '{{Guid.NewGuid()}}', '{{project}}', 9, '', '', '', '2026-01-01', true, false);
+            """);
+
+        Assert.Equal(0, await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance));
+
+        Assert.Equal(1, await RowCountAsync(connectionString, "reviews WHERE owned_physically"));
+    }
+
+    private static async Task ExecuteAsync(string connectionString, string sql)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
     }
 
     private static async Task<int> RowCountAsync(string connectionString, string from)

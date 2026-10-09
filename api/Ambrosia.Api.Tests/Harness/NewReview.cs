@@ -21,7 +21,7 @@ public static class NewReview
             highlights = "The closing track",
             recommender,
             dateReviewed,
-            ownsVinyl = true,
+            ownedPhysically = true,
             needsReduxReview = true,
         };
 

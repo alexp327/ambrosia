@@ -278,7 +278,7 @@
           "highlights",
           "recommender",
           "dateReviewed",
-          "ownsVinyl",
+          "ownedPhysically",
           "needsReduxReview"
         ],
         "type": "object",
@@ -312,7 +312,7 @@
             "type": "string",
             "format": "date"
           },
-          "ownsVinyl": {
+          "ownedPhysically": {
             "type": "boolean"
           },
           "needsReduxReview": {
@@ -547,7 +547,7 @@
           "highlights",
           "recommender",
           "dateReviewed",
-          "ownsVinyl",
+          "ownedPhysically",
           "needsReduxReview",
           "project"
         ],
@@ -574,7 +574,7 @@
             "type": "string",
             "format": "date"
           },
-          "ownsVinyl": {
+          "ownedPhysically": {
             "type": "boolean"
           },
           "needsReduxReview": {
@@ -592,7 +592,7 @@
           "highlights",
           "recommender",
           "dateReviewed",
-          "ownsVinyl",
+          "ownedPhysically",
           "needsReduxReview"
         ],
         "type": "object",
@@ -631,7 +631,7 @@
             ],
             "format": "date"
           },
-          "ownsVinyl": {
+          "ownedPhysically": {
             "type": [
               "null",
               "boolean"

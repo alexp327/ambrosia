@@ -15,7 +15,7 @@ public sealed record ReviewResponse(
     string Highlights,
     string Recommender,
     DateOnly DateReviewed,
-    bool OwnsVinyl,
+    bool OwnedPhysically,
     bool NeedsReduxReview,
     ProjectResponse Project)
 {
@@ -31,7 +31,7 @@ public sealed record ReviewResponse(
         review.Highlights,
         review.Recommender,
         review.DateReviewed,
-        review.OwnsVinyl,
+        review.OwnedPhysically,
         review.NeedsReduxReview,
         ProjectResponse.From(project));
 

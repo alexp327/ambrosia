@@ -26,7 +26,7 @@ public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
             highlights = "Track four",
             recommender = "A colleague",
             dateReviewed = "2026-02-20",
-            ownsVinyl = false,
+            ownedPhysically = false,
             needsReduxReview = true,
         });
 
@@ -38,7 +38,7 @@ public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
         Assert.Equal("Track four", review.GetProperty("highlights").GetString());
         Assert.Equal("A colleague", review.GetProperty("recommender").GetString());
         Assert.Equal("2026-02-20", review.GetProperty("dateReviewed").GetString());
-        Assert.False(review.GetProperty("ownsVinyl").GetBoolean());
+        Assert.False(review.GetProperty("ownedPhysically").GetBoolean());
         Assert.True(review.GetProperty("needsReduxReview").GetBoolean());
     }
 
@@ -56,7 +56,7 @@ public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
         Assert.Equal(7, review.GetProperty("rating").GetInt32());
         Assert.Equal(seeded.Notes, review.GetProperty("notes").GetString());
         Assert.Equal(seeded.Recommender, review.GetProperty("recommender").GetString());
-        Assert.Equal(seeded.OwnsVinyl, review.GetProperty("ownsVinyl").GetBoolean());
+        Assert.Equal(seeded.OwnedPhysically, review.GetProperty("ownedPhysically").GetBoolean());
     }
 
     [Fact]

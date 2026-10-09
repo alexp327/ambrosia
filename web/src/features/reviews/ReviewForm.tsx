@@ -96,9 +96,9 @@ export function ReviewForm({
       </Field>
 
       <Toggle
-        label="I own this on vinyl"
-        checked={values.ownsVinyl}
-        onCheckedChange={(checked) => set("ownsVinyl", checked)}
+        label="I own a physical copy"
+        checked={values.ownedPhysically}
+        onCheckedChange={(checked) => set("ownedPhysically", checked)}
       />
 
       <Toggle

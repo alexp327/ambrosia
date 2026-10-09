@@ -9,7 +9,7 @@ const review = {
   highlights: "The one with the bassline",
   recommender: "new release",
   dateReviewed: "2026-01-03",
-  ownsVinyl: true,
+  ownedPhysically: true,
   needsReduxReview: false,
   project: {
     id: "2",
@@ -33,7 +33,7 @@ describe("valuesOf", () => {
       highlights: "The one with the bassline",
       recommender: "new release",
       dateReviewed: "2026-01-03",
-      ownsVinyl: true,
+      ownedPhysically: true,
       needsReduxReview: false,
     });
   });
@@ -52,7 +52,7 @@ describe("emptyReview", () => {
     expect(values.notes).toBe("");
     expect(values.highlights).toBe("");
     expect(values.recommender).toBe("");
-    expect(values.ownsVinyl).toBe(false);
+    expect(values.ownedPhysically).toBe(false);
     expect(values.needsReduxReview).toBe(false);
   });
 

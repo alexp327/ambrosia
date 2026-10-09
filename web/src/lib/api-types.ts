@@ -81,7 +81,7 @@ export interface components {
             recommender: null | string;
             /** Format: date */
             dateReviewed: string;
-            ownsVinyl: boolean;
+            ownedPhysically: boolean;
             needsReduxReview: boolean;
         };
         PickerValuesResponse: {
@@ -137,7 +137,7 @@ export interface components {
             recommender: string;
             /** Format: date */
             dateReviewed: string;
-            ownsVinyl: boolean;
+            ownedPhysically: boolean;
             needsReduxReview: boolean;
             project: components["schemas"]["ProjectResponse"];
         };
@@ -149,7 +149,7 @@ export interface components {
             recommender: null | string;
             /** Format: date */
             dateReviewed: null | string;
-            ownsVinyl: null | boolean;
+            ownedPhysically: null | boolean;
             needsReduxReview: null | boolean;
         };
     };

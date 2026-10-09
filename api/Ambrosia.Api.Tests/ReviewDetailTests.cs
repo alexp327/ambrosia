@@ -25,7 +25,7 @@ public sealed class ReviewDetailTests(PostgresFixture postgres)
         Assert.Equal(seeded.Highlights, review.GetProperty("highlights").GetString());
         Assert.Equal(seeded.Recommender, review.GetProperty("recommender").GetString());
         Assert.Equal(seeded.DateReviewed.ToString("yyyy-MM-dd"), review.GetProperty("dateReviewed").GetString());
-        Assert.Equal(seeded.OwnsVinyl, review.GetProperty("ownsVinyl").GetBoolean());
+        Assert.Equal(seeded.OwnedPhysically, review.GetProperty("ownedPhysically").GetBoolean());
         Assert.Equal(seeded.NeedsReduxReview, review.GetProperty("needsReduxReview").GetBoolean());
         Assert.Equal(
             FixtureData.Projects[0].Title,

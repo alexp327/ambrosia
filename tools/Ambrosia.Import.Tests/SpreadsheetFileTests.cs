@@ -25,7 +25,7 @@ public sealed class SpreadsheetFileTests
         Assert.Equal("Notes, with a comma", row.Notes);
         Assert.Equal("The one with the \"bassline\"", row.Highlights);
         Assert.Equal(new DateOnly(1994, 4, 15), row.DateReviewed);
-        Assert.True(row.OwnsVinyl);
+        Assert.True(row.OwnedPhysically);
         Assert.False(row.NeedsReduxReview);
         // Nothing matched it yet, so there is nothing to import it as.
         Assert.Null(row.MusicBrainzId);
@@ -43,7 +43,7 @@ public sealed class SpreadsheetFileTests
 
         var row = Assert.Single(rows);
         Assert.Equal(string.Empty, row.Notes);
-        Assert.False(row.OwnsVinyl);
+        Assert.False(row.OwnedPhysically);
     }
 
     [Fact]
@@ -89,6 +89,7 @@ public sealed class SpreadsheetFileTests
             Rating = 6,
             Notes = "Multi\nline",
             DateReviewed = new DateOnly(2026, 1, 2),
+            OwnedPhysically = true,
             NeedsReduxReview = true,
         }.With(new Ambrosia.Api.Models.ProjectCandidate
         {
@@ -111,6 +112,7 @@ public sealed class SpreadsheetFileTests
         Assert.Equal(matched.Project.FirstReleaseDate, read.Project.FirstReleaseDate);
         Assert.Equal(matched.Project.Genres, read.Project.Genres);
         Assert.Equal("Multi\nline", read.Notes);
+        Assert.True(read.OwnedPhysically);
         Assert.True(read.NeedsReduxReview);
     }
 }

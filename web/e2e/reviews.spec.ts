@@ -507,6 +507,21 @@ test("editing a review shows the new rating straight away", async ({ page }) => 
   await expect(rowFor(page, illmatic.title)).toContainText("7");
 });
 
+test("owning a physical copy is set from the form and shown on the Review", async ({ page }) => {
+  await page.goto("/");
+  await rowFor(page, illmatic.title).click();
+  const owned = page.getByRole("term").filter({ hasText: "Owned physically" });
+
+  // Both ways, so neither the fixture's value nor a default can pass for it.
+  for (const [checked, shown] of [[false, "No"], [true, "Yes"]] as const) {
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByRole("switch", { name: "I own a physical copy" }).setChecked(checked);
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
+    await expect(owned.locator("xpath=following-sibling::dd[1]")).toHaveText(shown);
+  }
+});
+
 test("the date reviewed is picked from a calendar, up to today", async ({ page }, testInfo) => {
   await page.goto("/");
   await rowFor(page, myIronLung.title).click();
