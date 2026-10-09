@@ -542,7 +542,7 @@ test("on a desktop the bar stays put while a field is being typed in", async ({ 
   await expect(bar(page)).toBeVisible();
 });
 
-test("searching narrows the list with the chips, survives reload, and folds away when emptied", async ({ page }) => {
+test("searching narrows the list with the chips, survives reload, clears with its cross, and folds away when emptied", async ({ page }) => {
   await page.goto("/");
   const rating = await ratingOf(page, illmatic.title);
 
@@ -565,9 +565,12 @@ test("searching narrows the list with the chips, survives reload, and folds away
   await page.getByRole("button", { name: `Remove Rating is not ${rating}` }).click();
   await expect(rowFor(page, illmatic.title)).toBeVisible();
 
-  await searchField(page).fill("");
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(searchField(page)).toHaveValue("");
+  await expect(searchField(page)).toBeFocused();
   await expect(page).toHaveURL(/\/$/);
   await expect(rowFor(page, acidRap.title)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Clear search" })).toBeHidden();
   await searchField(page).blur();
   await expect(searchField(page)).toBeHidden();
   await expect(page.getByRole("button", { name: "Search", exact: true })).toBeVisible();
