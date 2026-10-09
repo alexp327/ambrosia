@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { ArchiveIcon, DiscAlbumIcon } from "lucide-react";
 import { Link } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import type { Origin } from "../../chrome/tabs";
@@ -8,11 +9,14 @@ import { releaseYear } from "./format";
 
 /**
  * One row of the list, made recognisable at a glance: cover art, artist,
- * title, year, rating, and the Project's type as a badge.
+ * title, year, rating, the Project's type as a badge, and an icon each for
+ * Owned Physically and the Redux flag when they're set. The Redux icon is the
+ * Redux Queue tab's, since that's where a flagged Review is listed.
  *
  * The whole row is the link to the Review. Named from all of its text, it
  * would open with the art's alt text and wade through the type and year, so it
- * is named from the three parts a reader picks a row by: "Illmatic Nas 7/10".
+ * is named from the three parts a reader picks a row by, plus whichever flags
+ * it is marked with: "Illmatic Nas 7/10 Owned physically".
  *
  * A screen listing Reviews under a tab other than Reviews passes its origin, so
  * that tab stays lit on the Review it opens. A sorted list passes the field
@@ -37,7 +41,13 @@ export function ReviewRow({
       className="flex items-center gap-3 rounded-sm py-3 no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       to={`/reviews/${review.id}`}
       state={origin}
-      aria-labelledby={`${id}-title ${id}-artist ${id}-rating`}
+      aria-labelledby={[
+        `${id}-title`,
+        `${id}-artist`,
+        `${id}-rating`,
+        ...(review.ownedPhysically ? [`${id}-owned`] : []),
+        ...(review.needsReduxReview ? [`${id}-redux`] : []),
+      ].join(" ")}
     >
       <CoverArt url={project.coverArtUrl} title={project.title} />
       {/* Long titles truncate rather than pushing the rating off a narrow screen. */}
@@ -51,6 +61,8 @@ export function ReviewRow({
         <p className="m-0 flex items-center gap-2 text-sm text-muted-foreground">
           {project.type !== null && <Badge variant="secondary">{project.type}</Badge>}
           {year}
+          {review.ownedPhysically && <DiscAlbumIcon id={`${id}-owned`} role="img" aria-label="Owned physically" className="size-4" />}
+          {review.needsReduxReview && <ArchiveIcon id={`${id}-redux`} role="img" aria-label="In the Crate" className="size-4" />}
         </p>
         {detail !== undefined && <p className="m-0 text-sm text-muted-foreground">{detail}</p>}
       </div>

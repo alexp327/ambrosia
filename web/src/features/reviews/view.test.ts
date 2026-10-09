@@ -33,6 +33,9 @@ const title = (text: string, negated = false): Chip => ({ field: "title", negate
 const released = (from: number | null, to: number | null): Chip => ({ field: "released", from, to });
 const reviewed = (from: string | null, to: string | null): Chip => ({ field: "reviewed", from, to });
 
+const owned = (value: boolean): Chip => ({ field: "ownedPhysically", value });
+const redux = (value: boolean): Chip => ({ field: "redux", value });
+
 const viewWith = (chip: Chip): ListView => ({ chips: [chip], sort: defaultSort });
 
 describe("readView", () => {
@@ -171,6 +174,19 @@ describe("readView", () => {
     expect(readView(query).chips).toEqual([]);
   });
 
+  it("reads Owned Physically and the Redux flag as yes or no", () => {
+    expect(readView("ownedPhysically=yes").chips).toEqual([owned(true)]);
+    expect(readView("ownedPhysically=no").chips).toEqual([owned(false)]);
+    expect(readView("redux=yes&~ownedPhysically=no").chips).toEqual([redux(true), { ...owned(false), off: true }]);
+  });
+
+  it.each(["ownedPhysically=", "ownedPhysically=true", "ownedPhysically=Yes", "ownedPhysically=!yes", "redux=yes,no"])(
+    "drops a yes or no chip it can't parse: %s",
+    (query) => {
+      expect(readView(query).chips).toEqual([]);
+    },
+  );
+
   it("reads a sort in either direction", () => {
     expect(readView("sort=rating").sort).toEqual({ key: "rating", descending: false });
     expect(readView("sort=-rating").sort).toEqual({ key: "rating", descending: true });
@@ -272,6 +288,8 @@ describe("writeView", () => {
     "~released=..1999",
     "released=1990..1999&reviewed=2026-01-01..2026-03-31",
     "~reviewed=..2026-03-31&sort=released",
+    "ownedPhysically=yes&redux=no&sort=-ownedPhysically",
+    "~redux=yes&sort=redux",
   ])(
     "round-trips %s",
     (query) => {
@@ -322,6 +340,10 @@ describe("chipLabel", () => {
     [reviewed(null, "2026-03-31"), "Date reviewed is ≤ 31 Mar 2026"],
     [reviewed("2026-01-03", "2026-03-31"), "Date reviewed is 3 Jan 2026–31 Mar 2026"],
     [reviewed("2026-01-03", "2026-01-03"), "Date reviewed is 3 Jan 2026"],
+    [owned(true), "Owned physically is yes"],
+    [owned(false), "Owned physically is no"],
+    [redux(true), "In the Crate is yes"],
+    [redux(false), "In the Crate is no"],
   ])("names %j as %s", (chip, label) => {
     expect(chipLabel(chip)).toBe(label);
   });
@@ -342,6 +364,11 @@ describe("sortBy", () => {
 
   it("starts release dates at the newest", () => {
     expect(sortBy("released")).toEqual({ key: "released", descending: true });
+  });
+
+  it("starts yes or no keys at yes", () => {
+    expect(sortBy("ownedPhysically")).toEqual({ key: "ownedPhysically", descending: true });
+    expect(sortBy("redux")).toEqual({ key: "redux", descending: true });
   });
 });
 
@@ -375,6 +402,11 @@ describe("rowDetail", () => {
 
   it("adds nothing for the title, which every row already shows", () => {
     expect(rowDetail(review, { key: "title", descending: false })).toBeUndefined();
+  });
+
+  it("adds nothing for Owned Physically or the Redux flag, which every row marks", () => {
+    expect(rowDetail(review, { key: "ownedPhysically", descending: true })).toBeUndefined();
+    expect(rowDetail(review, { key: "redux", descending: false })).toBeUndefined();
   });
 
   it("shows a release date more precise than the row's year, or that there isn't one", () => {

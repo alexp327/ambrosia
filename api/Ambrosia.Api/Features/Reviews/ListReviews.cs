@@ -172,6 +172,20 @@ internal sealed record Range<T>(T? From, T? To)
     }
 }
 
+/// <summary>
+/// Owned Physically or the Redux flag: <c>yes</c> or <c>no</c>, and nothing
+/// else. There is no "is not", because "is not yes" is just "no".
+/// </summary>
+internal static class YesNo
+{
+    public static bool? Parse(string value) => value switch
+    {
+        "yes" => true,
+        "no" => false,
+        _ => null,
+    };
+}
+
 internal static class Ranges
 {
     public static Range<int>? Years(string value) => Range<int>.Parse(value, Year);
@@ -198,6 +212,8 @@ internal enum SortKey
     Type,
     Title,
     Released,
+    OwnedPhysically,
+    Redux,
 }
 
 /// <summary>
@@ -208,7 +224,8 @@ internal enum SortKey
 /// rows.
 ///
 /// Text keys ignore case, so "dvsn" sits among the Ds, and keep a leading
-/// "The", so a name sorts as it is written. An empty value is the lowest.
+/// "The", so a name sorts as it is written. An empty value is the lowest. A
+/// yes is higher than a no, so descending puts yes first.
 /// </summary>
 internal sealed record Sort(SortKey Key, bool Descending)
 {
@@ -227,6 +244,8 @@ internal sealed record Sort(SortKey Key, bool Descending)
             "type" => SortKey.Type,
             "title" => SortKey.Title,
             "released" => SortKey.Released,
+            "ownedPhysically" => SortKey.OwnedPhysically,
+            "redux" => SortKey.Redux,
             _ => null,
         };
 
@@ -249,7 +268,7 @@ public sealed class ListReviewsValidator : AbstractValidator<ListReviews>
         {
             foreach (var (name, values) in parameters)
             {
-                if (name is not ("rating" or "artist" or "recommender" or "type" or "title" or "released" or "reviewed" or "sort"))
+                if (name is not ("rating" or "artist" or "recommender" or "type" or "title" or "released" or "reviewed" or "ownedPhysically" or "redux" or "sort"))
                 {
                     context.AddFailure(name, $"'{name}' is not something the list can be filtered or sorted by.");
                 }
@@ -299,11 +318,15 @@ public sealed class ListReviewsValidator : AbstractValidator<ListReviews>
                         name,
                         $"'{values[0]}' is not a date reviewed filter. Use YYYY-MM-DD dates as 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31.");
                 }
+                else if (name is "ownedPhysically" or "redux" && YesNo.Parse(values[0]) is null)
+                {
+                    context.AddFailure(name, $"'{values[0]}' is not a yes or no filter. Use yes or no.");
+                }
                 else if (name == "sort" && Sort.Parse(values[0]) is null)
                 {
                     context.AddFailure(
                         name,
-                        $"'{values[0]}' is not a sort. Use reviewed, rating, artist, recommender, type, title or released, with - for descending.");
+                        $"'{values[0]}' is not a sort. Use reviewed, rating, artist, recommender, type, title, released, ownedPhysically or redux, with - for descending.");
                 }
             }
         });
@@ -321,6 +344,8 @@ internal sealed class ReviewsForUser : Specification<Review>
         TextFilter? title,
         Range<int>? released,
         Range<DateOnly>? reviewed,
+        bool? ownedPhysically,
+        bool? redux,
         Sort sort)
     {
         Query.Where(r => r.UserId == userId);
@@ -407,6 +432,16 @@ internal sealed class ReviewsForUser : Specification<Review>
             Query.Where(r => r.DateReviewed <= toDate);
         }
 
+        if (ownedPhysically is { } owned)
+        {
+            Query.Where(r => r.OwnedPhysically == owned);
+        }
+
+        if (redux is { } flagged)
+        {
+            Query.Where(r => r.NeedsReduxReview == flagged);
+        }
+
         // The list screen shows artist, title and year on every row, so the
         // Project comes with the Review rather than in a request per row.
         Query.Include(r => r.Project);
@@ -467,6 +502,20 @@ internal sealed class ReviewsForUser : Specification<Review>
                 Query.OrderBy(r => r.Project.FirstReleaseDate ?? string.Empty)
                     .ThenByDescending(r => r.DateReviewed);
                 break;
+
+            // False before true, so ascending is no first.
+            case { Key: SortKey.OwnedPhysically, Descending: true }:
+                Query.OrderByDescending(r => r.OwnedPhysically).ThenByDescending(r => r.DateReviewed);
+                break;
+            case { Key: SortKey.OwnedPhysically, Descending: false }:
+                Query.OrderBy(r => r.OwnedPhysically).ThenByDescending(r => r.DateReviewed);
+                break;
+            case { Key: SortKey.Redux, Descending: true }:
+                Query.OrderByDescending(r => r.NeedsReduxReview).ThenByDescending(r => r.DateReviewed);
+                break;
+            case { Key: SortKey.Redux, Descending: false }:
+                Query.OrderBy(r => r.NeedsReduxReview).ThenByDescending(r => r.DateReviewed);
+                break;
         }
 
         Query.AsNoTracking();
@@ -506,11 +555,20 @@ public sealed class ListReviewsHandler(IReviewRepository reviews, AmbrosiaOption
         var reviewed = request.Parameters.TryGetValue("reviewed", out var dates)
             ? Ranges.Dates(dates[0])
             : null;
+        var ownedPhysically = request.Parameters.TryGetValue("ownedPhysically", out var owned)
+            ? YesNo.Parse(owned[0])
+            : null;
+        var redux = request.Parameters.TryGetValue("redux", out var flagged)
+            ? YesNo.Parse(flagged[0])
+            : null;
         var sort = request.Parameters.TryGetValue("sort", out var sorts)
             ? Sort.Parse(sorts[0])!
             : Sort.Default;
 
-        var found = await reviews.ListAsync(new ReviewsForUser(options.UserId, rating, artist, recommender, type, title, released, reviewed, sort), cancellationToken);
+        var found = await reviews.ListAsync(
+            new ReviewsForUser(
+                options.UserId, rating, artist, recommender, type, title, released, reviewed, ownedPhysically, redux, sort),
+            cancellationToken);
 
         return found.Select(review => ReviewResponse.From(review)).ToArray();
     }

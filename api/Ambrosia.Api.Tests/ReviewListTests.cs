@@ -541,6 +541,69 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         Assert.True(problem.GetProperty("errors").TryGetProperty(parameter, out _));
     }
 
+    // Newest reviewed first: Dummy (neither), My Iron Lung (both), Acid Rap
+    // (Redux only) and Illmatic (owned only).
+    [Theory]
+    [InlineData("ownedPhysically=yes", new[] { "My Iron Lung", "Illmatic" })]
+    [InlineData("ownedPhysically=no", new[] { "Dummy", "Acid Rap" })]
+    [InlineData("redux=yes", new[] { "My Iron Lung", "Acid Rap" })]
+    [InlineData("redux=no", new[] { "Dummy", "Illmatic" })]
+    [InlineData("ownedPhysically=yes&redux=no", new[] { "Illmatic" })]
+    [InlineData("ownedPhysically=no&redux=no", new[] { "Dummy" })]
+    [InlineData("redux=yes&title=acid", new[] { "Acid Rap" })]
+    public async Task Narrow_the_list_by_owned_physically_or_the_redux_flag(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await SaveFlagged(client);
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    // Yes is higher than no, and each half is newest reviewed first whichever
+    // way the flag runs.
+    [Theory]
+    [InlineData("sort=-ownedPhysically", new[] { "My Iron Lung", "Illmatic", "Dummy", "Acid Rap" })]
+    [InlineData("sort=ownedPhysically", new[] { "Dummy", "Acid Rap", "My Iron Lung", "Illmatic" })]
+    [InlineData("sort=-redux", new[] { "My Iron Lung", "Acid Rap", "Dummy", "Illmatic" })]
+    [InlineData("sort=redux", new[] { "Dummy", "Illmatic", "My Iron Lung", "Acid Rap" })]
+    [InlineData("sort=-redux&ownedPhysically=yes", new[] { "My Iron Lung", "Illmatic" })]
+    public async Task Sort_by_owned_physically_or_the_redux_flag(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await SaveFlagged(client);
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    [Theory]
+    [InlineData("ownedPhysically=", "ownedPhysically")]
+    [InlineData("ownedPhysically=true", "ownedPhysically")]
+    [InlineData("ownedPhysically=Yes", "ownedPhysically")]
+    [InlineData("ownedPhysically=!yes", "ownedPhysically")]
+    [InlineData("ownedPhysically=yes,no", "ownedPhysically")]
+    [InlineData("ownedPhysically=yes&ownedPhysically=no", "ownedPhysically")]
+    [InlineData("redux=1", "redux")]
+    [InlineData("redux=", "redux")]
+    [InlineData("owned=yes", "owned")]
+    [InlineData("sort=owned", "sort")]
+    public async Task Reject_a_yes_or_no_filter_it_cannot_read(string query, string parameter)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var response = await client.GetAsync($"/api/reviews?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(problem.GetProperty("errors").TryGetProperty(parameter, out _));
+    }
+
     private static async Task SaveDated(HttpClient client)
     {
         await Save(client, Candidate("Nas", "Illmatic", "1994-04-19"), dateReviewed: "2026-01-10");
@@ -548,6 +611,14 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         await Save(client, Candidate("Madvillain", "Madvillainy", "2004-03-23"), dateReviewed: "2026-02-28");
         await Save(client, Candidate("Kendrick Lamar", "good kid, m.A.A.d city", "2012-10"), dateReviewed: "2026-03-15");
         await Save(client, Candidate("Radiohead", "My Iron Lung", null), dateReviewed: "2026-04-01");
+    }
+
+    private static async Task SaveFlagged(HttpClient client)
+    {
+        await Save(client, Candidate("Nas", "Illmatic"), dateReviewed: "2026-03-01", ownedPhysically: true, needsReduxReview: false);
+        await Save(client, Candidate("Chance the Rapper", "Acid Rap"), dateReviewed: "2026-03-02", ownedPhysically: false, needsReduxReview: true);
+        await Save(client, Candidate("Radiohead", "My Iron Lung"), dateReviewed: "2026-03-03", ownedPhysically: true, needsReduxReview: true);
+        await Save(client, Candidate("Portishead", "Dummy"), dateReviewed: "2026-03-04", ownedPhysically: false, needsReduxReview: false);
     }
 
     private static async Task SaveTyped(HttpClient client)
@@ -579,10 +650,17 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         HttpClient client,
         ProjectCandidate candidate,
         string recommender = "A friend",
-        string dateReviewed = "2026-03-04") =>
+        string dateReviewed = "2026-03-04",
+        bool ownedPhysically = true,
+        bool needsReduxReview = true) =>
         (await client.PostAsJsonAsync(
             "/api/reviews",
-            NewReview.Of(candidate, recommender: recommender, dateReviewed: dateReviewed)))
+            NewReview.Of(
+                candidate,
+                recommender: recommender,
+                dateReviewed: dateReviewed,
+                ownedPhysically: ownedPhysically,
+                needsReduxReview: needsReduxReview)))
         .EnsureSuccessStatusCode();
 
     private static string[] TitlesOf(JsonElement[] reviews) =>

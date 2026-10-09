@@ -87,9 +87,23 @@ public static class ReviewEndpoints
                 });
                 operation.Parameters.Add(new OpenApiParameter
                 {
+                    Name = "ownedPhysically",
+                    In = ParameterLocation.Query,
+                    Description = "yes or no: whether the Project is owned in any physical format.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                });
+                operation.Parameters.Add(new OpenApiParameter
+                {
+                    Name = "redux",
+                    In = ParameterLocation.Query,
+                    Description = "yes or no: whether the Review is flagged for a Redux Review.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                });
+                operation.Parameters.Add(new OpenApiParameter
+                {
                     Name = "sort",
                     In = ParameterLocation.Query,
-                    Description = "One key, reviewed, rating, artist, recommender, type, title or released, ascending; a leading - means descending. Defaults to -reviewed.",
+                    Description = "One key, reviewed, rating, artist, recommender, type, title, released, ownedPhysically or redux, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed.",
                     Schema = new OpenApiSchema { Type = JsonSchemaType.String },
                 });
 

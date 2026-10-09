@@ -13,7 +13,9 @@ public static class NewReview
         ProjectCandidate candidate,
         int rating = 8,
         string recommender = "A friend",
-        string dateReviewed = "2026-03-04") => new
+        string dateReviewed = "2026-03-04",
+        bool ownedPhysically = true,
+        bool needsReduxReview = true) => new
         {
             project = Project(candidate),
             rating,
@@ -21,8 +23,8 @@ public static class NewReview
             highlights = "The closing track",
             recommender,
             dateReviewed,
-            ownedPhysically = true,
-            needsReduxReview = true,
+            ownedPhysically,
+            needsReduxReview,
         };
 
     public static object Project(ProjectCandidate candidate) => new

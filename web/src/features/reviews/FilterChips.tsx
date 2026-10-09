@@ -4,14 +4,25 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { ControlSheet } from "./ControlSheet";
+import { FlagEditor } from "./FlagEditor";
 import { ReleasedEditor, ReviewedEditor } from "./RangeEditor";
 import { RatingEditor } from "./RatingEditor";
 import { TextEditor } from "./TextEditor";
 import { TitleEditor } from "./TitleEditor";
-import { chipLabel, fieldLabel, type Chip, type TextChip } from "./view";
+import { chipLabel, fieldLabel, isFlag, type Chip, type TextChip } from "./view";
 
 /** Every field a chip can be added for, in the order "+ Filter" offers them. */
-const fields: readonly Chip["field"][] = ["artist", "title", "rating", "type", "released", "reviewed", "recommender"];
+const fields: readonly Chip["field"][] = [
+  "artist",
+  "title",
+  "rating",
+  "type",
+  "released",
+  "reviewed",
+  "ownedPhysically",
+  "redux",
+  "recommender",
+];
 
 /**
  * "+ Filter" and the chips it has added, in one row that scrolls sideways on a
@@ -163,6 +174,16 @@ function Editor({
   if (field === "reviewed") {
     return (
       <ReviewedEditor initial={initial?.field === "reviewed" ? initial : null} onApply={onApply} onRemove={onRemove} />
+    );
+  }
+  if (field === "ownedPhysically" || field === "redux") {
+    return (
+      <FlagEditor
+        field={field}
+        initial={initial !== null && isFlag(initial) && initial.field === field ? initial : null}
+        onApply={onApply}
+        onRemove={onRemove}
+      />
     );
   }
   return (
