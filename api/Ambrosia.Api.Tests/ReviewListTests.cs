@@ -411,6 +411,145 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         Assert.True(problem.GetProperty("errors").TryGetProperty("type", out _));
     }
 
+    // Five Projects, newest reviewed first: My Iron Lung (no release date),
+    // good kid (2012), Madvillainy (2004), The Infamous (1995) and Illmatic
+    // (1994). A title is matched as part of it, ignoring case.
+    [Theory]
+    [InlineData("title=ill", new[] { "Madvillainy", "Illmatic" })]
+    [InlineData("title=ILL", new[] { "Madvillainy", "Illmatic" })]
+    [InlineData("title=!ill", new[] { "My Iron Lung", "good kid, m.A.A.d city", "The Infamous" })]
+    [InlineData("title=the", new[] { "The Infamous" })]
+    [InlineData("title=kid%5C, m", new[] { "good kid, m.A.A.d city" })]
+    [InlineData("title=%25", new string[0])]
+    [InlineData("title=_", new string[0])]
+    [InlineData("title=ill&rating=..6", new string[0])]
+    public async Task Narrow_the_list_by_part_of_the_title(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await SaveDated(client);
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    // The year is the first release date's, however precise the date; a
+    // Project with none has no year to be in range.
+    [Theory]
+    [InlineData("released=1995..", new[] { "good kid, m.A.A.d city", "Madvillainy", "The Infamous" })]
+    [InlineData("released=..1995", new[] { "The Infamous", "Illmatic" })]
+    [InlineData("released=1994..1995", new[] { "The Infamous", "Illmatic" })]
+    [InlineData("released=2004..2004", new[] { "Madvillainy" })]
+    [InlineData("released=1996..2003", new string[0])]
+    public async Task Narrow_the_list_by_release_year(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await SaveDated(client);
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    // Both ends are whole days, and both are in range.
+    [Theory]
+    [InlineData("reviewed=2026-02-01..", new[] { "My Iron Lung", "good kid, m.A.A.d city", "Madvillainy", "The Infamous" })]
+    [InlineData("reviewed=..2026-02-28", new[] { "Madvillainy", "The Infamous", "Illmatic" })]
+    [InlineData("reviewed=2026-02-01..2026-02-28", new[] { "Madvillainy", "The Infamous" })]
+    [InlineData("reviewed=2026-03-15..2026-03-15", new[] { "good kid, m.A.A.d city" })]
+    [InlineData("reviewed=2026-02-01..&released=..2000", new[] { "The Infamous" })]
+    public async Task Narrow_the_list_by_date_reviewed(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await SaveDated(client);
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    // Lower-case "good kid" sorts among the Gs, and "The Infamous" among the
+    // Ts. No release date is the lowest; a year alone sorts before any date
+    // within it.
+    [Theory]
+    [InlineData("sort=title", new[] { "good kid, m.A.A.d city", "Illmatic", "Madvillainy", "My Iron Lung", "The Infamous" })]
+    [InlineData("sort=-title", new[] { "The Infamous", "My Iron Lung", "Madvillainy", "Illmatic", "good kid, m.A.A.d city" })]
+    [InlineData("sort=released", new[] { "My Iron Lung", "Illmatic", "The Infamous", "Madvillainy", "good kid, m.A.A.d city" })]
+    [InlineData("sort=-released", new[] { "good kid, m.A.A.d city", "Madvillainy", "The Infamous", "Illmatic", "My Iron Lung" })]
+    public async Task Sort_by_title_or_release_date(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await SaveDated(client);
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    // Two Projects released the same day, and two with no date, tie; the more
+    // recently reviewed of each pair comes first, whichever way the dates run.
+    [Theory]
+    [InlineData("sort=released", new[] { "Untitled", "Unknown", "Earlier", "Later" })]
+    [InlineData("sort=-released", new[] { "Earlier", "Later", "Untitled", "Unknown" })]
+    public async Task Break_a_release_date_tie_by_date_reviewed(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await Save(client, Candidate("Various", "Later", "2001-01-01"), dateReviewed: "2026-03-01");
+        await Save(client, Candidate("Various", "Earlier", "2001-01-01"), dateReviewed: "2026-03-02");
+        await Save(client, Candidate("Various", "Unknown", null), dateReviewed: "2026-03-03");
+        await Save(client, Candidate("Various", "Untitled", null), dateReviewed: "2026-03-04");
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    [Theory]
+    [InlineData("title=", "title")]
+    [InlineData("title=!", "title")]
+    [InlineData("title=kid, m", "title")]
+    [InlineData("title=ill%5C", "title")]
+    [InlineData("title=ill&title=kid", "title")]
+    [InlineData("released=1995", "released")]
+    [InlineData("released=..", "released")]
+    [InlineData("released=95..", "released")]
+    [InlineData("released=1999..1990", "released")]
+    [InlineData("released=!1990..", "released")]
+    [InlineData("released=1990-01-01..", "released")]
+    [InlineData("released=1990..1995..2000", "released")]
+    [InlineData("reviewed=2026-01-01", "reviewed")]
+    [InlineData("reviewed=..", "reviewed")]
+    [InlineData("reviewed=2026-13-01..", "reviewed")]
+    [InlineData("reviewed=..2026-1-1", "reviewed")]
+    [InlineData("reviewed=2026-03-01..2026-02-01", "reviewed")]
+    [InlineData("reviewed=!2026-01-01..", "reviewed")]
+    [InlineData("reviewed=2026..", "reviewed")]
+    public async Task Reject_a_title_or_date_filter_it_cannot_read(string query, string parameter)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var response = await client.GetAsync($"/api/reviews?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(problem.GetProperty("errors").TryGetProperty(parameter, out _));
+    }
+
+    private static async Task SaveDated(HttpClient client)
+    {
+        await Save(client, Candidate("Nas", "Illmatic", "1994-04-19"), dateReviewed: "2026-01-10");
+        await Save(client, Candidate("Mobb Deep", "The Infamous", "1995"), dateReviewed: "2026-02-01");
+        await Save(client, Candidate("Madvillain", "Madvillainy", "2004-03-23"), dateReviewed: "2026-02-28");
+        await Save(client, Candidate("Kendrick Lamar", "good kid, m.A.A.d city", "2012-10"), dateReviewed: "2026-03-15");
+        await Save(client, Candidate("Radiohead", "My Iron Lung", null), dateReviewed: "2026-04-01");
+    }
+
     private static async Task SaveTyped(HttpClient client)
     {
         await Save(client, Typed("The Blueprint", "Album", []), dateReviewed: "2026-03-01");

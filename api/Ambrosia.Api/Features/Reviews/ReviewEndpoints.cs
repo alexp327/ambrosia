@@ -66,9 +66,30 @@ public static class ReviewEndpoints
                 });
                 operation.Parameters.Add(new OpenApiParameter
                 {
+                    Name = "title",
+                    In = ParameterLocation.Query,
+                    Description = "Part of the title, ignoring case; a leading ! means \"is not\". \\ escapes a comma, ! or \\ in it.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                });
+                operation.Parameters.Add(new OpenApiParameter
+                {
+                    Name = "released",
+                    In = ParameterLocation.Query,
+                    Description = "A range of first-release years, each end included: 1990.., ..1999 or 1990..1999.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                });
+                operation.Parameters.Add(new OpenApiParameter
+                {
+                    Name = "reviewed",
+                    In = ParameterLocation.Query,
+                    Description = "A range of dates reviewed, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31.",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                });
+                operation.Parameters.Add(new OpenApiParameter
+                {
                     Name = "sort",
                     In = ParameterLocation.Query,
-                    Description = "One key, reviewed, rating, artist, recommender or type, ascending; a leading - means descending. Defaults to -reviewed.",
+                    Description = "One key, reviewed, rating, artist, recommender, type, title or released, ascending; a leading - means descending. Defaults to -reviewed.",
                     Schema = new OpenApiSchema { Type = JsonSchemaType.String },
                 });
 

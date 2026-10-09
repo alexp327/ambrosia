@@ -304,6 +304,66 @@ test("a Type chip matches the type a row shows, and the list sorts by it", async
   await expectFixturesOrdered(page, [acidRap.title, myIronLung.title, illmatic.title]);
 });
 
+// The fixtures were released in 1994 (Illmatic), 2013 (Acid Rap) and on no
+// known date (My Iron Lung), and reviewed on 3, 2 and 1 January 2026.
+test("Title, Release year and Date reviewed chips narrow the list, and both new sorts order it", async ({ page }) => {
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await chipEditor(page).getByRole("button", { name: "Title", exact: true }).click();
+  await chipEditor(page).getByRole("textbox", { name: "Title contains" }).fill("RAP");
+  await chipEditor(page).getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/\?title=RAP$/);
+  await expect(rowFor(page, acidRap.title)).toBeVisible();
+  await expect(rowFor(page, illmatic.title)).toBeHidden();
+
+  await page.getByRole("button", { name: "Title contains RAP", exact: true }).click();
+  await chipEditor(page).getByRole("radio", { name: "does not contain" }).click();
+  await chipEditor(page).getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/\?title=!RAP$/);
+  await expect(rowFor(page, acidRap.title)).toBeHidden();
+  await expect(rowFor(page, illmatic.title)).toBeVisible();
+  await page.getByRole("button", { name: "Remove Title does not contain RAP" }).click();
+
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await chipEditor(page).getByRole("button", { name: "Release year", exact: true }).click();
+  await chipEditor(page).getByRole("radio", { name: "Until" }).click();
+  await chipEditor(page).getByRole("textbox", { name: "Until" }).fill("2000");
+  await chipEditor(page).getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/\?released=\.\.2000$/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Release year is ≤ 2000", exact: true })).toBeVisible();
+  await expect(rowFor(page, illmatic.title)).toBeVisible();
+  await expect(rowFor(page, acidRap.title)).toBeHidden();
+  // No release date is no year, so in no range.
+  await expect(rowFor(page, myIronLung.title)).toBeHidden();
+  await page.getByRole("button", { name: "Remove Release year is ≤ 2000" }).click();
+
+  // Whole days, each end included. Opened as a bookmark: the calendar would
+  // otherwise have to be paged back to January from wherever today is.
+  await page.goto("/?reviewed=2026-01-01..2026-01-02");
+  await expect(
+    page.getByRole("button", { name: "Date reviewed is 1 Jan 2026–2 Jan 2026", exact: true }),
+  ).toBeVisible();
+  await expect(rowFor(page, acidRap.title)).toBeVisible();
+  await expect(rowFor(page, myIronLung.title)).toBeVisible();
+  await expect(rowFor(page, illmatic.title)).toBeHidden();
+  await page.getByRole("button", { name: "Remove Date reviewed is 1 Jan 2026–2 Jan 2026" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await pickSort(page, "Title", "A to Z");
+  await expect(page).toHaveURL(/\?sort=title$/);
+  await expectFixturesOrdered(page, [acidRap.title, illmatic.title, myIronLung.title]);
+
+  // The year is on every row; sorting by release date adds the rest of the
+  // date, or says there is none.
+  await pickSort(page, "Release date", "Oldest first");
+  await expect(page).toHaveURL(/\?sort=released$/);
+  await expectFixturesOrdered(page, [myIronLung.title, illmatic.title, acidRap.title]);
+  await expect(rowFor(page, myIronLung.title)).toContainText("No release date");
+  await expect(rowFor(page, illmatic.title)).toContainText("15 Apr 1994");
+});
+
 test("a Review's own screen shows its cover art", async ({ page }) => {
   await page.goto("/");
 

@@ -6,7 +6,7 @@
  */
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Local midnight on the given day. */
 export function fromIsoDate(iso: string): Date {
@@ -32,4 +32,10 @@ export function localToday(now: Date = new Date()): string {
 export function linerNoteDate(iso: string): string {
   const date = fromIsoDate(iso);
   return `${weekdays[date.getDay()]} · ${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+/** "3 Oct 2026": a liner note's date without the weekday, for where space is short. */
+export function shortDate(iso: string): string {
+  const date = fromIsoDate(iso);
+  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
 }
