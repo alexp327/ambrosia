@@ -5,24 +5,25 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { ControlSheet } from "./ControlSheet";
 import { FlagEditor } from "./FlagEditor";
-import { ReleasedEditor, ReviewedEditor } from "./RangeEditor";
-import { RatingEditor } from "./RatingEditor";
-import { TextEditor } from "./TextEditor";
-import { TitleEditor } from "./TitleEditor";
-import { chipLabel, fieldLabel, isFlag, type Chip, type TextChip } from "./view";
+import { DatesEditor, YearsEditor } from "./RangeEditor";
+import { ScaleEditor } from "./ScaleEditor";
+import { TextEditor, type TextOptions } from "./TextEditor";
+import { ContainsEditor } from "./ContainsEditor";
+import {
+  chipLabel,
+  fieldOf,
+  type Chip,
+  type ContainsChip,
+  type DatesChip,
+  type FlagChip,
+  type ScaleChip,
+  type TextChip,
+  type Vocabulary,
+  type YearsChip,
+} from "./view";
 
-/** Every field a chip can be added for, in the order "+ Filter" offers them. */
-const fields: readonly Chip["field"][] = [
-  "artist",
-  "title",
-  "rating",
-  "type",
-  "released",
-  "reviewed",
-  "ownedPhysically",
-  "redux",
-  "recommender",
-];
+/** What the chips need of a list: its fields, and the values its text fields have been given. */
+type Fields = Pick<Vocabulary, "fields"> & { useTextOptions: () => TextOptions };
 
 /**
  * "+ Filter" and the chips it has added, in one row that scrolls sideways on a
@@ -31,12 +32,14 @@ const fields: readonly Chip["field"][] = [
  * than as the end of the row. A chip opens its editor when
  * tapped; its switch turns it off without losing it, and its cross removes it.
  * One chip per field, on or off, so "+ Filter" only offers the fields without
- * one.
+ * one, in the order the list declares them.
  */
 export function FilterChips({
+  list,
   chips,
   onChange,
 }: {
+  list: Fields;
   chips: Chip[];
   onChange: (chips: Chip[]) => void;
 }) {
@@ -45,7 +48,7 @@ export function FilterChips({
   const add = (chip: Chip) => onChange([...chips, chip]);
   const remove = (chip: Chip) => onChange(chips.filter((existing) => existing.field !== chip.field));
 
-  const unused = fields.filter((field) => !chips.some((chip) => chip.field === field));
+  const unused = Object.keys(list.fields).filter((field) => !chips.some((chip) => chip.field === field));
   const { row, before, after } = useOverflow(chips);
 
   return (
@@ -70,22 +73,22 @@ export function FilterChips({
           <Switch
             checked={!chip.off}
             onCheckedChange={(on) => replace({ ...chip, off: !on })}
-            aria-label={chipLabel(chip)}
+            aria-label={chipLabel(list, chip)}
           />
-          <EditChip chip={chip} onApply={replace} onRemove={() => remove(chip)} />
+          <EditChip list={list} chip={chip} onApply={replace} onRemove={() => remove(chip)} />
           <Button
             type="button"
             variant="ghost"
             size="sm"
             className="rounded-full"
-            aria-label={`Remove ${chipLabel(chip)}`}
+            aria-label={`Remove ${chipLabel(list, chip)}`}
             onClick={() => remove(chip)}
           >
             <XIcon aria-hidden="true" />
           </Button>
         </div>
       ))}
-      {unused.length > 0 && <AddChip fields={unused} onAdd={add} />}
+      {unused.length > 0 && <AddChip list={list} fields={unused} onAdd={add} />}
       {chips.length > 0 && (
         <Button
           type="button"
@@ -102,10 +105,12 @@ export function FilterChips({
 }
 
 function EditChip({
+  list,
   chip,
   onApply,
   onRemove,
 }: {
+  list: Fields;
   chip: Chip;
   onApply: (chip: Chip) => void;
   onRemove: () => void;
@@ -114,17 +119,18 @@ function EditChip({
 
   return (
     <ControlSheet
-      title={fieldLabel(chip.field)}
+      title={fieldOf(list, chip.field)!.label}
       open={open}
       onOpenChange={setOpen}
       trigger={
         <Button type="button" variant="ghost" size="sm" className="rounded-full">
-          {chipLabel(chip)}
+          {chipLabel(list, chip)}
         </Button>
       }
     >
       <Editor
-        field={chip.field}
+        list={list}
+        name={chip.field}
         initial={chip}
         onApply={(edited) => {
           // An edit changes what the chip matches, not whether it's on.
@@ -140,60 +146,46 @@ function EditChip({
   );
 }
 
-/** The editor for a chip's field, editing that chip or, with none, a new one. */
+/**
+ * The editor for a field's kind, editing that field's chip or, with none, a
+ * new one. The chip was read for this field, so it is of the field's kind.
+ */
 function Editor({
-  field,
+  list,
+  name,
   initial,
   onApply,
   onRemove,
 }: {
-  field: Chip["field"];
+  list: Fields;
+  name: string;
   initial: Chip | null;
   onApply: (chip: Chip) => void;
   onRemove?: () => void;
 }) {
-  if (field === "rating") {
-    return (
-      <RatingEditor
-        initial={initial?.field === "rating" ? initial : null}
-        onApply={onApply}
-        onRemove={onRemove}
-      />
-    );
+  const field = fieldOf(list, name)!;
+  const common = { field: name, label: field.label, onApply, onRemove };
+  switch (field.kind) {
+    case "scale":
+      return <ScaleEditor {...common} scale={field.values} initial={initial as ScaleChip | null} />;
+    case "contains":
+      return <ContainsEditor {...common} initial={initial as ContainsChip | null} />;
+    case "years":
+      return <YearsEditor {...common} initial={initial as YearsChip | null} />;
+    case "dates":
+      return <DatesEditor {...common} initial={initial as DatesChip | null} />;
+    case "flag":
+      return <FlagEditor {...common} initial={initial as FlagChip | null} />;
+    case "text":
+      return (
+        <TextEditor
+          {...common}
+          emptyAllowed={field.emptyAllowed ?? false}
+          useOptions={list.useTextOptions}
+          initial={initial as TextChip | null}
+        />
+      );
   }
-  if (field === "title") {
-    return (
-      <TitleEditor initial={initial?.field === "title" ? initial : null} onApply={onApply} onRemove={onRemove} />
-    );
-  }
-  if (field === "released") {
-    return (
-      <ReleasedEditor initial={initial?.field === "released" ? initial : null} onApply={onApply} onRemove={onRemove} />
-    );
-  }
-  if (field === "reviewed") {
-    return (
-      <ReviewedEditor initial={initial?.field === "reviewed" ? initial : null} onApply={onApply} onRemove={onRemove} />
-    );
-  }
-  if (field === "ownedPhysically" || field === "redux") {
-    return (
-      <FlagEditor
-        field={field}
-        initial={initial !== null && isFlag(initial) && initial.field === field ? initial : null}
-        onApply={onApply}
-        onRemove={onRemove}
-      />
-    );
-  }
-  return (
-    <TextEditor
-      field={field}
-      initial={initial?.field === field ? (initial as TextChip) : null}
-      onApply={onApply}
-      onRemove={onRemove}
-    />
-  );
 }
 
 /**
@@ -201,14 +193,16 @@ function Editor({
  * step of its own so that every field slots in without the trigger changing.
  */
 function AddChip({
+  list,
   fields: offered,
   onAdd,
 }: {
-  fields: readonly Chip["field"][];
+  list: Fields;
+  fields: readonly string[];
   onAdd: (chip: Chip) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [field, setField] = useState<Chip["field"] | null>(null);
+  const [field, setField] = useState<string | null>(null);
 
   const openChange = (next: boolean) => {
     setOpen(next);
@@ -217,7 +211,7 @@ function AddChip({
 
   return (
     <ControlSheet
-      title={field === null ? "Filter by" : fieldLabel(field)}
+      title={field === null ? "Filter by" : fieldOf(list, field)!.label}
       open={open}
       onOpenChange={openChange}
       trigger={
@@ -237,14 +231,15 @@ function AddChip({
                 className="w-full justify-start"
                 onClick={() => setField(field)}
               >
-                {fieldLabel(field)}
+                {fieldOf(list, field)!.label}
               </Button>
             </li>
           ))}
         </ul>
       ) : (
         <Editor
-          field={field}
+          list={list}
+          name={field}
           initial={null}
           onApply={(chip) => {
             onAdd(chip);

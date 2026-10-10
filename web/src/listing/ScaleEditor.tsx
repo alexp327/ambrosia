@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { ratings, type RatingChip } from "./view";
+import type { ScaleChip } from "./view";
 
 type Mode = "exactly" | "atLeast" | "atMost" | "between";
 
@@ -14,22 +14,33 @@ const modes: { mode: Mode; label: string }[] = [
 ];
 
 /**
- * A Rating chip's contents: is or is not, then exact ratings (any number of
- * them, OR'd) or one end or both of a range. Nothing reaches the URL until
- * Apply, so the list doesn't refetch on every tap.
+ * A scale chip's contents, like a Rating's: is or is not, then exact values
+ * (any number of them, OR'd) or one end or both of a range. Nothing reaches
+ * the URL until Apply, so the list doesn't refetch on every tap.
  */
-export function RatingEditor({
+export function ScaleEditor({
+  field,
+  label,
+  scale,
   initial,
   onApply,
   onRemove,
 }: {
-  initial: RatingChip | null;
-  onApply: (chip: RatingChip) => void;
+  field: string;
+  label: string;
+  scale: readonly number[];
+  initial: ScaleChip | null;
+  onApply: (chip: ScaleChip) => void;
   onRemove?: () => void;
 }) {
-  const [draft, setDraft] = useState(() => draftOf(initial));
+  const [draft, setDraft] = useState(() => draftOf(scale, initial));
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
   const rangeLabel = useId();
+  const items = scale.map((step) => (
+    <ToggleGroupItem key={step} value={String(step)}>
+      {step}
+    </ToggleGroupItem>
+  ));
 
   return (
     <div className="flex flex-col gap-4">
@@ -65,8 +76,8 @@ export function RatingEditor({
             {draft.range[0]}–{draft.range[1]}
           </p>
           <Slider
-            min={ratings[0]}
-            max={ratings.at(-1)}
+            min={scale[0]}
+            max={scale.at(-1)}
             step={1}
             minStepsBetweenThumbs={0}
             value={draft.range}
@@ -79,23 +90,23 @@ export function RatingEditor({
         <ToggleGroup
           type="multiple"
           variant="outline"
-          aria-label="Ratings"
+          aria-label={`${label}s`}
           className="grid w-full grid-cols-5"
           value={draft.values.map(String)}
           onValueChange={(values) => set({ values: values.map(Number).sort((a, b) => a - b) })}
         >
-          {ratingItems}
+          {items}
         </ToggleGroup>
       ) : (
         <ToggleGroup
           type="single"
           variant="outline"
-          aria-label="Ratings"
+          aria-label={`${label}s`}
           className="grid w-full grid-cols-5"
           value={String(draft.bound)}
           onValueChange={(value) => value !== "" && set({ bound: Number(value) })}
         >
-          {ratingItems}
+          {items}
         </ToggleGroup>
       )}
 
@@ -108,7 +119,7 @@ export function RatingEditor({
         <Button
           type="button"
           disabled={draft.mode === "exactly" && draft.values.length === 0}
-          onClick={() => onApply(chipOf(draft))}
+          onClick={() => onApply(chipOf(field, draft))}
         >
           Apply
         </Button>
@@ -117,11 +128,6 @@ export function RatingEditor({
   );
 }
 
-const ratingItems = ratings.map((rating) => (
-  <ToggleGroupItem key={rating} value={String(rating)}>
-    {rating}
-  </ToggleGroupItem>
-));
 
 /** Every mode's input is kept, so switching modes and back loses nothing. */
 type Draft = {
@@ -132,8 +138,20 @@ type Draft = {
   range: [number, number];
 };
 
-function draftOf(chip: RatingChip | null): Draft {
-  const draft: Draft = { negated: chip?.negated ?? false, mode: "exactly", values: [], bound: 7, range: [4, 7] };
+/**
+ * A new chip's bound and range start a little above the middle of the scale —
+ * at least 7, between 4 and 7, on a scale of 1 to 10 — where a reviewer
+ * usually starts looking.
+ */
+function draftOf(scale: readonly number[], chip: ScaleChip | null): Draft {
+  const at = (fraction: number) => scale[Math.round((scale.length - 1) * fraction)];
+  const draft: Draft = {
+    negated: chip?.negated ?? false,
+    mode: "exactly",
+    values: [],
+    bound: at(2 / 3),
+    range: [at(1 / 3), at(2 / 3)],
+  };
   const condition = chip?.condition;
   if (condition === undefined) return draft;
   if (condition.kind === "values") return { ...draft, values: condition.values };
@@ -143,9 +161,9 @@ function draftOf(chip: RatingChip | null): Draft {
   return { ...draft, mode: "between", range: [from, to] };
 }
 
-function chipOf(draft: Draft): RatingChip {
+function chipOf(field: string, draft: Draft): ScaleChip {
   const { negated } = draft;
-  const condition: RatingChip["condition"] =
+  const condition: ScaleChip["condition"] =
     draft.mode === "exactly"
       ? { kind: "values", values: draft.values }
       : draft.mode === "atLeast"
@@ -153,5 +171,5 @@ function chipOf(draft: Draft): RatingChip {
         : draft.mode === "atMost"
           ? { kind: "range", from: null, to: draft.bound }
           : { kind: "range", from: draft.range[0], to: draft.range[1] };
-  return { field: "rating", negated, condition };
+  return { field, negated, condition };
 }

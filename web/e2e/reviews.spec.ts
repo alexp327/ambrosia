@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { linerNoteDate, toIsoDate } from "../src/features/reviews/date";
+import { linerNoteDate, toIsoDate } from "../src/lib/date";
 
 /**
  * The journeys a reviewer actually performs, against seeded fixture data: the

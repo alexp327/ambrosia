@@ -3,9 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { localToday } from "./date";
-import { DatePicker } from "./DatePicker";
-import type { ReleasedChip, ReviewedChip } from "./view";
+import { DatePicker } from "../components/DatePicker";
+import { localToday } from "../lib/date";
+import type { DatesChip, YearsChip } from "./view";
 
 type Mode = "atLeast" | "atMost" | "between";
 
@@ -16,17 +16,19 @@ const modes: { mode: Mode; label: string }[] = [
 ];
 
 /**
- * A Release year chip's contents: one end of a span of years or both, each
- * end included. Typed rather than picked, since a year is four keystrokes and
- * a list of every year since 1900 is a long scroll.
+ * A years chip's contents, like a Release year's: one end of a span of years
+ * or both, each end included. Typed rather than picked, since a year is four
+ * keystrokes and a list of every year since 1900 is a long scroll.
  */
-export function ReleasedEditor({
+export function YearsEditor({
+  field,
   initial,
   onApply,
   onRemove,
 }: {
-  initial: ReleasedChip | null;
-  onApply: (chip: ReleasedChip) => void;
+  field: string;
+  initial: YearsChip | null;
+  onApply: (chip: YearsChip) => void;
   onRemove?: () => void;
 }) {
   const thisYear = localToday().slice(0, 4);
@@ -46,7 +48,7 @@ export function ReleasedEditor({
         />
       )}
       onApply={({ from, to }) =>
-        onApply({ field: "released", from: from === null ? null : Number(from), to: to === null ? null : Number(to) })
+        onApply({ field, from: from === null ? null : Number(from), to: to === null ? null : Number(to) })
       }
       onRemove={onRemove}
     />
@@ -54,16 +56,19 @@ export function ReleasedEditor({
 }
 
 /**
- * A Date reviewed chip's contents: one end of a span of days or both, each
- * end included, picked from a calendar. No presets: "this year" is two taps.
+ * A dates chip's contents, like a Date reviewed's: one end of a span of days
+ * or both, each end included, picked from a calendar. No presets: "this year"
+ * is two taps.
  */
-export function ReviewedEditor({
+export function DatesEditor({
+  field,
   initial,
   onApply,
   onRemove,
 }: {
-  initial: ReviewedChip | null;
-  onApply: (chip: ReviewedChip) => void;
+  field: string;
+  initial: DatesChip | null;
+  onApply: (chip: DatesChip) => void;
   onRemove?: () => void;
 }) {
   const today = localToday();
@@ -73,7 +78,7 @@ export function ReviewedEditor({
       defaults={{ from: `${today.slice(0, 4)}-01-01`, to: today }}
       valid={() => true}
       end={(id, label, value, onChange) => <DatePicker id={id} label={label} value={value} onChange={onChange} />}
-      onApply={({ from, to }) => onApply({ field: "reviewed", from, to })}
+      onApply={({ from, to }) => onApply({ field, from, to })}
       onRemove={onRemove}
     />
   );

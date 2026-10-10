@@ -3,7 +3,7 @@ import { ArrowDownWideNarrowIcon, ArrowUpNarrowWideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ControlSheet } from "./ControlSheet";
-import { sortBy, sortKeyOf, sortKeys, type Sort, type SortKey } from "./view";
+import { sortBy, sortKeyOf, type Sort, type Vocabulary } from "./view";
 
 /**
  * The list's one sort: a key, then which end of it comes first. Unlike a
@@ -11,9 +11,17 @@ import { sortBy, sortKeyOf, sortKeys, type Sort, type SortKey } from "./view";
  * change back, so each tap reorders the list straight away, and the sheet
  * stays open for the direction after the key.
  */
-export function SortControl({ sort, onChange }: { sort: Sort; onChange: (sort: Sort) => void }) {
+export function SortControl<K extends string, Row>({
+  list,
+  sort,
+  onChange,
+}: {
+  list: Vocabulary<K, Row>;
+  sort: Sort<K>;
+  onChange: (sort: Sort<K>) => void;
+}) {
   const [open, setOpen] = useState(false);
-  const active = sortKeyOf(sort);
+  const active = sortKeyOf(list, sort);
   const direction = sort.descending ? active.descending : active.ascending;
   const Icon = sort.descending ? ArrowDownWideNarrowIcon : ArrowUpNarrowWideIcon;
 
@@ -43,9 +51,9 @@ export function SortControl({ sort, onChange }: { sort: Sort; onChange: (sort: S
           className="flex-wrap"
           value={sort.key}
           // Tapping the chosen key again would clear it; the list is always sorted by something.
-          onValueChange={(value) => value !== "" && onChange(sortBy(value as SortKey))}
+          onValueChange={(value) => value !== "" && onChange(sortBy(list, value as K))}
         >
-          {sortKeys.map(({ key, label }) => (
+          {list.sorts.map(({ key, label }) => (
             <ToggleGroupItem key={key} value={key}>
               {label}
             </ToggleGroupItem>

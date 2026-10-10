@@ -1,5 +1,5 @@
 import type { Review } from "../../lib/api";
-import { localToday } from "./date";
+import { localToday } from "../../lib/date";
 
 /** Every field of a Review the user authors, as the form holds them. */
 export type ReviewValues = {
