@@ -33,8 +33,8 @@ person sees ("Mixtape") is derived from both.
 
 A release-group the **catalogue** offered in answer to a search, in this
 application's own shape. Not yet a Project: it becomes one — a row this
-application owns — at the moment a reviewer saves a Review of it, and its
-facts are copied across then and never re-fetched.
+application owns — at the moment a reviewer saves a Review of it or adds it to
+the Backlog, and its facts are copied across then and never re-fetched.
 
 The **catalogue** is whatever answers searches. Today it is the MusicBrainz web
 API; the word exists so that nothing outside one folder has to say so.
@@ -58,19 +58,32 @@ than adding another. Rating history is not retained.
   format. Yes or no; the format itself is not recorded.
   _Avoid_: owns vinyl, on vinyl
 
+### Backlog
+
+The Projects a user intends to listen to and review — new ones never reviewed,
+and ones already reviewed that they want to revisit. One list; the two are not
+told apart. A Project is either in a user's Backlog or not: at most one
+Backlog Entry per user per Project.
+
+Leaving the Backlog is always the user's choice. Creating the first Review of
+a backlogged Project offers to remove it; revising a Review never does. An
+entry is never removed silently.
+
+_Avoid_: Crate, queue, Redux Queue, to-listen list
+
+### Backlog Entry
+
+One Project in one user's Backlog. Records when it was added and, optionally,
+its Recommender — known at the time it is backlogged, often long before the
+Review. Reviewing it from the Backlog carries the Recommender into the Review.
+
+A backlogged Project need not have a Review.
+
 ### Redux Review
 
-A flag on a Review marking that the user intends to revisit the Project later.
-It is an intention to relisten, not a second Review — acting on it revises the
-existing Review in place.
-
-### Redux Queue
-
-The set of a user's Reviews flagged for a Redux Review, longest-since-reviewed
-first. Derived from the flag; not stored separately. Shown on screen as
-"Crate". That is a label only, not a second term.
-
-_Avoid_: Crate (in code and conversation), backlog, relisten list
+Revising an existing Review after relistening, prompted by the Project being
+in the Backlog. Not a second Review, and not a flag: "marking for redux" means
+adding an already-reviewed Project to the Backlog.
 
 ## Deliberately absent
 
