@@ -2,7 +2,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CoverArt } from "../projects/CoverArt";
 import { releaseYear } from "../reviews/format";
-import { dateAdded } from "./backlog";
+import { addedOn } from "./backlog";
 import { useBacklog } from "./queries";
 
 /**
@@ -43,7 +43,7 @@ export function Backlog() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {entries.map(({ id, project, dateAdded: added }) => (
+            {entries.map(({ id, project, dateAdded }) => (
               <TableRow key={id}>
                 <TableCell>
                   <CoverArt url={project.coverArtUrl} title={project.title} />
@@ -52,7 +52,7 @@ export function Backlog() {
                 <TableCell className="font-display text-xl tracking-wide">{project.title}</TableCell>
                 <TableCell>{project.type}</TableCell>
                 <TableCell className="tabular-nums">{releaseYear(project.firstReleaseDate)}</TableCell>
-                <TableCell className="tabular-nums">{dateAdded(added)}</TableCell>
+                <TableCell className="tabular-nums">{addedOn(dateAdded)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

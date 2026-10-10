@@ -28,19 +28,7 @@ public sealed class AddToBacklogValidator : AbstractValidator<AddToBacklog>
         // The column is bounded, so an absurd value is a message rather than a 500.
         RuleFor(request => request.Recommender).MaximumLength(200);
 
-        RuleFor(request => request.Project).NotNull();
-
-        When(request => request.Project is not null, () =>
-        {
-            // A Project's identity, and the one thing about it that cannot be
-            // missing: ADR-0001.
-            RuleFor(request => request.Project.MusicBrainzId).NotEmpty();
-            RuleFor(request => request.Project.Artist).NotEmpty().MaximumLength(500);
-            RuleFor(request => request.Project.Title).NotEmpty().MaximumLength(500);
-            RuleFor(request => request.Project.PrimaryType).MaximumLength(50);
-            // A partial date as text, and nothing longer is a date.
-            RuleFor(request => request.Project.FirstReleaseDate).MaximumLength(10);
-        });
+        RuleFor(request => request.Project).NotNull().SetValidator(new PickedCandidateValidator());
     }
 }
 

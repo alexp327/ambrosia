@@ -1,4 +1,5 @@
 using Ambrosia.Api.Models;
+using FluentValidation;
 
 namespace Ambrosia.Api.Features.Projects;
 
@@ -31,4 +32,24 @@ public sealed record PickedCandidate(
         FirstReleaseDate = FirstReleaseDate,
         Genres = Genres ?? [],
     };
+}
+
+/// <summary>
+/// Shape only, and the same for every use case that takes a picked candidate,
+/// so the rules for what one may look like are written once. ADR-0008.
+/// </summary>
+public sealed class PickedCandidateValidator : AbstractValidator<PickedCandidate>
+{
+    public PickedCandidateValidator()
+    {
+        // A Project's identity, and the one thing about it that cannot be
+        // missing: ADR-0001.
+        RuleFor(project => project.MusicBrainzId).NotEmpty();
+        RuleFor(project => project.Artist).NotEmpty().MaximumLength(500);
+        RuleFor(project => project.Title).NotEmpty().MaximumLength(500);
+        RuleFor(project => project.PrimaryType).MaximumLength(50);
+        // The stored column holds a partial date as text — "1994", "1994-09",
+        // "1994-09-13" — and nothing longer is a date.
+        RuleFor(project => project.FirstReleaseDate).MaximumLength(10);
+    }
 }

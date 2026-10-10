@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backlogCount, backloggedIds, dateAdded } from "./backlog";
+import { addedOn, backlogCount, backloggedIds } from "./backlog";
 
 describe("backlogCount", () => {
   it("counts what's in the Backlog", () => {
@@ -29,12 +29,12 @@ describe("backloggedIds", () => {
   });
 });
 
-describe("dateAdded", () => {
+describe("addedOn", () => {
   // The server stamps an instant; the reviewer reads the day it was on their
   // own calendar, which late in the evening west of Greenwich is not UTC's.
   it("reads an instant as the local day it fell on", () => {
     const evening = new Date(2026, 9, 3, 23, 30);
 
-    expect(dateAdded(evening.toISOString())).toBe("3 Oct 2026");
+    expect(addedOn(evening.toISOString())).toBe("3 Oct 2026");
   });
 });

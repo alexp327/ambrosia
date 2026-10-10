@@ -40,23 +40,7 @@ public sealed class CreateReviewValidator : AbstractValidator<CreateReview>
         // is the only place that can answer it. ADR-0008.
         RuleFor(request => request.Recommender).MaximumLength(200);
 
-        RuleFor(request => request.Project).NotNull();
-
-        // A Project's identity, and the one thing about it that cannot be
-        // missing: ADR-0001.
-        RuleFor(request => request.Project.MusicBrainzId)
-            .NotEmpty()
-            .When(request => request.Project is not null);
-
-        When(request => request.Project is not null, () =>
-        {
-            RuleFor(request => request.Project.Artist).NotEmpty().MaximumLength(500);
-            RuleFor(request => request.Project.Title).NotEmpty().MaximumLength(500);
-            RuleFor(request => request.Project.PrimaryType).MaximumLength(50);
-            // The stored column holds a partial date as text — "1994",
-            // "1994-09", "1994-09-13" — and nothing longer is a date.
-            RuleFor(request => request.Project.FirstReleaseDate).MaximumLength(10);
-        });
+        RuleFor(request => request.Project).NotNull().SetValidator(new PickedCandidateValidator());
     }
 }
 

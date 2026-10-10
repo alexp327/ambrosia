@@ -24,6 +24,6 @@ export function backloggedIds(
  * The server stamps an instant; the reviewer reads the day it fell on in their
  * own calendar.
  */
-export function dateAdded(instant: string): string {
+export function addedOn(instant: string): string {
   return shortDate(toIsoDate(new Date(instant)));
 }
