@@ -1,19 +1,21 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { fieldLabel, type FlagChip, type FlagField } from "./view";
+import type { FlagChip } from "./view";
 
 /**
- * An Owned Physically or Redux chip's contents: yes or no. A new chip starts
- * at yes, the end a reviewer usually wants to see.
+ * A yes or no chip's contents, like Owned Physically's. A new chip starts at
+ * yes, the end a reviewer usually wants to see.
  */
 export function FlagEditor({
   field,
+  label,
   initial,
   onApply,
   onRemove,
 }: {
-  field: FlagField;
+  field: string;
+  label: string;
   initial: FlagChip | null;
   onApply: (chip: FlagChip) => void;
   onRemove?: () => void;
@@ -31,7 +33,7 @@ export function FlagEditor({
       <ToggleGroup
         type="single"
         variant="outline"
-        aria-label={fieldLabel(field)}
+        aria-label={label}
         value={value ? "yes" : "no"}
         // Tapping the chosen item again would clear it; a chip is always one or the other.
         onValueChange={(next) => next !== "" && setValue(next === "yes")}

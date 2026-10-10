@@ -4,11 +4,26 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { matchesText } from "../../lib/matches";
-import { FilterChips } from "./FilterChips";
-import { useReviews } from "./queries";
+import { FilterChips } from "../../listing/FilterChips";
+import { SortControl } from "../../listing/SortControl";
+import { activeChips } from "../../listing/view";
+import { usePickerValues, useReviews } from "./queries";
 import { ReviewRow } from "./ReviewRow";
-import { SortControl } from "./SortControl";
-import { activeChips, apiQuery, readView, rowDetail, writeView, type ListView } from "./view";
+import { apiQuery, readView, reviewList, rowDetail, writeView, type ListView } from "./view";
+
+/**
+ * The values the Artist, Recommender and Type chips offer, keyed by their
+ * fields, from every Review.
+ */
+function useTextOptions() {
+  const { data, error } = usePickerValues();
+  return {
+    data: data && { artist: data.artists, recommender: data.recommenders, type: data.types },
+    error,
+  };
+}
+
+const filterable = { ...reviewList, useTextOptions };
 
 /**
  * Every Review on one page, narrowed by the chips in the URL and ordered by
@@ -66,9 +81,9 @@ export function ReviewList() {
       />
       {/* The sort on a line of its own, so a long row of chips scrolls without it. */}
       <div className="mb-3 flex flex-col gap-2">
-        <FilterChips chips={view.chips} onChange={(chips) => changeView({ ...view, chips })} />
+        <FilterChips list={filterable} chips={view.chips} onChange={(chips) => changeView({ ...view, chips })} />
         <div>
-          <SortControl sort={view.sort} onChange={(sort) => changeView({ ...view, sort })} />
+          <SortControl list={reviewList} sort={view.sort} onChange={(sort) => changeView({ ...view, sort })} />
         </div>
       </div>
       {narrowed && everything !== undefined && (

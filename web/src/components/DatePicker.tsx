@@ -10,8 +10,8 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { fromIsoDate, linerNoteDate, localToday, toIsoDate } from "./date";
-import { useIsDesktop } from "./useIsDesktop";
+import { fromIsoDate, linerNoteDate, localToday, toIsoDate } from "../lib/date";
+import { useIsDesktop } from "../lib/useIsDesktop";
 
 /**
  * A past date, picked from a calendar: in a bottom sheet on a phone, where a

@@ -2,26 +2,30 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { TitleChip } from "./view";
+import type { ContainsChip } from "./view";
 
 /**
- * A Title chip's contents: contains or doesn't, then the text to find. Free
- * text rather than a picker, because a title is remembered in part and every
- * Review has a different one.
+ * A contains chip's contents, like a Title's: contains or doesn't, then the
+ * text to find. Free text rather than a picker, because a title is remembered
+ * in part and every row has a different one.
  */
-export function TitleEditor({
+export function ContainsEditor({
+  field,
+  label,
   initial,
   onApply,
   onRemove,
 }: {
-  initial: TitleChip | null;
-  onApply: (chip: TitleChip) => void;
+  field: string;
+  label: string;
+  initial: ContainsChip | null;
+  onApply: (chip: ContainsChip) => void;
   onRemove?: () => void;
 }) {
   const [negated, setNegated] = useState(initial?.negated ?? false);
   const [text, setText] = useState(initial?.text ?? "");
   const trimmed = text.trim();
-  const apply = () => trimmed !== "" && onApply({ field: "title", negated, text: trimmed });
+  const apply = () => trimmed !== "" && onApply({ field, negated, text: trimmed });
 
   return (
     <form
@@ -43,7 +47,7 @@ export function TitleEditor({
         <ToggleGroupItem value="isNot">does not contain</ToggleGroupItem>
       </ToggleGroup>
 
-      <Input value={text} onChange={(event) => setText(event.target.value)} aria-label="Title contains" />
+      <Input value={text} onChange={(event) => setText(event.target.value)} aria-label={`${label} contains`} />
 
       <div className="flex justify-end gap-2">
         {onRemove !== undefined && (

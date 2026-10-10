@@ -7,7 +7,7 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useIsDesktop } from "./useIsDesktop";
+import { useIsDesktop } from "../lib/useIsDesktop";
 
 /**
  * Where the list's controls — a chip's editor, the sort — are set: a bottom

@@ -1,4 +1,4 @@
-import { months } from "./date";
+import { months } from "../../lib/date";
 
 /** MusicBrainz release dates are partial, so the year is the leading four digits. */
 export function releaseYear(firstReleaseDate: string | null): string | null {

@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Slider } from "@/components/ui/slider";
-import { DatePicker } from "./DatePicker";
+import { DatePicker } from "../../components/DatePicker";
 import { LevelBar, LevelWell } from "./LevelBar";
 import { RatingNumeral } from "./RatingNumeral";
 import type { ReviewValues } from "./values";
