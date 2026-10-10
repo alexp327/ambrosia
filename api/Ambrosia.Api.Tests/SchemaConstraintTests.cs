@@ -40,6 +40,47 @@ public sealed class SchemaConstraintTests(PostgresFixture postgres)
         Assert.Contains("IX_reviews_user_id_project_id", error.Message);
     }
 
+    [Fact]
+    public async Task A_user_cannot_hold_two_backlog_entries_for_the_same_project()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        var userId = Guid.NewGuid();
+        var projectId = FixtureData.Projects[0].Id;
+
+        await InsertBacklogEntryAsync(connectionString, userId, projectId);
+
+        var error = await Assert.ThrowsAsync<PostgresException>(
+            () => InsertBacklogEntryAsync(connectionString, userId, projectId));
+
+        Assert.Contains("IX_backlog_entries_user_id_project_id", error.Message);
+    }
+
+    [Fact]
+    public async Task Two_users_can_each_backlog_the_same_project()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        var projectId = FixtureData.Projects[0].Id;
+
+        await InsertBacklogEntryAsync(connectionString, Guid.NewGuid(), projectId);
+        await InsertBacklogEntryAsync(connectionString, Guid.NewGuid(), projectId);
+    }
+
+    private static async Task InsertBacklogEntryAsync(string connectionString, Guid userId, Guid projectId)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            """
+            INSERT INTO backlog_entries (id, user_id, project_id, date_added, recommender)
+            VALUES (@id, @user_id, @project_id, now(), '')
+            """,
+            connection);
+        command.Parameters.AddWithValue("id", Guid.NewGuid());
+        command.Parameters.AddWithValue("user_id", userId);
+        command.Parameters.AddWithValue("project_id", projectId);
+        await command.ExecuteNonQueryAsync();
+    }
+
     private static async Task InsertReviewAsync(
         string connectionString, Guid userId, Guid projectId, int rating)
     {

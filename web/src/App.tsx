@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { Toaster } from "@/components/ui/sonner";
 import { BottomBar } from "./chrome/BottomBar";
 import { Footer } from "./chrome/Footer";
 import { Header } from "./chrome/Header";
-import { NewReview } from "./features/reviews/NewReview";
+import { Backlog } from "./features/backlog/Backlog";
+import { Search } from "./features/projects/Search";
 import { ReduxQueue } from "./features/reviews/ReduxQueue";
 import { ReviewDetail } from "./features/reviews/ReviewDetail";
 import { ReviewList } from "./features/reviews/ReviewList";
@@ -18,8 +19,8 @@ const queryClient = new QueryClient({
 });
 
 /**
- * Four routes and nothing else: the list, one Review, the new-review flow
- * and the Redux Queue. nginx serves index.html for unknown paths, so a deep link works.
+ * The list, one Review, Search, the Backlog and the Redux Queue, and nothing
+ * else. nginx serves index.html for unknown paths, so a deep link works.
  */
 export function App() {
   return (
@@ -32,8 +33,11 @@ export function App() {
           <main className="mx-auto max-w-2xl p-4">
             <Routes>
               <Route path="/" element={<ReviewList />} />
-              <Route path="/reviews/new" element={<NewReview />} />
+              <Route path="/search" element={<Search />} />
+              {/* Search's old address, so a bookmark of it isn't read as a Review id. */}
+              <Route path="/reviews/new" element={<Navigate to="/search" replace />} />
               <Route path="/reviews/:id" element={<ReviewDetail />} />
+              <Route path="/backlog" element={<Backlog />} />
               <Route path="/redux" element={<ReduxQueue />} />
             </Routes>
           </main>

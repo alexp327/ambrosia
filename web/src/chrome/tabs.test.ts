@@ -12,9 +12,12 @@ describe("activeTab", () => {
     expect(activeTab(reviewPath)).toBe("reviews");
   });
 
-  // "new" would otherwise read as a Review id.
-  it("makes New review active on the New review screen", () => {
-    expect(activeTab("/reviews/new")).toBe("new");
+  it("makes Search active on the Search screen", () => {
+    expect(activeTab("/search")).toBe("search");
+  });
+
+  it("makes the Backlog active on its own screen", () => {
+    expect(activeTab("/backlog")).toBe("backlog");
   });
 
   it("makes the Redux Queue active on its own screen", () => {
@@ -39,7 +42,8 @@ describe("activeTab", () => {
   // The origin says which tab a Review belongs to; a tab's own screen is that tab.
   it("ignores the origin away from a Review", () => {
     expect(activeTab("/", { from: "reduxQueue" })).toBe("reviews");
-    expect(activeTab("/reviews/new", { from: "reduxQueue" })).toBe("new");
+    expect(activeTab("/search", { from: "reduxQueue" })).toBe("search");
+    expect(activeTab("/backlog", { from: "reduxQueue" })).toBe("backlog");
   });
 
   // nginx serves the app for any path, so an unknown one still needs a tab.

@@ -7,7 +7,7 @@ using FluentValidation;
 namespace Ambrosia.Api.Features.Projects;
 
 /// <summary>
-/// What the New Review screen offers: free text in, candidates out. This is the
+/// What the Search screen offers: free text in, candidates out. This is the
 /// only use case in the application that reads the catalogue, which is what lets
 /// every other screen keep working while the catalogue is down. ADR-0002.
 /// </summary>

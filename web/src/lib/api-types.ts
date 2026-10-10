@@ -68,12 +68,40 @@ export interface paths {
         patch: operations["UpdateReview"];
         trace?: never;
     };
+    "/api/backlog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListBacklog"];
+        put?: never;
+        post: operations["AddToBacklog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AddToBacklog: {
+            project: components["schemas"]["PickedCandidate"];
+            recommender: null | string;
+        };
+        BacklogEntryResponse: {
+            /** Format: uuid */
+            id: string;
+            project: components["schemas"]["ProjectResponse"];
+            /** Format: date-time */
+            dateAdded: string;
+            recommender: string;
+        };
         CreateReview: {
-            project: components["schemas"]["ReviewedProject"];
+            project: components["schemas"]["PickedCandidate"];
             /** Format: int32 */
             rating: number;
             notes: null | string;
@@ -83,6 +111,16 @@ export interface components {
             dateReviewed: string;
             ownedPhysically: boolean;
             needsReduxReview: boolean;
+        };
+        PickedCandidate: {
+            /** Format: uuid */
+            musicBrainzId: string;
+            artist: string;
+            title: string;
+            primaryType: null | string;
+            secondaryTypes: null | string[];
+            firstReleaseDate: null | string;
+            genres: null | string[];
         };
         PickerValuesResponse: {
             artists: string[];
@@ -116,16 +154,6 @@ export interface components {
             firstReleaseDate: null | string;
             genres: string[];
             coverArtUrl: null | string;
-        };
-        ReviewedProject: {
-            /** Format: uuid */
-            musicBrainzId: string;
-            artist: string;
-            title: string;
-            primaryType: null | string;
-            secondaryTypes: null | string[];
-            firstReleaseDate: null | string;
-            genres: null | string[];
         };
         ReviewResponse: {
             /** Format: uuid */
@@ -332,6 +360,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewResponse"];
+                };
+            };
+        };
+    };
+    ListBacklog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogEntryResponse"][];
+                };
+            };
+        };
+    };
+    AddToBacklog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddToBacklog"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogEntryResponse"];
                 };
             };
         };

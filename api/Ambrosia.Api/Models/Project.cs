@@ -4,7 +4,8 @@ namespace Ambrosia.Api.Models;
 /// A released body of recorded music, as the catalogue describes it. Every field
 /// here is sourced and never authored by a user, which is why the only way to
 /// make one is <see cref="From"/>: a Project is a candidate a reviewer picked,
-/// copied onto a row this application owns at the moment they saved.
+/// copied onto a row this application owns at the moment they reviewed it or
+/// added it to their Backlog. It need not have a Review. ADR-0012.
 /// </summary>
 public sealed class Project
 {

@@ -1,6 +1,7 @@
 using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Data;
+using Ambrosia.Api.Features.Projects;
 using Ambrosia.Api.Features.Reviews;
 using Ambrosia.Api.Models;
 using Ambrosia.Api.Tests.Harness;
@@ -25,7 +26,7 @@ public sealed class CreateReviewHandlerTests
     private static readonly ProjectCandidate Fresh = FakeCatalog.Unreviewed;
 
     private static CreateReview AReviewOf(ProjectCandidate candidate, int rating = 8) => new(
-        new ReviewedProject(
+        new PickedCandidate(
             candidate.MusicBrainzId,
             candidate.Artist,
             candidate.Title,
