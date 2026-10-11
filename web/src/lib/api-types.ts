@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backlog/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBacklogEntry"];
+        put?: never;
+        post?: never;
+        delete: operations["RemoveFromBacklog"];
+        options?: never;
+        head?: never;
+        patch: operations["UpdateBacklogEntry"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -99,6 +115,15 @@ export interface components {
             /** Format: date-time */
             dateAdded: string;
             recommender: string;
+            review: null | components["schemas"]["BacklogReviewSummary"];
+        };
+        BacklogReviewSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            rating: number;
+            /** Format: date */
+            dateReviewed: string;
         };
         CreateReview: {
             project: components["schemas"]["PickedCandidate"];
@@ -168,6 +193,9 @@ export interface components {
             ownedPhysically: boolean;
             needsReduxReview: boolean;
             project: components["schemas"]["ProjectResponse"];
+        };
+        UpdateBacklogEntryRequest: {
+            recommender: string;
         };
         UpdateReviewRequest: {
             /** Format: int32 */
@@ -399,6 +427,74 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogEntryResponse"];
+                };
+            };
+        };
+    };
+    GetBacklogEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogEntryResponse"];
+                };
+            };
+        };
+    };
+    RemoveFromBacklog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpdateBacklogEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBacklogEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

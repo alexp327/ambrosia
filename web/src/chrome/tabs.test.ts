@@ -20,6 +20,15 @@ describe("activeTab", () => {
     expect(activeTab("/backlog")).toBe("backlog");
   });
 
+  it("makes the Backlog active on one of its entries", () => {
+    expect(activeTab("/backlog/0b8f3a52-5c1e-4f7e-9d0a-3f4b2c1d0e9f")).toBe("backlog");
+  });
+
+  // Revising a Review from its Backlog entry is still working through the Backlog.
+  it("keeps the Backlog active on a Review opened from it", () => {
+    expect(activeTab(reviewPath, { from: "backlog" })).toBe("backlog");
+  });
+
   it("makes the Redux Queue active on its own screen", () => {
     expect(activeTab("/redux")).toBe("reduxQueue");
   });

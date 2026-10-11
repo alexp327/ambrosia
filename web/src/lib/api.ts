@@ -90,6 +90,26 @@ export async function addToBacklog(project: PickedCandidate, recommender: string
   });
 }
 
+/** One entry, by its Project: a Project is in the Backlog at most once. */
+export async function fetchBacklogEntry(projectId: string, signal?: AbortSignal): Promise<BacklogEntry> {
+  return await request<BacklogEntry>(`/api/backlog/${projectId}`, { signal });
+}
+
+/** An empty Recommender clears it. */
+export async function updateBacklogEntry(projectId: string, recommender: string): Promise<BacklogEntry> {
+  return await request<BacklogEntry>(`/api/backlog/${projectId}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ recommender }),
+  });
+}
+
+/** Takes the Project out of the Backlog; the Project and any Review of it stay. */
+export async function removeFromBacklog(projectId: string): Promise<void> {
+  const response = await fetch(`/api/backlog/${projectId}`, { method: "DELETE" });
+  if (!response.ok) throw await failure(response);
+}
+
 export async function updateReview(id: string, edit: ReviewEdit): Promise<Review> {
   return await request<Review>(`/api/reviews/${id}`, {
     method: "PATCH",

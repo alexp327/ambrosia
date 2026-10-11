@@ -1,0 +1,199 @@
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import type { BacklogEntry } from "../../lib/api";
+import { shortDate } from "../../lib/date";
+import { RecordInSleeve } from "../projects/RecordInSleeve";
+import { releaseYear } from "../reviews/format";
+import { RecommenderPicker } from "../reviews/RecommenderPicker";
+import { WriteReview } from "../reviews/WriteReview";
+import { addedOn } from "./backlog";
+import { useBacklogEntry, useRemoveFromBacklog, useUpdateBacklogEntry } from "./queries";
+
+/**
+ * One Project in the Backlog, with what's known about it — who recommended it,
+ * how long it has waited, and what the reviewer thought last time if they've
+ * reviewed it — and the three things to do next: review it, revise the Review
+ * already written, or take it out of the Backlog.
+ *
+ * Addressed by its Project, so it keeps one address however often the Project
+ * leaves the Backlog and comes back.
+ */
+export function BacklogEntryDetail() {
+  const { projectId = "" } = useParams();
+  const [reviewing, setReviewing] = useState(false);
+  const { data: entry, error } = useBacklogEntry(projectId);
+
+  if (error !== null) {
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>Could not load this Backlog entry</AlertTitle>
+        <AlertDescription>{error.message}</AlertDescription>
+      </Alert>
+    );
+  }
+  if (entry === undefined) return <p className="m-0">Loading…</p>;
+
+  // The same form Search opens, so the Recommender is carried over the same way.
+  if (reviewing) return <WriteReview candidate={entry.project} onBack={() => setReviewing(false)} />;
+
+  const { project, review } = entry;
+
+  return (
+    <article>
+      <header className="mb-3 flex items-center gap-3">
+        <RecordInSleeve url={project.coverArtUrl} title={project.title} />
+        <div className="min-w-0">
+          <h1 className="m-0 font-display text-4xl font-normal leading-tight tracking-wide">
+            {project.title}
+          </h1>
+          <p className="m-0 text-lg">{project.artist}</p>
+          <p className="m-0 text-sm text-muted-foreground">
+            {[project.type, releaseYear(project.firstReleaseDate), ...project.genres]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+      </header>
+
+      <dl className="m-0 flex flex-col gap-3">
+        <Field label="Added">{addedOn(entry.dateAdded)}</Field>
+        <Recommender entry={entry} />
+        {review !== null && (
+          <>
+            <Field label="Rated">
+              <span className="tabular-nums">{review.rating}/10</span>
+            </Field>
+            <Field label="Reviewed on">{shortDate(review.dateReviewed)}</Field>
+          </>
+        )}
+      </dl>
+
+      <div className="my-4 flex flex-wrap gap-3">
+        {review === null ? (
+          <Button type="button" onClick={() => setReviewing(true)}>
+            Review it
+          </Button>
+        ) : (
+          // Straight into the edit form: a Redux Review starts from what was
+          // written last time. The Backlog stays lit while it's open.
+          <Button asChild>
+            <Link to={`/reviews/${review.id}`} state={{ from: "backlog", edit: true }}>
+              Revise Review
+            </Link>
+          </Button>
+        )}
+        <Remove projectId={project.id} />
+      </div>
+    </article>
+  );
+}
+
+/**
+ * Edited where it's read, because it's the one thing on an entry the reviewer
+ * wrote, and often only remembered later.
+ */
+function Recommender({ entry }: { entry: BacklogEntry }) {
+  const update = useUpdateBacklogEntry(entry.project.id);
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(entry.recommender);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!editing) {
+    return (
+      <Field label="Recommended by">
+        <span className="flex items-baseline gap-3">
+          {entry.recommender === "" ? (
+            <span className="text-muted-foreground">Nobody noted</span>
+          ) : (
+            entry.recommender
+          )}
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto px-0"
+            onClick={() => {
+              setValue(entry.recommender);
+              setError(null);
+              setEditing(true);
+            }}
+          >
+            Edit
+          </Button>
+        </span>
+      </Field>
+    );
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    try {
+      await update.mutateAsync(value.trim());
+      setEditing(false);
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  return (
+    <form className="flex flex-col gap-3" onSubmit={save}>
+      <RecommenderPicker value={value} onChange={setValue} />
+      {error !== null && (
+        <Alert variant="destructive">
+          <AlertTitle>Not saved</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <div className="flex gap-3">
+        <Button type="submit" disabled={update.isPending}>
+          {update.isPending ? "Saving…" : "Save"}
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => setEditing(false)} disabled={update.isPending}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Asked for in so many words, so nothing leaves the Backlog that the reviewer
+ * didn't take out. The Project and any Review of it stay.
+ */
+function Remove({ projectId }: { projectId: string }) {
+  const navigate = useNavigate();
+  const remove = useRemoveFromBacklog();
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      disabled={remove.isPending}
+      onClick={() => {
+        remove
+          .mutateAsync(projectId)
+          .then(async () => {
+            await navigate("/backlog");
+            toast.success("Taken off the Backlog");
+          })
+          .catch((cause: unknown) =>
+            toast.error(cause instanceof Error ? cause.message : String(cause)),
+          );
+      }}
+    >
+      {remove.isPending ? "Removing…" : "Remove from Backlog"}
+    </Button>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs tracking-wider text-muted-foreground uppercase">{label}</dt>
+      <dd className="m-0 mt-0.5">{children}</dd>
+    </div>
+  );
+}

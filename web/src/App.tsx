@@ -5,6 +5,7 @@ import { BottomBar } from "./chrome/BottomBar";
 import { Footer } from "./chrome/Footer";
 import { Header } from "./chrome/Header";
 import { Backlog } from "./features/backlog/Backlog";
+import { BacklogEntryDetail } from "./features/backlog/BacklogEntryDetail";
 import { Search } from "./features/projects/Search";
 import { ReduxQueue } from "./features/reviews/ReduxQueue";
 import { ReviewDetail } from "./features/reviews/ReviewDetail";
@@ -19,8 +20,8 @@ const queryClient = new QueryClient({
 });
 
 /**
- * The list, one Review, Search, the Backlog and the Redux Queue, and nothing
- * else. nginx serves index.html for unknown paths, so a deep link works.
+ * The list, one Review, Search, the Backlog, one Backlog entry and the Redux
+ * Queue, and nothing else. nginx serves index.html for unknown paths, so a deep link works.
  */
 export function App() {
   return (
@@ -38,6 +39,7 @@ export function App() {
               <Route path="/reviews/new" element={<Navigate to="/search" replace />} />
               <Route path="/reviews/:id" element={<ReviewDetail />} />
               <Route path="/backlog" element={<Backlog />} />
+              <Route path="/backlog/:projectId" element={<BacklogEntryDetail />} />
               <Route path="/redux" element={<ReduxQueue />} />
             </Routes>
           </main>

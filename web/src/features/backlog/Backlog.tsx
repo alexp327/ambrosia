@@ -1,3 +1,4 @@
+import { Link, useNavigate } from "react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CoverArt } from "../projects/CoverArt";
@@ -9,8 +10,13 @@ import { useBacklog } from "./queries";
  * What's waiting to be listened to, longest-waiting first, as the API orders
  * it. A plain table for now: the Backlog's own filters and sorts come later,
  * over the same list machinery the Reviews use (ADR-0013).
+ *
+ * A row opens its entry. The whole row takes a tap, which is what a thumb
+ * expects of a table on a phone; the title is the link, which is what a
+ * keyboard or a screen reader finds.
  */
 export function Backlog() {
+  const navigate = useNavigate();
   const { data: entries, error } = useBacklog();
 
   if (error !== null) {
@@ -44,12 +50,20 @@ export function Backlog() {
           </TableHeader>
           <TableBody>
             {entries.map(({ id, project, dateAdded }) => (
-              <TableRow key={id}>
+              <TableRow
+                key={id}
+                className="cursor-pointer"
+                onClick={() => void navigate(`/backlog/${project.id}`)}
+              >
                 <TableCell>
                   <CoverArt url={project.coverArtUrl} title={project.title} />
                 </TableCell>
                 <TableCell>{project.artist}</TableCell>
-                <TableCell className="font-display text-xl tracking-wide">{project.title}</TableCell>
+                <TableCell className="font-display text-xl tracking-wide">
+                  <Link to={`/backlog/${project.id}`} className="no-underline">
+                    {project.title}
+                  </Link>
+                </TableCell>
                 <TableCell>{project.type}</TableCell>
                 <TableCell className="tabular-nums">{releaseYear(project.firstReleaseDate)}</TableCell>
                 <TableCell className="tabular-nums">{addedOn(dateAdded)}</TableCell>

@@ -56,8 +56,21 @@ internal sealed class BacklogEntryOfProjectForUser : Specification<BacklogEntry>
     }
 }
 
+/// <summary>
+/// A Project already stored may already be reviewed, and the response says so.
+/// </summary>
+internal sealed class ReviewOfProjectToBacklog : Specification<Review>
+{
+    public ReviewOfProjectToBacklog(Guid projectId, Guid userId)
+    {
+        Query.Where(r => r.UserId == userId && r.ProjectId == projectId);
+        Query.AsNoTracking();
+    }
+}
+
 public sealed class AddToBacklogHandler(
     IBacklogRepository backlog,
+    IReviewRepository reviews,
     IProjectRepository projects,
     ICoverArtSource coverArt,
     TimeProvider time,
@@ -102,7 +115,13 @@ public sealed class AddToBacklogHandler(
         // where the Project is new. ADR-0007.
         await backlog.AddAsync(entry, cancellationToken);
 
-        return BacklogEntryResponse.From(entry, project);
+        // A new Project cannot have been reviewed; a stored one may have been.
+        var review = stored is null
+            ? null
+            : await reviews.FirstOrDefaultAsync(
+                new ReviewOfProjectToBacklog(stored.Id, options.UserId), cancellationToken);
+
+        return BacklogEntryResponse.From(entry, project, review);
     }
 
     /// <summary>

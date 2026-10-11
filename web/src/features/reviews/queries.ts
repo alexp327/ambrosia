@@ -16,6 +16,7 @@ import {
   type PickedCandidate,
   type ReviewEdit,
 } from "../../lib/api";
+import { backlogKeys } from "../backlog/queries";
 
 /**
  * Every key this feature caches under, in one object. Invalidation targets are
@@ -33,12 +34,14 @@ export const reviewKeys = {
 
 /**
  * Invalidated with the lists: any write can add, rename or remove the last
- * Review with an artist, recommender or type.
+ * Review with an artist, recommender or type. The Backlog too, because every
+ * entry carries a summary of its Project's Review.
  */
 async function invalidateLists(queryClient: QueryClient) {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: reviewKeys.lists() }),
     queryClient.invalidateQueries({ queryKey: reviewKeys.pickerValues() }),
+    queryClient.invalidateQueries({ queryKey: backlogKeys.all }),
   ]);
 }
 
@@ -58,7 +61,10 @@ export function useReviews(query = "") {
   });
 }
 
-/** Every artist, recommender and type, whatever the list is filtered to. */
+/**
+ * Every artist, recommender and type, whatever the list is filtered to. The
+ * recommenders include those only ever written on a Backlog entry.
+ */
 export function usePickerValues() {
   return useQuery({
     queryKey: reviewKeys.pickerValues(),

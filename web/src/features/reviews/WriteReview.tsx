@@ -1,9 +1,10 @@
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { candidateFacts, pickedCandidate } from "../projects/candidate";
+import { backlogRecommender } from "../backlog/backlog";
+import { useBacklog } from "../backlog/queries";
+import { candidateFacts, pickedCandidate, type Reviewable } from "../projects/candidate";
 import { CoverArt } from "../projects/CoverArt";
-import type { ProjectCandidate } from "../../lib/api";
 import { AlreadyReviewedError } from "../../lib/problem";
 import { useCreateReview } from "./queries";
 import { ReviewForm } from "./ReviewForm";
@@ -14,16 +15,25 @@ import { emptyReview } from "./values";
  * candidate is posted with the Review and stored as a Project at that moment,
  * which is what lets every other screen work while the catalogue is down.
  * ADR-0002.
+ *
+ * Opened from Search or from a Backlog entry, it's the same form: either way,
+ * a backlogged Project's Recommender is carried into the Review.
  */
 export function WriteReview({
   candidate,
   onBack,
 }: {
-  candidate: ProjectCandidate;
+  candidate: Reviewable;
   onBack: () => void;
 }) {
   const navigate = useNavigate();
   const create = useCreateReview();
+  const { data: backlog, isPending } = useBacklog();
+
+  // The form takes its starting values once, so it waits for the Backlog
+  // rather than starting blank and missing the Recommender. A Backlog that
+  // won't load costs the pre-fill, not the Review.
+  if (isPending) return <p className="m-0">Loading…</p>;
 
   return (
     <article>
@@ -42,7 +52,10 @@ export function WriteReview({
         </div>
       </header>
       <ReviewForm
-        initial={emptyReview()}
+        initial={{
+          ...emptyReview(),
+          recommender: backlogRecommender(backlog ?? [], candidate.musicBrainzId),
+        }}
         submitLabel="Save review"
         onSubmit={async (values) => {
           try {

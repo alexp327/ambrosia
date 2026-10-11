@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -10,12 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ProjectCandidate } from "../../lib/api";
 import { candidateFacts, pickedCandidate } from "../projects/candidate";
-import { usePickerValues } from "../reviews/queries";
+import { RecommenderPicker } from "../reviews/RecommenderPicker";
 import { useAddToBacklog } from "./queries";
 
 /**
@@ -80,42 +77,5 @@ function AddForm({ candidate, onDone }: { candidate: ProjectCandidate; onDone: (
         </Button>
       </DialogFooter>
     </form>
-  );
-}
-
-/**
- * Free text, with the Recommenders already on Reviews offered underneath and
- * narrowed by what's typed, so a name is picked rather than spelled again.
- */
-function RecommenderPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const id = useId();
-  const { data } = usePickerValues();
-  const typed = value.trim().toLowerCase();
-  const offered = (data?.recommenders ?? []).filter((name) => name.toLowerCase().includes(typed));
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id} className="text-muted-foreground">
-        Recommended by
-      </Label>
-      <Input id={id} type="text" value={value} maxLength={200} onChange={(event) => onChange(event.target.value)} />
-      {offered.length > 0 && (
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          aria-label="Recommenders"
-          className="max-h-40 overflow-y-auto"
-          value={offered.includes(value) ? value : ""}
-          // Tapping the picked name again clears the field.
-          onValueChange={onChange}
-        >
-          {offered.map((name) => (
-            <ToggleGroupItem key={name} value={name}>
-              {name}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      )}
-    </div>
   );
 }

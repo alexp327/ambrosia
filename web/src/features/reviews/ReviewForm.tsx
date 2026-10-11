@@ -1,7 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,6 +8,7 @@ import { Slider } from "@/components/ui/slider";
 import { DatePicker } from "../../components/DatePicker";
 import { LevelBar, LevelWell } from "./LevelBar";
 import { RatingNumeral } from "./RatingNumeral";
+import { RecommenderPicker } from "./RecommenderPicker";
 import type { ReviewValues } from "./values";
 
 /**
@@ -84,16 +84,7 @@ export function ReviewForm({
         )}
       </Field>
 
-      <Field label="Recommended by">
-        {(id) => (
-          <Input
-            id={id}
-            type="text"
-            value={values.recommender}
-            onChange={(event) => set("recommender", event.target.value)}
-          />
-        )}
-      </Field>
+      <RecommenderPicker value={values.recommender} onChange={(recommender) => set("recommender", recommender)} />
 
       <Toggle
         label="I own a physical copy"
