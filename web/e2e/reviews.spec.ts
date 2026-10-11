@@ -740,6 +740,11 @@ test("a Backlog entry is reviewed from its page, with its Recommender carried ov
   await modal.getByRole("button", { name: "Add" }).click();
   await expect(modal).toBeHidden();
 
+  // Carried over from Search as well, into the same form.
+  await resultFor(page, unreviewed.title).getByRole("button", { name: "Review" }).click();
+  await expect(page.getByLabel("Recommended by")).toHaveValue(recommender);
+  await page.getByRole("button", { name: "← Pick something else" }).click();
+
   await backlogTab(page).click();
   await page.getByRole("row").filter({ hasText: unreviewed.title }).click();
   await expect(page).toHaveURL(/\/backlog\/[0-9a-f-]{36}$/);

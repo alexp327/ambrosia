@@ -2,19 +2,26 @@ import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { usePickerValues } from "./queries";
 
 /**
- * Free text, with the Recommenders already written — on Reviews and on Backlog
- * entries alike — offered underneath and narrowed by what's typed, so a name is
- * picked rather than spelled again. The Review form, the Backlog modal and a
- * Backlog entry's page all use it, so a name offered in one is offered in all.
+ * Free text, with the Recommenders already written offered underneath and
+ * narrowed by what's typed, so a name is picked rather than spelled again. The
+ * Review form, the Backlog modal and a Backlog entry's page all use it, each
+ * passing the picker values' Recommenders — Reviews' and Backlog entries'
+ * alike — so a name offered in one is offered in all.
  */
-export function RecommenderPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export function RecommenderPicker({
+  value,
+  onChange,
+  suggestions,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  suggestions: readonly string[];
+}) {
   const id = useId();
-  const { data } = usePickerValues();
   const typed = value.trim().toLowerCase();
-  const offered = (data?.recommenders ?? []).filter((name) => name.toLowerCase().includes(typed));
+  const offered = suggestions.filter((name) => name.toLowerCase().includes(typed));
 
   return (
     <div className="flex flex-col gap-1.5">

@@ -42,6 +42,10 @@ internal sealed class BacklogEntryToRevise : Specification<BacklogEntry>
     }
 }
 
+/// <summary>
+/// The reviewer's own Review of the Project, if any, so the response carries
+/// the same summary a read of the entry does.
+/// </summary>
 internal sealed class ReviewOfRevisedEntry : Specification<Review>
 {
     public ReviewOfRevisedEntry(Guid projectId, Guid userId)

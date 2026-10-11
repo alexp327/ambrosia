@@ -27,6 +27,10 @@ internal sealed class BacklogEntryToRead : Specification<BacklogEntry>
     }
 }
 
+/// <summary>
+/// The reviewer's own Review of the Project, if any, for the summary the page
+/// shows. Its own read: an entry has no navigation to a Review.
+/// </summary>
 internal sealed class ReviewOfEntryToRead : Specification<Review>
 {
     public ReviewOfEntryToRead(Guid projectId, Guid userId)
