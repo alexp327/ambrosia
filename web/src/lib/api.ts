@@ -15,8 +15,11 @@ export type PickerValues = components["schemas"]["PickerValuesResponse"];
 /** A release the catalogue offered, before anyone has reviewed it. */
 export type ProjectCandidate = components["schemas"]["ProjectCandidateResponse"];
 
-/** The picked candidate, as it travels with the Review that creates it. */
-export type ReviewedProject = components["schemas"]["ReviewedProject"];
+/** The picked candidate, as it travels with the Review or Backlog Entry that makes it a Project. */
+export type PickedCandidate = components["schemas"]["PickedCandidate"];
+
+/** One Project in the Backlog, with when it went in and who recommended it. */
+export type BacklogEntry = components["schemas"]["BacklogEntryResponse"];
 
 /**
  * A partial update: a field left out is a field left alone, which is why every
@@ -61,11 +64,29 @@ export async function searchProjects(query: string, signal?: AbortSignal): Promi
  * Project of its own at that moment, so nothing rendered later depends on the
  * catalogue answering.
  */
-export async function createReview(project: ReviewedProject, review: NewReview): Promise<Review> {
+export async function createReview(project: PickedCandidate, review: NewReview): Promise<Review> {
   return await request<Review>("/api/reviews", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ project, ...review }),
+  });
+}
+
+/** Every entry, longest-waiting first. */
+export async function fetchBacklog(signal?: AbortSignal): Promise<BacklogEntry[]> {
+  return await request<BacklogEntry[]>("/api/backlog", { signal });
+}
+
+/**
+ * The picked candidate travels with the entry, as it does with a Review, so
+ * backlogging something never waits on the catalogue. An empty Recommender is
+ * sent as none.
+ */
+export async function addToBacklog(project: PickedCandidate, recommender: string): Promise<BacklogEntry> {
+  return await request<BacklogEntry>("/api/backlog", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ project, recommender: recommender === "" ? null : recommender }),
   });
 }
 

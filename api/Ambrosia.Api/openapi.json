@@ -282,10 +282,104 @@
           }
         }
       }
+    },
+    "/api/backlog": {
+      "get": {
+        "tags": [
+          "Ambrosia.Api"
+        ],
+        "operationId": "ListBacklog",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BacklogEntryResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Ambrosia.Api"
+        ],
+        "operationId": "AddToBacklog",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddToBacklog"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogEntryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AddToBacklog": {
+        "required": [
+          "project",
+          "recommender"
+        ],
+        "type": "object",
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/PickedCandidate"
+          },
+          "recommender": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BacklogEntryResponse": {
+        "required": [
+          "id",
+          "project",
+          "dateAdded",
+          "recommender"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectResponse"
+          },
+          "dateAdded": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recommender": {
+            "type": "string"
+          }
+        }
+      },
       "CreateReview": {
         "required": [
           "project",
@@ -300,7 +394,7 @@
         "type": "object",
         "properties": {
           "project": {
-            "$ref": "#/components/schemas/ReviewedProject"
+            "$ref": "#/components/schemas/PickedCandidate"
           },
           "rating": {
             "type": "integer",
@@ -333,6 +427,60 @@
           },
           "needsReduxReview": {
             "type": "boolean"
+          }
+        }
+      },
+      "PickedCandidate": {
+        "required": [
+          "musicBrainzId",
+          "artist",
+          "title",
+          "primaryType",
+          "secondaryTypes",
+          "firstReleaseDate",
+          "genres"
+        ],
+        "type": "object",
+        "properties": {
+          "musicBrainzId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "primaryType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "secondaryTypes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "firstReleaseDate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "genres": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -498,60 +646,6 @@
               "null",
               "string"
             ]
-          }
-        }
-      },
-      "ReviewedProject": {
-        "required": [
-          "musicBrainzId",
-          "artist",
-          "title",
-          "primaryType",
-          "secondaryTypes",
-          "firstReleaseDate",
-          "genres"
-        ],
-        "type": "object",
-        "properties": {
-          "musicBrainzId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "artist": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "primaryType": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "secondaryTypes": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "type": "string"
-            }
-          },
-          "firstReleaseDate": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "genres": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "type": "string"
-            }
           }
         }
       },

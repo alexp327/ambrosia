@@ -23,6 +23,40 @@ namespace Ambrosia.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ambrosia.Api.Models.BacklogEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("DateAdded")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_added");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Recommender")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("recommender");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("UserId", "ProjectId")
+                        .IsUnique();
+
+                    b.ToTable("backlog_entries", (string)null);
+                });
+
             modelBuilder.Entity("Ambrosia.Api.Models.Project", b =>
                 {
                     b.Property<Guid>("Id")
@@ -135,6 +169,17 @@ namespace Ambrosia.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_reviews_rating_range", "rating >= 1 AND rating <= 10");
                         });
+                });
+
+            modelBuilder.Entity("Ambrosia.Api.Models.BacklogEntry", b =>
+                {
+                    b.HasOne("Ambrosia.Api.Models.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Project");
                 });
 
             modelBuilder.Entity("Ambrosia.Api.Models.Review", b =>

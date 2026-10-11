@@ -1,4 +1,4 @@
-import type { ProjectCandidate, ReviewedProject } from "../../lib/api";
+import type { ProjectCandidate, PickedCandidate } from "../../lib/api";
 import { releaseYear } from "../reviews/format";
 
 /**
@@ -7,7 +7,7 @@ import { releaseYear } from "../reviews/format";
  * already written about it — and posting those back would be inventing fields
  * the contract does not have.
  */
-export function reviewedProject(candidate: ProjectCandidate): ReviewedProject {
+export function pickedCandidate(candidate: ProjectCandidate): PickedCandidate {
   return {
     musicBrainzId: candidate.musicBrainzId,
     artist: candidate.artist,

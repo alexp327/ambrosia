@@ -26,7 +26,8 @@ const rowFor = (page: Page, title: string) => page.getByRole("link", { name: tit
 /** The bar's sections, by the names a screen reader announces for them. */
 const bar = (page: Page) => page.getByRole("navigation", { name: "Sections" });
 const reviewsTab = (page: Page) => bar(page).getByRole("link", { name: "Reviews", exact: true });
-const newReviewButton = (page: Page) => bar(page).getByRole("link", { name: "New review" });
+const searchTab = (page: Page) => bar(page).getByRole("link", { name: "Search" });
+const backlogTab = (page: Page) => bar(page).getByRole("link", { name: "Backlog" });
 const reduxQueueTab = (page: Page) => bar(page).getByRole("link", { name: "Crate" });
 
 /**
@@ -435,10 +436,15 @@ test("the bar moves between sections and shows where the reviewer is", async ({ 
   await page.goto("/");
   await expect(reviewsTab(page)).toHaveAttribute("aria-current", "page");
 
-  await newReviewButton(page).click();
-  await expect(page).toHaveURL(/\/reviews\/new$/);
-  await expect(newReviewButton(page)).toHaveAttribute("aria-current", "page");
+  await searchTab(page).click();
+  await expect(page).toHaveURL(/\/search$/);
+  await expect(searchTab(page)).toHaveAttribute("aria-current", "page");
   await expect(reviewsTab(page)).not.toHaveAttribute("aria-current");
+
+  await backlogTab(page).click();
+  await expect(page).toHaveURL(/\/backlog$/);
+  await expect(backlogTab(page)).toHaveAttribute("aria-current", "page");
+  await expect(searchTab(page)).not.toHaveAttribute("aria-current");
 
   await reviewsTab(page).click();
   await rowFor(page, acidRap.title).click();
@@ -504,7 +510,7 @@ test("the footer credits its sources and its author", async ({ page }) => {
   const footer = page.getByRole("contentinfo");
   await expect(footer).toContainText("Data from MusicBrainz · Cover art from Cover Art Archive");
   await expect(footer).toContainText(/Cat\. No\. AMB-\S+ · \S+/);
-  await expect(footer).toContainText(/\d+ Reviews? · Average \d+\.\d · \d+ in the Crate/);
+  await expect(footer).toContainText(/\d+ Reviews? · Average \d+\.\d · \d+ in the Backlog/);
   await expect(footer).toContainText("Alex Perry");
   await expect(footer.getByRole("link", { name: "GitHub" })).toHaveAttribute(
     "href",
@@ -635,19 +641,23 @@ test("deleting a review asks first, then removes it from the list", async ({ pag
  */
 const search = async (page: Page, text: string) => {
   await page.getByLabel("Search by artist or title").fill(text);
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Search" }).click();
 };
+
+/** One search result, found by its title. */
+const resultFor = (page: Page, title: string) =>
+  page.getByRole("main").getByRole("listitem").filter({ hasText: title });
 
 test("creating a review lands back in a list that already contains it", async ({ page }) => {
   await page.goto("/");
-  await newReviewButton(page).click();
+  await searchTab(page).click();
 
   // Free again, because the journey above deleted its Review.
   await search(page, illmatic.title);
   // Art helps pick the right release, and confirms it once picked.
   const art = page.getByRole("img", { name: `Cover art for ${illmatic.title}` });
   await expect(art).toBeVisible();
-  await page.getByRole("button", { name: new RegExp(illmatic.title) }).click();
+  await resultFor(page, illmatic.title).getByRole("button", { name: "Review" }).click();
   await expect(art).toBeVisible();
   await rate(page, 10);
   await page.getByRole("button", { name: "Save review" }).click();
@@ -658,10 +668,10 @@ test("creating a review lands back in a list that already contains it", async ({
 });
 
 test("reviewing something the catalogue has no project for creates one", async ({ page }) => {
-  await page.goto("/reviews/new");
+  await page.goto("/search");
 
   await search(page, unreviewed.title);
-  await page.getByRole("button", { name: new RegExp(unreviewed.title) }).click();
+  await resultFor(page, unreviewed.title).getByRole("button", { name: "Review" }).click();
   await rate(page, 6);
   await page.getByRole("button", { name: "Save review" }).click();
 
@@ -677,16 +687,44 @@ test("reviewing something the catalogue has no project for creates one", async (
 });
 
 test("something already reviewed is offered as the review that exists", async ({ page }) => {
-  await page.goto("/reviews/new");
+  await page.goto("/search");
 
   await search(page, acidRap.title);
 
   // Not a dead end and not an error: the chooser says so while the reviewer can
   // still change their mind, and takes them to what they already wrote.
-  const existing = page.getByRole("link", { name: new RegExp(acidRap.title) });
-  await expect(existing).toContainText("Already reviewed");
-  await existing.click();
+  await expect(resultFor(page, acidRap.title)).toContainText("Already reviewed");
+  await resultFor(page, acidRap.title).getByRole("link", { name: "Review" }).click();
 
   await expect(page).toHaveURL(/\/reviews\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: acidRap.title })).toBeVisible();
+});
+
+test("a search result added to the Backlog with a Recommender is on the Backlog page", async ({ page }, testInfo) => {
+  // One per project: nothing yet takes an entry out of the Backlog, so the
+  // phone's run can't reuse what the desktop's added.
+  const { title } = testInfo.project.name === "phone" ? myIronLung : acidRap;
+  await page.goto("/");
+  await searchTab(page).click();
+  await search(page, title);
+
+  await resultFor(page, title).getByRole("button", { name: "Backlog" }).click();
+  const modal = page.getByRole("dialog");
+  await expect(modal.getByRole("heading", { name: title })).toBeVisible();
+  // Someone who recommended a fixture Review, offered to pick rather than retype.
+  await modal.getByLabel("Recommenders").getByRole("radio").first().click();
+  const recommender = await modal.getByLabel("Recommended by").inputValue();
+  expect(recommender).not.toBe("");
+  await modal.getByRole("button", { name: "Add" }).click();
+  await expect(modal).toBeHidden();
+
+  // Marked from the Backlog the screen holds, without searching again.
+  await expect(resultFor(page, title)).toContainText("In Backlog");
+  await expect(resultFor(page, title).getByRole("button", { name: "Backlog" })).toBeHidden();
+
+  await backlogTab(page).click();
+  await expect(page).toHaveURL(/\/backlog$/);
+  const row = page.getByRole("row").filter({ hasText: title });
+  await expect(row).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toContainText(/\d+ in the Backlog/);
 });

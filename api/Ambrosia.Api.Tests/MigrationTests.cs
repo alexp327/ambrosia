@@ -20,6 +20,7 @@ public sealed class MigrationTests(PostgresFixture postgres)
         Assert.Equal(0, exitCode);
         Assert.True(await TableExistsAsync(connectionString, "projects"));
         Assert.True(await TableExistsAsync(connectionString, "reviews"));
+        Assert.True(await TableExistsAsync(connectionString, "backlog_entries"));
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Ambrosia.Api.Abstractions;
-using Ambrosia.Api.Features.Reviews;
+using Ambrosia.Api.Features.Projects;
 
 namespace Ambrosia.Import;
 
@@ -76,7 +76,7 @@ public sealed class ImportPass(HttpClient api, IProjectCatalog catalog, TextWrit
     /// by hand — those carry an identifier and nothing else, because typing one
     /// in from the website is all the rescue path asks of them.
     /// </summary>
-    private async Task<ReviewedProject?> ProjectFor(SpreadsheetRow row, CancellationToken cancellationToken)
+    private async Task<PickedCandidate?> ProjectFor(SpreadsheetRow row, CancellationToken cancellationToken)
     {
         if (row.Project is { } known)
         {
@@ -98,7 +98,7 @@ public sealed class ImportPass(HttpClient api, IProjectCatalog catalog, TextWrit
 
         var candidate = found.Value;
 
-        return new ReviewedProject(
+        return new PickedCandidate(
             candidate.MusicBrainzId,
             candidate.Artist,
             candidate.Title,
@@ -108,7 +108,7 @@ public sealed class ImportPass(HttpClient api, IProjectCatalog catalog, TextWrit
             candidate.Genres);
     }
 
-    private static object Body(SpreadsheetRow row, ReviewedProject project, DateOnly dateReviewed) => new
+    private static object Body(SpreadsheetRow row, PickedCandidate project, DateOnly dateReviewed) => new
     {
         project,
         rating = row.Rating,

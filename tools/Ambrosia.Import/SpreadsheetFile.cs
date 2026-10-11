@@ -1,5 +1,5 @@
 using System.Globalization;
-using Ambrosia.Api.Features.Reviews;
+using Ambrosia.Api.Features.Projects;
 using Ambrosia.Api.Models;
 
 namespace Ambrosia.Import;
@@ -42,7 +42,7 @@ public static class SpreadsheetFile
     public static SpreadsheetRow With(this SpreadsheetRow row, ProjectCandidate candidate) => row with
     {
         MusicBrainzId = candidate.MusicBrainzId,
-        Project = new ReviewedProject(
+        Project = new PickedCandidate(
             candidate.MusicBrainzId,
             candidate.Artist,
             candidate.Title,
@@ -74,7 +74,7 @@ public static class SpreadsheetFile
             // Only a row the first pass matched carries metadata; one rescued by
             // hand carries an identifier and nothing else.
             Project = musicBrainzId is { } id && matchedTitle.Length > 0
-                ? new ReviewedProject(
+                ? new PickedCandidate(
                     id,
                     Value(fields, "matchedartist"),
                     matchedTitle,

@@ -1,5 +1,6 @@
 using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Configuration;
+using Ambrosia.Api.Features.Projects;
 using Ambrosia.Api.Models;
 using Ardalis.Specification;
 using FluentValidation;
@@ -15,7 +16,7 @@ namespace Ambrosia.Api.Features.Reviews;
 /// No user identifier: identity is configuration, read in the handler.
 /// </summary>
 public sealed record CreateReview(
-    ReviewedProject Project,
+    PickedCandidate Project,
     int Rating,
     string? Notes,
     string? Highlights,
@@ -23,37 +24,6 @@ public sealed record CreateReview(
     DateOnly DateReviewed,
     bool OwnedPhysically,
     bool NeedsReduxReview) : ICommand<ReviewResponse>;
-
-/// <summary>
-/// The picked candidate, exactly as the chooser had it. Sent by the client
-/// rather than looked up again here, because ADR-0002 says the catalogue is read
-/// at search time only: saving a Review must not be able to fail because
-/// somebody else's service is down.
-///
-/// There is no way to reach this with metadata a person typed — a search is the
-/// only thing that produces a candidate, and a MusicBrainz identifier is
-/// mandatory (ADR-0001).
-/// </summary>
-public sealed record ReviewedProject(
-    Guid MusicBrainzId,
-    string Artist,
-    string Title,
-    string? PrimaryType,
-    IReadOnlyList<string>? SecondaryTypes,
-    string? FirstReleaseDate,
-    IReadOnlyList<string>? Genres)
-{
-    public ProjectCandidate ToCandidate() => new()
-    {
-        MusicBrainzId = MusicBrainzId,
-        Artist = Artist,
-        Title = Title,
-        PrimaryType = PrimaryType,
-        SecondaryTypes = SecondaryTypes ?? [],
-        FirstReleaseDate = FirstReleaseDate,
-        Genres = Genres ?? [],
-    };
-}
 
 /// <summary>
 /// Shape only. Whether the rating is in range is the entity's rule, and whether
@@ -70,23 +40,7 @@ public sealed class CreateReviewValidator : AbstractValidator<CreateReview>
         // is the only place that can answer it. ADR-0008.
         RuleFor(request => request.Recommender).MaximumLength(200);
 
-        RuleFor(request => request.Project).NotNull();
-
-        // A Project's identity, and the one thing about it that cannot be
-        // missing: ADR-0001.
-        RuleFor(request => request.Project.MusicBrainzId)
-            .NotEmpty()
-            .When(request => request.Project is not null);
-
-        When(request => request.Project is not null, () =>
-        {
-            RuleFor(request => request.Project.Artist).NotEmpty().MaximumLength(500);
-            RuleFor(request => request.Project.Title).NotEmpty().MaximumLength(500);
-            RuleFor(request => request.Project.PrimaryType).MaximumLength(50);
-            // The stored column holds a partial date as text — "1994",
-            // "1994-09", "1994-09-13" — and nothing longer is a date.
-            RuleFor(request => request.Project.FirstReleaseDate).MaximumLength(10);
-        });
+        RuleFor(request => request.Project).NotNull().SetValidator(new PickedCandidateValidator());
     }
 }
 

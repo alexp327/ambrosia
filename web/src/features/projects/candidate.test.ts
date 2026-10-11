@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProjectCandidate } from "../../lib/api";
-import { candidateFacts, reviewedProject } from "./candidate";
+import { candidateFacts, pickedCandidate } from "./candidate";
 
 const dummy: ProjectCandidate = {
   musicBrainzId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
@@ -15,9 +15,9 @@ const dummy: ProjectCandidate = {
   existingReviewId: null,
 };
 
-describe("reviewedProject", () => {
+describe("pickedCandidate", () => {
   it("keeps everything the API stores", () => {
-    expect(reviewedProject(dummy)).toEqual({
+    expect(pickedCandidate(dummy)).toEqual({
       musicBrainzId: dummy.musicBrainzId,
       artist: "Portishead",
       title: "Dummy",
@@ -29,7 +29,7 @@ describe("reviewedProject", () => {
   });
 
   it("drops what the API derives or answers for itself", () => {
-    const posted = reviewedProject(dummy) as Record<string, unknown>;
+    const posted = pickedCandidate(dummy) as Record<string, unknown>;
 
     expect(posted).not.toHaveProperty("type");
     expect(posted).not.toHaveProperty("existingReviewId");

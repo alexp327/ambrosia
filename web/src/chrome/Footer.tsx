@@ -1,14 +1,17 @@
 import type { ReactNode } from "react";
+import { useBacklog } from "../features/backlog/queries";
 import { useReviews } from "../features/reviews/queries";
 import { statsLine } from "../features/reviews/stats";
 
 /**
  * The back of the sleeve: which pressing this is, who supplied what, and who
- * made it. The stats share the list's query, so they cost no extra fetch and
- * stay quiet while it loads or fails — the page already says so.
+ * made it. The stats share the list's and the Backlog's queries, so they cost
+ * no extra fetch and stay quiet while those load or fail — the page already
+ * says so.
  */
 export function Footer() {
   const { data: reviews } = useReviews();
+  const { data: backlog } = useBacklog();
 
   return (
     <footer className="mx-auto mt-10 max-w-2xl border-t border-border px-4 pt-6 text-center text-sm text-muted-foreground">
@@ -16,7 +19,7 @@ export function Footer() {
         Cat. No. AMB-{__APP_VERSION__} · {__APP_COMMIT__}
       </p>
       <p className="m-0 mt-2">Data from MusicBrainz · Cover art from Cover Art Archive</p>
-      {reviews !== undefined && <p className="m-0 mt-2">{statsLine(reviews)}</p>}
+      {reviews !== undefined && <p className="m-0 mt-2">{statsLine(reviews, backlog?.length)}</p>}
       <p className="m-0 mt-4 flex items-center justify-center gap-3">
         <span className="text-foreground">Alex Perry</span>
         <IconLink href="https://github.com/alexp327" label="GitHub">

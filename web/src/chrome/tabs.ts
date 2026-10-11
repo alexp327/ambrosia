@@ -1,5 +1,5 @@
 /** The bar's sections. */
-const tabs = ["reviews", "new", "reduxQueue"] as const;
+const tabs = ["reviews", "search", "backlog", "reduxQueue"] as const;
 export type Tab = (typeof tabs)[number];
 
 /**
@@ -12,11 +12,12 @@ export type Origin = { from: Tab };
  * Which section the bar highlights for an address and the router state it was
  * reached with. A Review belongs to whichever tab opened it; with no origin —
  * a direct link, a reload of one — it falls back to Reviews. Anything else that
- * isn't New review or the Redux Queue is part of Reviews too, so a deep link
- * always lands on a tab.
+ * isn't another tab's own screen is part of Reviews too, so a deep link always
+ * lands on a tab.
  */
 export function activeTab(pathname: string, state?: unknown): Tab {
-  if (pathname === "/reviews/new") return "new";
+  if (pathname === "/search") return "search";
+  if (pathname === "/backlog") return "backlog";
   if (pathname === "/redux") return "reduxQueue";
   if (pathname.startsWith("/reviews/") && originOf(state) === "reduxQueue") return "reduxQueue";
   return "reviews";

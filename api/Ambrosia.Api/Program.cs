@@ -3,6 +3,7 @@ using Ambrosia.Api.Catalog;
 using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Data;
 using Ambrosia.Api.Dispatch;
+using Ambrosia.Api.Features.Backlog;
 using Ambrosia.Api.Features.Projects;
 using Ambrosia.Api.Features.Reviews;
 using Ambrosia.Api.Repositories;
@@ -56,6 +57,11 @@ else
 builder.Services.AddDispatch();
 builder.Services.AddScoped<IReviewRepository, ReviewRepository>();
 builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
+builder.Services.AddScoped<IBacklogRepository, BacklogRepository>();
+
+// The clock, injected rather than read, so what the server stamps on a write
+// comes from one place.
+builder.Services.AddSingleton(TimeProvider.System);
 
 // The two outbound services, both behind interfaces the rest of the app sees
 // instead of them. Read at search time only: nothing that renders a page
@@ -82,6 +88,7 @@ app.MapHealthChecks("/api/health");
 // running the app. ADR-0006.
 app.MapProjectEndpoints();
 app.MapReviewEndpoints();
+app.MapBacklogEndpoints();
 
 // The document is written from the mapped routes, so it has to be produced
 // after every MapXEndpoints call above and before anything starts serving.

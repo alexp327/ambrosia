@@ -1,4 +1,4 @@
-using Ambrosia.Api.Features.Reviews;
+using Ambrosia.Api.Features.Projects;
 
 namespace Ambrosia.Import;
 
@@ -49,7 +49,7 @@ public sealed record SpreadsheetRow
     /// API project already, and a second declaration of the same seven fields
     /// would be a second place for the contract to drift.
     /// </summary>
-    public ReviewedProject? Project { get; init; }
+    public PickedCandidate? Project { get; init; }
 
     /// <summary>
     /// Why a row was left behind, and what it nearly matched. Written for a

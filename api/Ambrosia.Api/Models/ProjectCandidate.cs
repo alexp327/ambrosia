@@ -8,8 +8,8 @@ namespace Ambrosia.Api.Models;
 /// here.
 ///
 /// A candidate is not a <see cref="Project"/>. It becomes one only when a
-/// reviewer picks it and saves, which is the moment its fields are copied onto
-/// a row this application owns.
+/// reviewer picks it and reviews or backlogs it, which is the moment its fields
+/// are copied onto a row this application owns.
 /// </summary>
 public sealed record ProjectCandidate
 {

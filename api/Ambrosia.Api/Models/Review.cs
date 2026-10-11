@@ -96,9 +96,9 @@ public sealed class Review
     ///
     /// When the Project is new it rides along on the navigation, so that adding
     /// the Review inserts both in one write — ADR-0007 allows a command exactly
-    /// one, and a Project with no Review is not a state this application has any
-    /// way to reach. When it is not, only its identifier is taken: the row was
-    /// read untracked, and attaching it would ask EF to insert it again.
+    /// one. When it is not — reviewed by someone else, or backlogged first — only
+    /// its identifier is taken: the row was read untracked, and attaching it
+    /// would ask EF to insert it again.
     /// </summary>
     public static Result<Review> Create(
         Guid id,
