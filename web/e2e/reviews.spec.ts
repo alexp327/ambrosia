@@ -27,7 +27,7 @@ const rowFor = (page: Page, title: string) => page.getByRole("link", { name: tit
 const bar = (page: Page) => page.getByRole("navigation", { name: "Sections" });
 const reviewsTab = (page: Page) => bar(page).getByRole("link", { name: "Reviews", exact: true });
 const searchTab = (page: Page) => bar(page).getByRole("link", { name: "Search" });
-const backlogTab = (page: Page) => bar(page).getByRole("link", { name: /^Backlog/ });
+const backlogTab = (page: Page) => bar(page).getByRole("link", { name: "Backlog" });
 const reduxQueueTab = (page: Page) => bar(page).getByRole("link", { name: "Crate" });
 
 /**
@@ -727,5 +727,4 @@ test("a search result added to the Backlog with a Recommender is on the Backlog 
   const row = page.getByRole("row").filter({ hasText: title });
   await expect(row).toBeVisible();
   await expect(page.getByRole("contentinfo")).toContainText(/\d+ in the Backlog/);
-  await expect(backlogTab(page)).toHaveAccessibleName(/^Backlog \(\d+ in the Backlog\)$/);
 });

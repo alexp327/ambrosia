@@ -2,8 +2,7 @@ import type { BacklogEntry } from "../../lib/api";
 import { shortDate, toIsoDate } from "../../lib/date";
 
 /**
- * How big the Backlog is, in the words the footer and the bar both use, so
- * the two never disagree.
+ * How big the Backlog is, in the footer's words.
  */
 export function backlogCount(size: number): string {
   return `${size} in the Backlog`;
