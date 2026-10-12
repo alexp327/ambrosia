@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Listing;
@@ -90,6 +91,14 @@ internal sealed record RatingFilter(bool Excluding, IReadOnlyList<int> Ratings)
 /// </summary>
 internal static class ReviewList
 {
+    /// <summary>
+    /// A join, not a column: the Review knows nothing about the Backlog, and
+    /// only the reviewer's own entry counts. ADR-0012. Declared before
+    /// <see cref="Vocabulary"/>, which reads it as it is initialised.
+    /// </summary>
+    private static readonly Expression<Func<Review, bool>> InBacklog =
+        r => r.Project.BacklogEntries.Any(e => e.UserId == r.UserId);
+
     public static ListVocabulary<Review> Vocabulary { get; } = new(
         filters:
         [
@@ -149,11 +158,9 @@ internal static class ReviewList
                 "ownedPhysically",
                 r => r.OwnedPhysically,
                 "yes or no: whether the Project is owned in any physical format."),
-            // A join, not a column: the Review knows nothing about the
-            // Backlog, and only the reviewer's own entry counts. ADR-0012.
-            ListFilters.YesNo<Review>(
+            ListFilters.YesNo(
                 "inBacklog",
-                r => r.Project.BacklogEntries.Any(e => e.UserId == r.UserId),
+                InBacklog,
                 "yes or no: whether the reviewer has the Project in their Backlog, marked for a Redux Review."),
         ],
 
@@ -184,7 +191,7 @@ internal static class ReviewList
             // date order, and a year alone sorts before any day within it.
             new ListSort<Review>("released", r => r.Project.FirstReleaseDate ?? string.Empty),
             new ListSort<Review>("ownedPhysically", r => r.OwnedPhysically),
-            new ListSort<Review>("inBacklog", r => r.Project.BacklogEntries.Any(e => e.UserId == r.UserId)),
+            new ListSort<Review>("inBacklog", Splice.Into(InBacklog, (bool inBacklog) => (object?)inBacklog)),
         ],
         defaultSort: "-reviewed",
         tiebreak: (r => r.DateReviewed, true),

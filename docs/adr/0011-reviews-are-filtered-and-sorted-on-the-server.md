@@ -13,9 +13,8 @@ at a few hundred Reviews the browser could filter that list without trouble.
 ## Decision
 
 The list endpoint takes filters and a sort in its query string and applies them
-in the query. With no parameters it still returns every Review, so the footer,
-the Crate count and the Redux Queue go on using it unchanged. There is still no
-paging: every match comes back.
+in the query. With no parameters it still returns every Review, so the footer
+goes on using it unchanged. There is still no paging: every match comes back.
 
 The query string has one vocabulary. The browser's URL and the API request use
 the same parameters, so a bookmark of the list is a request to the API.
@@ -39,3 +38,11 @@ browser would mean rewriting every rule in C# on the day paging arrives.
 - An API request with a parameter it doesn't understand gets a validation
   error (ADR-0008). The browser drops chips it can't parse before sending, so a
   stale bookmark doesn't break the page.
+
+## Amendment ([#101](https://github.com/alexp327/ambrosia/issues/101), ADR-0012)
+
+As first written, the Crate count and the Redux Queue also read the unfiltered
+Reviews list. Both read a Review flag that no longer exists: marking for redux
+is a Backlog Entry, and the count beside the Reviews total is the Backlog's,
+read from the Backlog list. The Backlog list follows this decision too: one
+query vocabulary, applied on the server.
