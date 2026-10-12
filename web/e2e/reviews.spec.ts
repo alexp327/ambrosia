@@ -664,6 +664,8 @@ test("creating a review lands back in a list that already contains it", async ({
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText("Saved to the record")).toBeVisible();
+  // Not in the Backlog, so there's nothing to offer to take out of it.
+  await expect(page.getByText("Remove from Backlog?")).toBeHidden();
   await expect(rowFor(page, illmatic.title)).toContainText("10");
 });
 
@@ -800,6 +802,9 @@ test("a Backlog entry is reviewed from its page, with its Recommender carried ov
   await rate(page, 7);
   await page.getByRole("button", { name: "Save review" }).click();
   await expect(rowFor(page, unreviewed.title)).toContainText("7");
+  // Kept for a redux listen: declining the offer leaves the entry be.
+  await expect(page.getByText("Remove from Backlog?")).toBeVisible();
+  await page.getByRole("button", { name: "Keep", exact: true }).click();
 
   // Still in the Backlog, now with the Review it has: Revise Review, not Review it.
   await backlogTab(page).click();
@@ -820,6 +825,44 @@ test("a Backlog entry is reviewed from its page, with its Recommender carried ov
   await page.getByRole("button", { name: "Remove from Backlog" }).click();
   await expect(page).toHaveURL(/\/backlog$/);
   await expect(page.getByRole("row").filter({ hasText: unreviewed.title })).toBeHidden();
+});
+
+test("reviewing a backlogged Project offers to take it out of the Backlog", async ({ page }) => {
+  await page.goto("/search");
+  await search(page, unreviewed.title);
+  await resultFor(page, unreviewed.title).getByRole("button", { name: "Backlog" }).click();
+  const modal = page.getByRole("dialog");
+  await modal.getByRole("button", { name: "Add" }).click();
+  await expect(modal).toBeHidden();
+
+  await resultFor(page, unreviewed.title).getByRole("button", { name: "Review" }).click();
+  await rate(page, 8);
+  await page.getByRole("button", { name: "Save review" }).click();
+  await expect(rowFor(page, unreviewed.title)).toContainText("8");
+
+  await expect(page.getByText("Remove from Backlog?")).toBeVisible();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByText("Remove from Backlog?")).toBeHidden();
+
+  await backlogTab(page).click();
+  await expect(page).toHaveURL(/\/backlog$/);
+  // Loaded, with what earlier journeys left in it, before looking for a gap.
+  await expect(page.getByRole("row").nth(1)).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: unreviewed.title })).toBeHidden();
+
+  // Revising a Review is not creating one: no offer.
+  await reviewsTab(page).click();
+  await rowFor(page, unreviewed.title).click();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await rate(page, 9);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect(page.getByText("Remove from Backlog?")).toBeHidden();
+
+  // Unreviewed again, so the next project's run starts where this one did.
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(rowFor(page, unreviewed.title)).toBeHidden();
 });
 
 test("Random opens an entry from the filtered Backlog, and Roll again picks another from it", async ({ page }) => {

@@ -2,7 +2,7 @@ import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { backlogRecommender } from "../backlog/backlog";
-import { useBacklog } from "../backlog/queries";
+import { useBacklog, useRemoveFromBacklog } from "../backlog/queries";
 import { candidateFacts, pickedCandidate, type Reviewable } from "../projects/candidate";
 import { CoverArt } from "../projects/CoverArt";
 import { AlreadyReviewedError } from "../../lib/problem";
@@ -28,7 +28,28 @@ export function WriteReview({
 }) {
   const navigate = useNavigate();
   const create = useCreateReview();
+  const removeFromBacklog = useRemoveFromBacklog();
   const { data: backlog, isPending } = useBacklog();
+  const entry = backlog?.find((each) => each.project.musicBrainzId === candidate.musicBrainzId);
+
+  // Leaving the Backlog is the reviewer's call, never a side effect of
+  // reviewing: it may be kept for a redux listen. So it's offered, in a toast
+  // that doesn't block the list, and ignoring it keeps the entry.
+  function offerRemoval(projectId: string) {
+    toast("Remove from Backlog?", {
+      duration: 10_000,
+      action: {
+        label: "Remove",
+        onClick: () => {
+          removeFromBacklog.mutateAsync(projectId).then(
+            () => toast.success("Taken off the Backlog"),
+            (cause: unknown) => toast.error(cause instanceof Error ? cause.message : String(cause)),
+          );
+        },
+      },
+      cancel: { label: "Keep", onClick: () => undefined },
+    });
+  }
 
   // The form takes its starting values once, so it waits for the Backlog
   // rather than starting blank and missing the Recommender. A Backlog that
@@ -63,6 +84,7 @@ export function WriteReview({
             // Back to the list, which the mutation has already invalidated.
             await navigate("/");
             toast.success("Saved to the record");
+            if (entry !== undefined) offerRemoval(entry.project.id);
           } catch (cause: unknown) {
             // Already reviewed: take them to the Review they wrote before,
             // which is the one they meant to revise.
