@@ -10,7 +10,7 @@ const review = {
   recommender: "new release",
   dateReviewed: "2026-01-03",
   ownedPhysically: true,
-  needsReduxReview: false,
+  inBacklog: true,
   project: {
     id: "2",
     musicBrainzId: "3",
@@ -34,13 +34,18 @@ describe("valuesOf", () => {
       recommender: "new release",
       dateReviewed: "2026-01-03",
       ownedPhysically: true,
-      needsReduxReview: false,
     });
   });
 
   // The Project is not the reviewer's to edit, so it must not reach the form.
   it("leaves the project out", () => {
     expect(valuesOf(review)).not.toHaveProperty("project");
+  });
+
+  // Being in the Backlog is not part of the Review (ADR-0012): the form has no
+  // control for it, and saving must not send one.
+  it("leaves the Backlog out", () => {
+    expect(valuesOf(review)).not.toHaveProperty("inBacklog");
   });
 });
 
@@ -53,7 +58,6 @@ describe("emptyReview", () => {
     expect(values.highlights).toBe("");
     expect(values.recommender).toBe("");
     expect(values.ownedPhysically).toBe(false);
-    expect(values.needsReduxReview).toBe(false);
   });
 
   // A date input only accepts yyyy-mm-dd, so anything else renders blank.

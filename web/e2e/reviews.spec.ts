@@ -11,9 +11,9 @@ import { linerNoteDate, toIsoDate } from "../src/lib/date";
  */
 test.describe.configure({ mode: "serial" });
 
-// Seeded with --seed-fixtures. See Ambrosia.Api/Data/FixtureData.cs.
+// Seeded with --seed-fixtures. See Ambrosia.Api/Data/FixtureData.cs. None is
+// seeded into the Backlog; journeys below add them.
 const illmatic = { artist: "Nas", title: "Illmatic" };
-// Flagged for a Redux Review; My Iron Lung is not.
 const acidRap = { artist: "Chance the Rapper", title: "Acid Rap" };
 const myIronLung = { artist: "Radiohead", title: "My Iron Lung" };
 // Offered by the fixture catalogue, with no Project of its own until a journey
@@ -28,7 +28,6 @@ const bar = (page: Page) => page.getByRole("navigation", { name: "Sections" });
 const reviewsTab = (page: Page) => bar(page).getByRole("link", { name: "Reviews", exact: true });
 const searchTab = (page: Page) => bar(page).getByRole("link", { name: "Search" });
 const backlogTab = (page: Page) => bar(page).getByRole("link", { name: "Backlog" });
-const reduxQueueTab = (page: Page) => bar(page).getByRole("link", { name: "Crate" });
 
 /**
  * Sets the form's rating through its slider, from the keyboard: a step up from
@@ -44,14 +43,23 @@ const rate = async (page: Page, rating: number) => {
 /** The Reviews on the screen, once the list has loaded. */
 const rows = (page: Page) => page.getByRole("main").getByRole("listitem");
 
-/** Flags or unflags a Review for a Redux Review and saves, from its own screen. */
-const setFlaggedForRedux = async (page: Page, flagged: boolean) => {
-  await page.getByRole("button", { name: "Edit" }).click();
-  await page.getByRole("switch", { name: "Put it in the Crate" }).setChecked(flagged);
-  await page.getByRole("button", { name: "Save" }).click();
-  // Not the toast: the last save's may still be up. The form closes once the
-  // save, and the list's refetch, have landed.
-  await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
+/**
+ * Marks a Review for redux from its own screen, which is adding its Project to
+ * the Backlog through the same modal Search uses.
+ */
+const addToBacklogFromReview = async (page: Page, recommender = "") => {
+  await page.getByRole("button", { name: "Add to Backlog" }).click();
+  const modal = page.getByRole("dialog");
+  await modal.getByLabel("Recommended by").fill(recommender);
+  await modal.getByRole("button", { name: "Add" }).click();
+  await expect(modal).toBeHidden();
+  await expect(page.getByRole("button", { name: "Remove from Backlog" })).toBeVisible();
+};
+
+/** Takes a Review's Project back out of the Backlog, from the Review's screen. */
+const removeFromBacklogOnReview = async (page: Page) => {
+  await page.getByRole("button", { name: "Remove from Backlog" }).click();
+  await expect(page.getByRole("button", { name: "Add to Backlog" })).toBeVisible();
 };
 
 test("the list shows the seeded reviews", async ({ page }) => {
@@ -373,19 +381,22 @@ const setOwnedPhysically = async (page: Page, owned: boolean) => {
   await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
 };
 
-// Acid Rap is flagged for a Redux Review and not owned. My Iron Lung is
-// neither until this journey marks it owned, which it undoes at the end for the
-// next project's run. Illmatic is left out: a later journey recreates it.
-test("Owned Physically and Redux chips narrow the list, both sort yes first, and rows mark them", async ({ page }) => {
+// Acid Rap is never owned. My Iron Lung is neither owned nor in the Backlog
+// until this journey makes it both, which it undoes at the end for the next
+// project's run. Illmatic is never in the Backlog; whether it is owned depends
+// on the run, so it is only compared on the Backlog. Acid Rap's Backlog
+// depends on the run too, so it is only compared on ownership.
+test("Owned Physically and In Backlog chips narrow the list, both sort yes first, and rows mark them", async ({ page }) => {
   await page.goto("/");
   await rowFor(page, myIronLung.title).click();
   await setOwnedPhysically(page, true);
+  await addToBacklogFromReview(page);
   await reviewsTab(page).click();
 
   await expect(rowFor(page, myIronLung.title).getByRole("img", { name: "Owned physically" })).toBeVisible();
-  await expect(rowFor(page, myIronLung.title).getByRole("img", { name: "In the Crate" })).toBeHidden();
-  await expect(rowFor(page, acidRap.title).getByRole("img", { name: "In the Crate" })).toBeVisible();
+  await expect(rowFor(page, myIronLung.title).getByRole("img", { name: "In Backlog" })).toBeVisible();
   await expect(rowFor(page, acidRap.title).getByRole("img", { name: "Owned physically" })).toBeHidden();
+  await expect(rowFor(page, illmatic.title).getByRole("img", { name: "In Backlog" })).toBeHidden();
 
   await page.getByRole("button", { name: "Filter", exact: true }).click();
   await chipEditor(page).getByRole("button", { name: "Owned physically", exact: true }).click();
@@ -396,30 +407,31 @@ test("Owned Physically and Redux chips narrow the list, both sort yes first, and
 
   // Combined with another chip, each narrows further.
   await page.getByRole("button", { name: "Filter", exact: true }).click();
-  await chipEditor(page).getByRole("button", { name: "In the Crate", exact: true }).click();
+  await chipEditor(page).getByRole("button", { name: "In Backlog", exact: true }).click();
   await chipEditor(page).getByRole("radio", { name: "No" }).click();
   await chipEditor(page).getByRole("button", { name: "Apply" }).click();
-  await expect(page).toHaveURL(/\?ownedPhysically=yes&redux=no$/);
-  await expect(rowFor(page, myIronLung.title)).toBeVisible();
-  await page.getByRole("button", { name: "In the Crate is no", exact: true }).click();
+  await expect(page).toHaveURL(/\?ownedPhysically=yes&inBacklog=no$/);
+  await expect(rowFor(page, myIronLung.title)).toBeHidden();
+  await page.getByRole("button", { name: "In Backlog is no", exact: true }).click();
   await chipEditor(page).getByRole("radio", { name: "Yes" }).click();
   await chipEditor(page).getByRole("button", { name: "Apply" }).click();
-  await expect(page).toHaveURL(/\?ownedPhysically=yes&redux=yes$/);
-  await expect(rowFor(page, myIronLung.title)).toBeHidden();
+  await expect(page).toHaveURL(/\?ownedPhysically=yes&inBacklog=yes$/);
+  await expect(rowFor(page, myIronLung.title)).toBeVisible();
   await expect(rowFor(page, acidRap.title)).toBeHidden();
   await page.goto("/");
 
   await pickSort(page, "Owned physically", "Yes first");
   await expect(page).toHaveURL(/\?sort=-ownedPhysically$/);
   await expectFixturesOrdered(page, [myIronLung.title, acidRap.title]);
-  await pickSort(page, "In the Crate", "Yes first");
-  await expect(page).toHaveURL(/\?sort=-redux$/);
-  await expectFixturesOrdered(page, [acidRap.title, myIronLung.title]);
-  await pickSort(page, "In the Crate", "No first");
-  await expectFixturesOrdered(page, [myIronLung.title, acidRap.title]);
+  await pickSort(page, "In Backlog", "Yes first");
+  await expect(page).toHaveURL(/\?sort=-inBacklog$/);
+  await expectFixturesOrdered(page, [myIronLung.title, illmatic.title]);
+  await pickSort(page, "In Backlog", "No first");
+  await expectFixturesOrdered(page, [illmatic.title, myIronLung.title]);
 
   await rowFor(page, myIronLung.title).click();
   await setOwnedPhysically(page, false);
+  await removeFromBacklogOnReview(page);
 });
 
 test("a Review's own screen shows its cover art", async ({ page }) => {
@@ -452,56 +464,30 @@ test("the bar moves between sections and shows where the reviewer is", async ({ 
   await expect(reviewsTab(page)).toHaveAttribute("aria-current", "page");
 });
 
-test("the Redux Queue holds only what's flagged for a redux review", async ({ page }) => {
+// Marking for redux is adding to the Backlog (ADR-0012). My Iron Lung is out
+// again at the end, so the next project's run starts where this one did.
+test("a Review added to the Backlog from its own screen is on the Backlog page, and Remove takes it off", async ({ page }) => {
+  const recommender = "A second listen";
   await page.goto("/");
+  await rowFor(page, myIronLung.title).click();
 
-  await reduxQueueTab(page).click();
-  await expect(page).toHaveURL(/\/redux$/);
-  await expect(reduxQueueTab(page)).toHaveAttribute("aria-current", "page");
-  await expect(rowFor(page, acidRap.title)).toBeVisible();
-  await expect(rowFor(page, myIronLung.title)).toBeHidden();
+  await addToBacklogFromReview(page, recommender);
+  await expect(page.getByRole("main")).toContainText("In Backlog");
 
-  // The badge counts the Redux Queue.
-  await expect(reduxQueueTab(page)).toHaveAccessibleName(`Crate (${await rows(page).count()})`);
-});
-
-test("a Review opened from the Redux Queue keeps its tab active", async ({ page }) => {
-  await page.goto("/redux");
-
-  await rowFor(page, acidRap.title).click();
-  await expect(page).toHaveURL(/\/reviews\/[0-9a-f-]{36}$/);
-  await expect(reduxQueueTab(page)).toHaveAttribute("aria-current", "page");
-  await expect(reviewsTab(page)).not.toHaveAttribute("aria-current");
-
-  // The same Review opened from a link elsewhere has no origin, so it falls
-  // back to Reviews. A new tab, because a reload keeps the origin, as it should.
-  const direct = await page.context().newPage();
-  await direct.goto(page.url());
-  await expect(reviewsTab(direct)).toHaveAttribute("aria-current", "page");
-  await expect(reduxQueueTab(direct)).not.toHaveAttribute("aria-current");
-});
-
-test("flagging a Review adds it to the Redux Queue, and unflagging removes it", async ({ page }) => {
-  await page.goto("/redux");
-  await expect(rowFor(page, acidRap.title)).toBeVisible();
-  const before = await rows(page).count();
+  await backlogTab(page).click();
+  const row = page.getByRole("row").filter({ hasText: myIronLung.title });
+  await row.click();
+  await expect(page.getByRole("main")).toContainText(recommender);
 
   await reviewsTab(page).click();
   await rowFor(page, myIronLung.title).click();
-  await setFlaggedForRedux(page, true);
+  await removeFromBacklogOnReview(page);
+  // The Review is untouched: leaving the Backlog only leaves the Backlog.
+  await expect(page.getByRole("heading", { level: 1, name: myIronLung.title })).toBeVisible();
 
-  await reduxQueueTab(page).click();
-  await expect(rowFor(page, myIronLung.title)).toBeVisible();
-  await expect(rows(page)).toHaveCount(before + 1);
-  await expect(reduxQueueTab(page)).toHaveAccessibleName(`Crate (${before + 1})`);
-
-  await rowFor(page, myIronLung.title).click();
-  await setFlaggedForRedux(page, false);
-
-  await reduxQueueTab(page).click();
-  await expect(rowFor(page, myIronLung.title)).toBeHidden();
-  await expect(rows(page)).toHaveCount(before);
-  await expect(reduxQueueTab(page)).toHaveAccessibleName(`Crate (${before})`);
+  await backlogTab(page).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Backlog" })).toBeVisible();
+  await expect(row).toBeHidden();
 });
 
 test("the footer credits its sources and its author", async ({ page }) => {
@@ -557,13 +543,13 @@ test("editing a review shows the new rating straight away", async ({ page }) => 
 
   await page.getByRole("button", { name: "Edit" }).click();
   await rate(page, 7);
-  await page.getByRole("switch", { name: "Put it in the Crate" }).check();
+  // Marking for redux is the Backlog's, not the form's.
+  await expect(page.getByRole("switch")).toHaveCount(1);
+  await expect(page.getByRole("switch", { name: "I own a physical copy" })).toBeVisible();
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(page.getByText("Saved to the record")).toBeVisible();
   await expect(page.getByText("7/10")).toBeVisible();
-  const redux = page.getByRole("term").filter({ hasText: "In the Crate" });
-  await expect(redux.locator("xpath=following-sibling::dd[1]")).toHaveText("Yes");
 
   // And the list it came from, which the edit invalidated.
   await reviewsTab(page).click();

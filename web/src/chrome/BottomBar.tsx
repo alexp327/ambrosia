@@ -1,10 +1,7 @@
-import { Archive, Inbox, ListMusic, Search } from "lucide-react";
+import { Inbox, ListMusic, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { useReviews } from "../features/reviews/queries";
-import { reduxQueue } from "../features/reviews/reduxQueue";
 import { activeTab, type Tab } from "./tabs";
 import { useTextEntryFocus } from "./useTextEntryFocus";
 
@@ -14,16 +11,11 @@ import { useTextEntryFocus } from "./useTextEntryFocus";
  * and the field — or the Save button under it. A desktop has no on-screen
  * keyboard to make room for, so there it stays. Pages leave room for it at the
  * bottom (see App), so it never hides the end of one either.
- *
- * The Redux Queue tab's badge counts it from the list's shared query, so it
- * costs no extra fetch and follows a flag as soon as the list refetches.
  */
 export function BottomBar() {
   const { pathname, state } = useLocation();
   const typing = useTextEntryFocus();
   const active = activeTab(pathname, state);
-  const { data: reviews } = useReviews();
-  const reduxQueueSize = reviews === undefined ? 0 : reduxQueue(reviews).length;
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex justify-center">
@@ -51,22 +43,6 @@ export function BottomBar() {
         <BarLink to="/backlog" tab="backlog" active={active} className="pt-1">
           <Inbox aria-hidden className="size-6" />
           Backlog
-        </BarLink>
-        <BarLink to="/redux" tab="reduxQueue" active={active} className="pt-1">
-          <span className="relative">
-            <Archive aria-hidden className="size-6" />
-            {reduxQueueSize > 0 && (
-              <Badge
-                aria-hidden
-                className="absolute -top-1.5 -right-3 h-4 min-w-4 px-1 tabular-nums"
-              >
-                {reduxQueueSize}
-              </Badge>
-            )}
-          </span>
-          {/* The badge sits before the name in the markup, so a screen reader
-              hears the count here instead: "Crate (2)". */}
-          Crate{reduxQueueSize > 0 && <span className="sr-only"> ({reduxQueueSize})</span>}
         </BarLink>
       </nav>
     </div>

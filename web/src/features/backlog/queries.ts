@@ -46,7 +46,8 @@ export function useBacklogEntry(projectId: string) {
 
 /**
  * A Recommender written on an entry is offered by every Recommender picker, so
- * a write that can add one refetches the picker values too.
+ * a write that can add one refetches the picker values too. Every Review says
+ * whether its Project is in the Backlog, so adding one refetches them all.
  */
 export function useAddToBacklog() {
   const queryClient = useQueryClient();
@@ -57,7 +58,7 @@ export function useAddToBacklog() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: backlogKeys.all }),
-        queryClient.invalidateQueries({ queryKey: reviewKeys.pickerValues() }),
+        queryClient.invalidateQueries({ queryKey: reviewKeys.all }),
       ]);
     },
   });
@@ -87,8 +88,9 @@ export function useRemoveFromBacklog() {
       queryClient.removeQueries({ queryKey: backlogKeys.entry(projectId) });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: backlogKeys.lists() }),
-        // The last entry with a Recommender may have gone with it.
-        queryClient.invalidateQueries({ queryKey: reviewKeys.pickerValues() }),
+        // The last entry with a Recommender may have gone with it, and every
+        // Review says whether its Project is still in the Backlog.
+        queryClient.invalidateQueries({ queryKey: reviewKeys.all }),
       ]);
     },
   });

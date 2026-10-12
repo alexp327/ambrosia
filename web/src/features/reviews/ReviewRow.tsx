@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { ArchiveIcon, DiscAlbumIcon } from "lucide-react";
+import { DiscAlbumIcon, InboxIcon } from "lucide-react";
 import { Link } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import type { Origin } from "../../chrome/tabs";
@@ -10,8 +10,8 @@ import { releaseYear } from "./format";
 /**
  * One row of the list, made recognisable at a glance: cover art, artist,
  * title, year, rating, the Project's type as a badge, and an icon each for
- * Owned Physically and the Redux flag when they're set. The Redux icon is the
- * Redux Queue tab's, since that's where a flagged Review is listed.
+ * Owned Physically and In Backlog when they're so. The In Backlog icon is the
+ * Backlog tab's, since that's where the Project is listed.
  *
  * The whole row is the link to the Review. Named from all of its text, it
  * would open with the art's alt text and wade through the type and year, so it
@@ -46,7 +46,7 @@ export function ReviewRow({
         `${id}-artist`,
         `${id}-rating`,
         ...(review.ownedPhysically ? [`${id}-owned`] : []),
-        ...(review.needsReduxReview ? [`${id}-redux`] : []),
+        ...(review.inBacklog ? [`${id}-backlog`] : []),
       ].join(" ")}
     >
       <CoverArt url={project.coverArtUrl} title={project.title} />
@@ -62,7 +62,7 @@ export function ReviewRow({
           {project.type !== null && <Badge variant="secondary">{project.type}</Badge>}
           {year}
           {review.ownedPhysically && <DiscAlbumIcon id={`${id}-owned`} role="img" aria-label="Owned physically" className="size-4" />}
-          {review.needsReduxReview && <ArchiveIcon id={`${id}-redux`} role="img" aria-label="In the Crate" className="size-4" />}
+          {review.inBacklog && <InboxIcon id={`${id}-backlog`} role="img" aria-label="In Backlog" className="size-4" />}
         </p>
         {detail !== undefined && <p className="m-0 text-sm text-muted-foreground">{detail}</p>}
       </div>

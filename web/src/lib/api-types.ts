@@ -135,7 +135,6 @@ export interface components {
             /** Format: date */
             dateReviewed: string;
             ownedPhysically: boolean;
-            needsReduxReview: boolean;
         };
         PickedCandidate: {
             /** Format: uuid */
@@ -191,7 +190,7 @@ export interface components {
             /** Format: date */
             dateReviewed: string;
             ownedPhysically: boolean;
-            needsReduxReview: boolean;
+            inBacklog: boolean;
             project: components["schemas"]["ProjectResponse"];
         };
         UpdateBacklogEntryRequest: {
@@ -206,7 +205,6 @@ export interface components {
             /** Format: date */
             dateReviewed: null | string;
             ownedPhysically: null | boolean;
-            needsReduxReview: null | boolean;
         };
     };
     responses: never;
@@ -258,9 +256,9 @@ export interface operations {
                 reviewed?: string;
                 /** @description yes or no: whether the Project is owned in any physical format. */
                 ownedPhysically?: string;
-                /** @description yes or no: whether the Review is flagged for a Redux Review. */
-                redux?: string;
-                /** @description One key, reviewed, rating, artist, recommender, type, title, released, ownedPhysically or redux, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed. */
+                /** @description yes or no: whether the reviewer has the Project in their Backlog, marked for a Redux Review. */
+                inBacklog?: string;
+                /** @description One key, reviewed, rating, artist, recommender, type, title, released, ownedPhysically or inBacklog, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed. */
                 sort?: string;
             };
             header?: never;
