@@ -864,3 +864,53 @@ test("reviewing a backlogged Project offers to take it out of the Backlog", asyn
   await page.getByRole("alertdialog").getByRole("button", { name: "Yes, delete it" }).click();
   await expect(rowFor(page, unreviewed.title)).toBeHidden();
 });
+
+test("Random opens an entry from the filtered Backlog, and Roll again picks another from it", async ({ page }) => {
+  // Two entries only this search finds, by a Recommender nobody else has:
+  // rolling within it has exactly one other place to go, and the Backlog's
+  // other entries are outside it.
+  const recommender = "The roll-again friend";
+  const picks = [illmatic.title, unreviewed.title];
+  await page.goto("/search");
+  for (const title of picks) {
+    await search(page, title);
+    await resultFor(page, title).getByRole("button", { name: "Backlog" }).click();
+    const modal = page.getByRole("dialog");
+    await modal.getByLabel("Recommended by").fill(recommender);
+    await modal.getByRole("button", { name: "Add" }).click();
+    await expect(modal).toBeHidden();
+  }
+
+  await page.goto(`/backlog?q=${encodeURIComponent("nothing in the backlog is called this")}`);
+  await expect(page.getByText("Nothing in the Backlog fits that.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Random" })).toBeDisabled();
+
+  await page.goto(`/backlog?q=${encodeURIComponent(recommender)}`);
+  await expect(page.getByRole("row").filter({ hasText: illmatic.title })).toBeVisible();
+  await page.getByRole("button", { name: "Random" }).click();
+  await expect(page).toHaveURL(/\/backlog\/[0-9a-f-]{36}\?/);
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).not.toHaveText("Backlog");
+  const first = (await heading.textContent()) ?? "";
+  expect(picks).toContain(first);
+  // The entry page, not the Review form.
+  await expect(page.getByRole("button", { name: "Remove from Backlog" })).toBeVisible();
+
+  // Never the one on screen, and never outside the filter: back and forth.
+  const second = picks.find((title) => title !== first) ?? "";
+  await page.getByRole("button", { name: "Roll again" }).click();
+  await expect(heading).toHaveText(second);
+  await page.getByRole("button", { name: "Roll again" }).click();
+  await expect(heading).toHaveText(first);
+
+  // Reached from its row instead, an entry has nothing to roll again from.
+  await page.goto("/backlog");
+  for (const title of picks) {
+    await page.getByRole("row").filter({ hasText: title }).click();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Roll again" })).toBeHidden();
+    // Out of the Backlog again, as the journey found it.
+    await page.getByRole("button", { name: "Remove from Backlog" }).click();
+    await expect(page).toHaveURL(/\/backlog$/);
+  }
+});

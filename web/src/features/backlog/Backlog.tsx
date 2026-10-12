@@ -10,6 +10,7 @@ import { CoverArt } from "../projects/CoverArt";
 import { releaseYear } from "../reviews/format";
 import { addedOn } from "./backlog";
 import { useBacklog } from "./queries";
+import { pickAtRandom, rolledEntryPath } from "./random";
 import { apiQuery, backlogList, readView, rowDetail, textOptions, writeView, type ListView } from "./view";
 
 /**
@@ -46,6 +47,13 @@ export function Backlog() {
   const changeView = (next: ListView, replace = false) => navigate({ search: writeView(next) }, { replace });
   const narrowed = activeChips(view).length > 0 || view.q !== undefined;
 
+  // From what's shown, and onto its page rather than the Review form: the
+  // reviewer decides what to do with it once they see what it is.
+  const random = () => {
+    const picked = entries === undefined ? undefined : pickAtRandom(entries);
+    if (picked !== undefined) void navigate(rolledEntryPath(picked, apiQuery(view)));
+  };
+
   if (error !== null) {
     return (
       <Alert variant="destructive">
@@ -74,8 +82,11 @@ export function Backlog() {
           {/* The sort on a line of its own, so a long row of chips scrolls without it. */}
           <div className="mb-3 flex flex-col gap-2">
             <FilterChips list={filterable} chips={view.chips} onChange={(chips) => changeView({ ...view, chips })} />
-            <div>
+            <div className="flex items-center justify-between gap-3">
               <SortControl list={backlogList} sort={view.sort} onChange={(sort) => changeView({ ...view, sort })} />
+              <Button type="button" variant="outline" disabled={entries.length === 0} onClick={random}>
+                Random
+              </Button>
             </div>
           </div>
           {narrowed && everything !== undefined && (
