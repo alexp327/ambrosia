@@ -1,5 +1,5 @@
 /** The bar's sections. */
-const tabs = ["reviews", "search", "backlog", "reduxQueue"] as const;
+const tabs = ["reviews", "search", "backlog"] as const;
 export type Tab = (typeof tabs)[number];
 
 /**
@@ -18,11 +18,7 @@ export type Origin = { from: Tab };
 export function activeTab(pathname: string, state?: unknown): Tab {
   if (pathname === "/search") return "search";
   if (pathname === "/backlog" || pathname.startsWith("/backlog/")) return "backlog";
-  if (pathname === "/redux") return "reduxQueue";
-  if (pathname.startsWith("/reviews/")) {
-    const origin = originOf(state);
-    if (origin === "reduxQueue" || origin === "backlog") return origin;
-  }
+  if (pathname.startsWith("/reviews/") && originOf(state) === "backlog") return "backlog";
   return "reviews";
 }
 

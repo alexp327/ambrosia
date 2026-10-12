@@ -9,6 +9,9 @@ namespace Ambrosia.Api.Models;
 ///
 /// Not a property bag: the rating rule is enforced here, so no code path can
 /// construct or leave behind a Review that breaks it. ADR-0008.
+///
+/// Nothing here marks it for a Redux Review: that is the Project being in the
+/// reviewer's Backlog, which a Review knows nothing about. ADR-0012.
 /// </summary>
 public sealed class Review
 {
@@ -56,9 +59,6 @@ public sealed class Review
 
     public bool OwnedPhysically { get; private set; }
 
-    /// <summary>An intention to relisten, not a second Review.</summary>
-    public bool NeedsReduxReview { get; private set; }
-
     public static Result<Review> Create(
         Guid id,
         Guid userId,
@@ -68,8 +68,7 @@ public sealed class Review
         string? highlights,
         string? recommender,
         DateOnly dateReviewed,
-        bool ownedPhysically,
-        bool needsReduxReview)
+        bool ownedPhysically)
     {
         if (RatingOutOfRange(rating) is { } error)
         {
@@ -87,7 +86,6 @@ public sealed class Review
             Recommender = recommender ?? string.Empty,
             DateReviewed = dateReviewed,
             OwnedPhysically = ownedPhysically,
-            NeedsReduxReview = needsReduxReview,
         };
     }
 
@@ -110,12 +108,11 @@ public sealed class Review
         string? recommender,
         DateOnly dateReviewed,
         bool ownedPhysically,
-        bool needsReduxReview,
         bool projectIsNew)
     {
         var review = Create(
             id, userId, project.Id, rating, notes, highlights, recommender,
-            dateReviewed, ownedPhysically, needsReduxReview);
+            dateReviewed, ownedPhysically);
 
         if (review.IsSuccess && projectIsNew)
         {
@@ -136,8 +133,7 @@ public sealed class Review
         string? highlights,
         string? recommender,
         DateOnly? dateReviewed,
-        bool? ownedPhysically,
-        bool? needsReduxReview)
+        bool? ownedPhysically)
     {
         if (rating is { } supplied && RatingOutOfRange(supplied) is { } error)
         {
@@ -150,7 +146,6 @@ public sealed class Review
         Recommender = recommender ?? Recommender;
         DateReviewed = dateReviewed ?? DateReviewed;
         OwnedPhysically = ownedPhysically ?? OwnedPhysically;
-        NeedsReduxReview = needsReduxReview ?? NeedsReduxReview;
 
         return this;
     }

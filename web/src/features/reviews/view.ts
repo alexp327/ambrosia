@@ -28,7 +28,7 @@ export type SortKey =
   | "title"
   | "released"
   | "ownedPhysically"
-  | "redux";
+  | "inBacklog";
 
 export type Sort = list.Sort<SortKey>;
 
@@ -45,7 +45,7 @@ export const reviewList: list.Vocabulary<SortKey, Review> = {
     released: { kind: "years", label: "Release year" },
     reviewed: { kind: "dates", label: "Date reviewed" },
     ownedPhysically: { kind: "flag", label: "Owned physically" },
-    redux: { kind: "flag", label: "In the Crate" },
+    inBacklog: { kind: "flag", label: "In Backlog" },
     recommender: { kind: "text", label: "Recommender", emptyAllowed: true },
   },
   sorts: [
@@ -87,7 +87,7 @@ export const reviewList: list.Vocabulary<SortKey, Review> = {
     },
     // Every row marks both with an icon already.
     { key: "ownedPhysically", label: "Owned physically", descending: "Yes first", ascending: "No first" },
-    { key: "redux", label: "In the Crate", descending: "Yes first", ascending: "No first" },
+    { key: "inBacklog", label: "In Backlog", descending: "Yes first", ascending: "No first" },
   ],
   defaultSort: { key: "reviewed", descending: true },
 };

@@ -83,7 +83,7 @@ public class FakeRepository<T>(IEnumerable<T> items) : IRepositoryBase<T>
         throw new NotSupportedException(NotUsed);
 
     public Task<bool> AnyAsync(ISpecification<T> specification, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException(NotUsed);
+        Task.FromResult(Evaluator.Evaluate(Items, specification).Any());
 
     public Task<bool> AnyAsync(CancellationToken cancellationToken = default) =>
         throw new NotSupportedException(NotUsed);
@@ -101,3 +101,6 @@ public sealed class FakeReviewRepository(IEnumerable<Review> reviews)
 
 public sealed class FakeProjectRepository(IEnumerable<Project> projects)
     : FakeRepository<Project>(projects), IProjectRepository;
+
+public sealed class FakeBacklogRepository(IEnumerable<BacklogEntry> entries)
+    : FakeRepository<BacklogEntry>(entries), IBacklogRepository;

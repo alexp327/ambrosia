@@ -11,22 +11,21 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { RecommenderPicker } from "../../components/RecommenderPicker";
-import type { ProjectCandidate } from "../../lib/api";
-import { candidateFacts, pickedCandidate } from "../projects/candidate";
+import { candidateFacts, pickedCandidate, type Reviewable } from "../projects/candidate";
 import { usePickerValues } from "../reviews/queries";
 import { useAddToBacklog } from "./queries";
 
 /**
- * Puts a search result in the Backlog, asking only who recommended it — the
- * one thing known now that a later Review will want. Leaving it blank adds the
- * entry with no Recommender. A modal rather than a popover, so on a phone it
- * has the screen and the keyboard has room.
+ * Puts a search result, or a reviewed Project, in the Backlog, asking only who
+ * recommended it — the one thing known now that a later Review will want.
+ * Leaving it blank adds the entry with no Recommender. A modal rather than a
+ * popover, so on a phone it has the screen and the keyboard has room.
  */
 export function AddToBacklog({
   candidate,
   onClose,
 }: {
-  candidate: ProjectCandidate | null;
+  candidate: Reviewable | null;
   onClose: () => void;
 }) {
   return (
@@ -39,7 +38,7 @@ export function AddToBacklog({
   );
 }
 
-function AddForm({ candidate, onDone }: { candidate: ProjectCandidate; onDone: () => void }) {
+function AddForm({ candidate, onDone }: { candidate: Reviewable; onDone: () => void }) {
   const add = useAddToBacklog();
   const { data: pickerValues } = usePickerValues();
   const [recommender, setRecommender] = useState("");

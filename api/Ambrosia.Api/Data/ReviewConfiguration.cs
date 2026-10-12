@@ -19,8 +19,6 @@ public sealed class ReviewConfiguration : IEntityTypeConfiguration<Review>
         entity.Property(r => r.Recommender).HasColumnName("recommender").HasMaxLength(200);
         entity.Property(r => r.DateReviewed).HasColumnName("date_reviewed");
         entity.Property(r => r.OwnedPhysically).HasColumnName("owned_physically");
-        entity.Property(r => r.NeedsReduxReview).HasColumnName("needs_redux_review");
-
         entity.HasOne(r => r.Project)
             .WithMany(p => p.Reviews)
             .HasForeignKey(r => r.ProjectId)

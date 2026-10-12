@@ -98,13 +98,6 @@ export function ReviewForm({
         onCheckedChange={(checked) => set("ownedPhysically", checked)}
       />
 
-      <Toggle
-        label="Put it in the Crate"
-        description="Flag for a redux review"
-        checked={values.needsReduxReview}
-        onCheckedChange={(checked) => set("needsReduxReview", checked)}
-      />
-
       {error !== null && (
         <Alert variant="destructive">
           <AlertTitle>Not saved</AlertTitle>

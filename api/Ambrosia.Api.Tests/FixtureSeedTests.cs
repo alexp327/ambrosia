@@ -38,8 +38,8 @@ public sealed class FixtureSeedTests(PostgresFixture postgres)
             connectionString,
             $"""
             DELETE FROM reviews WHERE id IN ('{fixture.Id}', '{deleted.Id}');
-            INSERT INTO reviews (id, user_id, project_id, rating, notes, highlights, recommender, date_reviewed, owned_physically, needs_redux_review)
-            VALUES ('{replacement}', '{UserId}', '{fixture.ProjectId}', 2, '', '', '', '2026-02-01', false, false);
+            INSERT INTO reviews (id, user_id, project_id, rating, notes, highlights, recommender, date_reviewed, owned_physically)
+            VALUES ('{replacement}', '{UserId}', '{fixture.ProjectId}', 2, '', '', '', '2026-02-01', false);
             """);
 
         Assert.Equal(0, await SeedAsync(connectionString));

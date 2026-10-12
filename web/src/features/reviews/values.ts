@@ -9,7 +9,6 @@ export type ReviewValues = {
   recommender: string;
   dateReviewed: string;
   ownedPhysically: boolean;
-  needsReduxReview: boolean;
 };
 
 /** A new Review starts unrated-but-middling and reviewed today. */
@@ -20,7 +19,6 @@ export const emptyReview = (): ReviewValues => ({
   recommender: "",
   dateReviewed: localToday(),
   ownedPhysically: false,
-  needsReduxReview: false,
 });
 
 export function valuesOf(review: Review): ReviewValues {
@@ -31,6 +29,5 @@ export function valuesOf(review: Review): ReviewValues {
     recommender: review.recommender,
     dateReviewed: review.dateReviewed,
     ownedPhysically: review.ownedPhysically,
-    needsReduxReview: review.needsReduxReview,
   };
 }
