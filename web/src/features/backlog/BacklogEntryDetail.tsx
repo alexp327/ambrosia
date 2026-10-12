@@ -1,6 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { RecommenderPicker } from "../../components/RecommenderPicker";
@@ -11,8 +10,9 @@ import { releaseYear } from "../reviews/format";
 import { usePickerValues } from "../reviews/queries";
 import { WriteReview } from "../reviews/WriteReview";
 import { addedOn } from "./backlog";
-import { useBacklog, useBacklogEntry, useRemoveFromBacklog, useUpdateBacklogEntry } from "./queries";
-import { pickAtRandom, rolledEntryPath, rollParameter } from "./random";
+import { useBacklog, useBacklogEntry, useUpdateBacklogEntry } from "./queries";
+import { roll, rollParameter } from "./random";
+import { useTakeOffBacklog } from "./useTakeOffBacklog";
 
 /**
  * One Project in the Backlog, with what's known about it — who recommended it,
@@ -185,8 +185,8 @@ function RollAgain({ projectId, query }: { projectId: string; query: string }) {
       variant="outline"
       disabled={!somewhereElse}
       onClick={() => {
-        const picked = entries === undefined ? undefined : pickAtRandom(entries, projectId);
-        if (picked !== undefined) void navigate(rolledEntryPath(picked, query));
+        const path = roll(entries, query, projectId);
+        if (path !== undefined) void navigate(path);
       }}
     >
       Roll again
@@ -200,26 +200,16 @@ function RollAgain({ projectId, query }: { projectId: string; query: string }) {
  */
 function Remove({ projectId }: { projectId: string }) {
   const navigate = useNavigate();
-  const remove = useRemoveFromBacklog();
+  const { takeOff, isPending } = useTakeOffBacklog();
 
   return (
     <Button
       type="button"
       variant="outline"
-      disabled={remove.isPending}
-      onClick={() => {
-        remove
-          .mutateAsync(projectId)
-          .then(async () => {
-            await navigate("/backlog");
-            toast.success("Taken off the Backlog");
-          })
-          .catch((cause: unknown) =>
-            toast.error(cause instanceof Error ? cause.message : String(cause)),
-          );
-      }}
+      disabled={isPending}
+      onClick={() => void takeOff(projectId, () => navigate("/backlog"))}
     >
-      {remove.isPending ? "Removing…" : "Remove from Backlog"}
+      {isPending ? "Removing…" : "Remove from Backlog"}
     </Button>
   );
 }

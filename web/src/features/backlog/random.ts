@@ -7,9 +7,21 @@
  */
 export const rollParameter = "roll";
 
-/** The entry's page, carrying the query it was picked from. */
-export function rolledEntryPath(projectId: string, query: string): string {
-  return `/backlog/${projectId}?${new URLSearchParams({ [rollParameter]: query })}`;
+/**
+ * Where Random and Roll again go: the page of an entry picked at random from
+ * the list `query` fetched, carrying that query. Undefined while the list is
+ * loading or when there's nothing in it to pick.
+ */
+export function roll(
+  entries: readonly { project: { id: string } }[] | undefined,
+  query: string,
+  except?: string,
+  random: () => number = Math.random,
+): string | undefined {
+  const picked = entries === undefined ? undefined : pickAtRandom(entries, except, random);
+  return picked === undefined
+    ? undefined
+    : `/backlog/${picked}?${new URLSearchParams({ [rollParameter]: query })}`;
 }
 
 /**

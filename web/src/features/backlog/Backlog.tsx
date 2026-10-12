@@ -10,7 +10,7 @@ import { CoverArt } from "../projects/CoverArt";
 import { releaseYear } from "../reviews/format";
 import { addedOn } from "./backlog";
 import { useBacklog } from "./queries";
-import { pickAtRandom, rolledEntryPath } from "./random";
+import { roll } from "./random";
 import { apiQuery, backlogList, readView, rowDetail, textOptions, writeView, type ListView } from "./view";
 
 /**
@@ -50,8 +50,8 @@ export function Backlog() {
   // From what's shown, and onto its page rather than the Review form: the
   // reviewer decides what to do with it once they see what it is.
   const random = () => {
-    const picked = entries === undefined ? undefined : pickAtRandom(entries);
-    if (picked !== undefined) void navigate(rolledEntryPath(picked, apiQuery(view)));
+    const path = roll(entries, apiQuery(view));
+    if (path !== undefined) void navigate(path);
   };
 
   if (error !== null) {

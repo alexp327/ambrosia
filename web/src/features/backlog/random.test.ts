@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickAtRandom } from "./random";
+import { pickAtRandom, roll } from "./random";
 
 const entry = (id: string) => ({ project: { id } });
 
@@ -32,5 +32,27 @@ describe("pickAtRandom", () => {
   // Rolling again on the only entry in the filter has nowhere else to go.
   it("picks nothing when the only entry is excluded", () => {
     expect(pickAtRandom([entry("a")], "a", () => 0)).toBeUndefined();
+  });
+});
+
+describe("roll", () => {
+  const entries = [entry("a"), entry("b")];
+
+  // Onto the picked entry's page, keeping the query so Roll again picks from
+  // the same filters.
+  it("goes to the picked entry, carrying the query it was picked from", () => {
+    expect(roll(entries, "type=Album&sort=title", undefined, () => 0.5)).toBe(
+      "/backlog/b?roll=type%3DAlbum%26sort%3Dtitle",
+    );
+  });
+
+  it("never goes to the entry it excludes", () => {
+    expect(roll(entries, "", "a", () => 0)).toBe("/backlog/b?roll=");
+  });
+
+  // The list hasn't loaded, or nothing else is left in it.
+  it("goes nowhere with nothing to pick", () => {
+    expect(roll(undefined, "", undefined, () => 0)).toBeUndefined();
+    expect(roll([entry("a")], "", "a", () => 0)).toBeUndefined();
   });
 });

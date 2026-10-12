@@ -15,7 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import type { Review } from "../../lib/api";
 import { AddToBacklog } from "../backlog/AddToBacklog";
-import { useRemoveFromBacklog } from "../backlog/queries";
+import { useTakeOffBacklog } from "../backlog/useTakeOffBacklog";
 import { RecordInSleeve } from "../projects/RecordInSleeve";
 import { releaseYear } from "./format";
 import { useDeleteReview, useReview, useUpdateReview } from "./queries";
@@ -127,7 +127,7 @@ export function ReviewDetail() {
  */
 function BacklogControl({ review }: { review: Review }) {
   const [adding, setAdding] = useState(false);
-  const remove = useRemoveFromBacklog();
+  const { takeOff, isPending } = useTakeOffBacklog();
 
   return (
     <div className="my-4 flex min-h-11 items-center gap-2">
@@ -142,17 +142,10 @@ function BacklogControl({ review }: { review: Review }) {
             variant="link"
             className="px-0"
             aria-label="Remove from Backlog"
-            disabled={remove.isPending}
-            onClick={() => {
-              remove
-                .mutateAsync(review.project.id)
-                .then(() => toast.success("Taken off the Backlog"))
-                .catch((cause: unknown) =>
-                  toast.error(cause instanceof Error ? cause.message : String(cause)),
-                );
-            }}
+            disabled={isPending}
+            onClick={() => void takeOff(review.project.id)}
           >
-            {remove.isPending ? "Removing…" : "Remove"}
+            {isPending ? "Removing…" : "Remove"}
           </Button>
         </>
       ) : (

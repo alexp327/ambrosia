@@ -2,7 +2,8 @@ import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { backlogRecommender } from "../backlog/backlog";
-import { useBacklog, useRemoveFromBacklog } from "../backlog/queries";
+import { useBacklog } from "../backlog/queries";
+import { useTakeOffBacklog } from "../backlog/useTakeOffBacklog";
 import { candidateFacts, pickedCandidate, type Reviewable } from "../projects/candidate";
 import { CoverArt } from "../projects/CoverArt";
 import { AlreadyReviewedError } from "../../lib/problem";
@@ -28,9 +29,8 @@ export function WriteReview({
 }) {
   const navigate = useNavigate();
   const create = useCreateReview();
-  const removeFromBacklog = useRemoveFromBacklog();
+  const { takeOff } = useTakeOffBacklog();
   const { data: backlog, isPending } = useBacklog();
-  const entry = backlog?.find((each) => each.project.musicBrainzId === candidate.musicBrainzId);
 
   // Leaving the Backlog is the reviewer's call, never a side effect of
   // reviewing: it may be kept for a redux listen. So it's offered, in a toast
@@ -38,15 +38,7 @@ export function WriteReview({
   function offerRemoval(projectId: string) {
     toast("Remove from Backlog?", {
       duration: 10_000,
-      action: {
-        label: "Remove",
-        onClick: () => {
-          removeFromBacklog.mutateAsync(projectId).then(
-            () => toast.success("Taken off the Backlog"),
-            (cause: unknown) => toast.error(cause instanceof Error ? cause.message : String(cause)),
-          );
-        },
-      },
+      action: { label: "Remove", onClick: () => void takeOff(projectId) },
       cancel: { label: "Keep", onClick: () => undefined },
     });
   }
@@ -80,11 +72,13 @@ export function WriteReview({
         submitLabel="Save review"
         onSubmit={async (values) => {
           try {
-            await create.mutateAsync({ project: pickedCandidate(candidate), values });
+            const created = await create.mutateAsync({ project: pickedCandidate(candidate), values });
             // Back to the list, which the mutation has already invalidated.
             await navigate("/");
             toast.success("Saved to the record");
-            if (entry !== undefined) offerRemoval(entry.project.id);
+            // The new Review says whether its Project is in the Backlog, as of
+            // the save, rather than as of whenever the Backlog was last fetched.
+            if (created.inBacklog) offerRemoval(created.project.id);
           } catch (cause: unknown) {
             // Already reviewed: take them to the Review they wrote before,
             // which is the one they meant to revise.
