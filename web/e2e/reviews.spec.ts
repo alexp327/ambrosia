@@ -729,6 +729,49 @@ test("a search result added to the Backlog with a Recommender is on the Backlog 
   await expect(page.getByRole("contentinfo")).toContainText(/\d+ in the Backlog/);
 });
 
+test("the Backlog narrows by a chip and a search, sorts, and keeps it all in the URL", async ({ page }, testInfo) => {
+  // What the run before added, which already has a Review.
+  const { artist, title } = testInfo.project.name === "phone" ? myIronLung : acidRap;
+  const searched = artist.toLowerCase();
+  const searchBox = page.getByRole("searchbox", { name: "Search the Backlog" });
+  await page.goto("/backlog");
+  const row = page.getByRole("row").filter({ hasText: title });
+  await expect(row).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sort: Date added, oldest first" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await chipEditor(page).getByRole("button", { name: "Reviewed", exact: true }).click();
+  await chipEditor(page).getByRole("radio", { name: "No" }).click();
+  await chipEditor(page).getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/\/backlog\?reviewed=no$/);
+  await expect(row).toBeHidden();
+  await page.getByRole("button", { name: "Reviewed is no", exact: true }).click();
+  await chipEditor(page).getByRole("radio", { name: "Yes" }).click();
+  await chipEditor(page).getByRole("button", { name: "Apply" }).click();
+  await expect(row).toBeVisible();
+
+  await searchBox.fill(searched);
+  await expect(page).toHaveURL(new RegExp(`\\?reviewed=yes&q=${encodeURIComponent(searched)}$`));
+  await expect(page.getByText(/^\d+ of \d+ in the Backlog$/)).toBeVisible();
+  await expect(row).toBeVisible();
+
+  await pickSort(page, "Title", "Z to A");
+  await expect(page).toHaveURL(/&sort=-title$/);
+  await expect(row).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Reviewed is yes", exact: true })).toBeVisible();
+  await expect(searchBox).toHaveValue(searched);
+  await expect(page.getByRole("button", { name: "Sort: Title, z to a" })).toBeVisible();
+  await expect(row).toBeVisible();
+
+  await searchBox.fill("nothing in the backlog is called this");
+  await expect(page.getByText("Nothing in the Backlog fits that.")).toBeVisible();
+  await searchBox.clear();
+  await expect(page).toHaveURL(/\/backlog\?reviewed=yes&sort=-title$/);
+  await expect(row).toBeVisible();
+});
+
 test("a Backlog entry is reviewed from its page, with its Recommender carried over", async ({ page }) => {
   // Typed rather than picked, so it's a name that only the Backlog knows.
   const recommender = "The record shop clerk";

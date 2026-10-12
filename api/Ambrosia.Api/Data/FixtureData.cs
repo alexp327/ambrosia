@@ -13,7 +13,12 @@ namespace Ambrosia.Api.Data;
 /// </summary>
 public static class FixtureData
 {
-    public static IReadOnlyList<Project> Projects { get; } =
+    /// <summary>
+    /// New instances on every read. EF fixes a seeded Review onto its Project's
+    /// <see cref="Project.Reviews"/>, so a shared instance would carry one
+    /// database's Reviews into the next one seeded.
+    /// </summary>
+    public static IReadOnlyList<Project> Projects =>
     [
         Project.Create(
             Guid.Parse("8f0d4a3c-1b2e-4c6d-9a70-0c1b2d3e4f50"),

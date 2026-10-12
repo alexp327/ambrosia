@@ -1,5 +1,6 @@
 using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Dispatch;
+using Ambrosia.Api.Listing;
 
 namespace Ambrosia.Api.Features.Backlog;
 
@@ -14,15 +15,19 @@ public static class BacklogEndpoints
     public static void MapBacklogEndpoints(this WebApplication app)
     {
         app.MapGet("/api/backlog", async (
+                HttpRequest http,
                 IDispatcher dispatcher,
                 CancellationToken cancellationToken) =>
             {
-                var result = await dispatcher.SendAsync(new ListBacklog(), cancellationToken);
+                var result = await dispatcher.SendAsync(
+                    new ListBacklog(ListParameters.From(http.Query)),
+                    cancellationToken);
 
                 return result.ToHttp(entries => Results.Ok(entries));
             })
             .WithName("ListBacklog")
-            .Produces<IReadOnlyList<BacklogEntryResponse>>();
+            .Produces<IReadOnlyList<BacklogEntryResponse>>()
+            .WithListParameters(BacklogList.Vocabulary);
 
         app.MapPost("/api/backlog", async (
                 AddToBacklog request,

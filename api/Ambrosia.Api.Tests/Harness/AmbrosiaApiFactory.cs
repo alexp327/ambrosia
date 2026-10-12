@@ -20,7 +20,8 @@ public sealed class AmbrosiaApiFactory(
     string? connectionString,
     string? userId,
     IProjectCatalog? catalog = null,
-    ICoverArtSource? coverArt = null) : WebApplicationFactory<Program>
+    ICoverArtSource? coverArt = null,
+    TimeProvider? time = null) : WebApplicationFactory<Program>
 {
     public static readonly string DefaultUserId = "3f1c1c0e-9d3a-4a5f-9a0f-9c3f5b1c2d44";
 
@@ -36,6 +37,12 @@ public sealed class AmbrosiaApiFactory(
             services.RemoveAll<ICoverArtSource>();
             services.AddSingleton<IProjectCatalog>(catalog ?? new FakeCatalog());
             services.AddSingleton<ICoverArtSource>(coverArt ?? new FakeCoverArtSource());
+
+            if (time is not null)
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton(time);
+            }
         });
     }
 }

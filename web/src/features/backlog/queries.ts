@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addToBacklog,
   fetchBacklog,
@@ -15,19 +15,25 @@ import { reviewKeys } from "../reviews/queries";
  */
 export const backlogKeys = {
   all: ["backlog"] as const,
-  list: () => [...backlogKeys.all, "list"] as const,
+  /** Every list, however it is filtered: what a write invalidates. */
+  lists: () => [...backlogKeys.all, "list"] as const,
+  list: (query: string) => [...backlogKeys.lists(), query] as const,
   entry: (projectId: string) => [...backlogKeys.all, "entry", projectId] as const,
 };
 
 /**
- * The whole Backlog: what its page lists, what the footer counts, what Search
- * checks results against and what a new Review takes its Recommender from. One
- * query, so none of those costs a fetch of its own.
+ * With no query, the whole Backlog: what the footer counts, what Search checks
+ * results against, what a new Review takes its Recommender from and what the
+ * Backlog page's chips offer. One query, so none of those costs a fetch of its
+ * own. With one, the Backlog page's view of it; changing the query keeps the
+ * last list on screen while the next one loads, so narrowing it doesn't flash
+ * a loading state.
  */
-export function useBacklog() {
+export function useBacklog(query = "") {
   return useQuery({
-    queryKey: backlogKeys.list(),
-    queryFn: ({ signal }) => fetchBacklog(signal),
+    queryKey: backlogKeys.list(query),
+    queryFn: ({ signal }) => fetchBacklog(query, signal),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -65,7 +71,7 @@ export function useUpdateBacklogEntry(projectId: string) {
     onSuccess: async (updated) => {
       queryClient.setQueryData(backlogKeys.entry(projectId), updated);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: backlogKeys.list() }),
+        queryClient.invalidateQueries({ queryKey: backlogKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: reviewKeys.pickerValues() }),
       ]);
     },
@@ -80,7 +86,7 @@ export function useRemoveFromBacklog() {
     onSuccess: async (_, projectId) => {
       queryClient.removeQueries({ queryKey: backlogKeys.entry(projectId) });
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: backlogKeys.list() }),
+        queryClient.invalidateQueries({ queryKey: backlogKeys.lists() }),
         // The last entry with a Recommender may have gone with it.
         queryClient.invalidateQueries({ queryKey: reviewKeys.pickerValues() }),
       ]);
