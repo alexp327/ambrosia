@@ -29,11 +29,10 @@ describe("activeTab", () => {
     expect(activeTab(reviewPath, { from: "backlog" })).toBe("backlog");
   });
 
-  // Marking for redux is the Backlog now, so the old queue's address is no
-  // tab's, and an old origin of it is not one this app names.
-  it("has no tab for the old Redux Queue", () => {
+  // Marking for redux is the Backlog now, so an old bookmark of /redux is no
+  // tab's own screen.
+  it("has no tab for /redux", () => {
     expect(activeTab("/redux")).toBe("reviews");
-    expect(activeTab(reviewPath, { from: "reduxQueue" })).toBe("reviews");
   });
 
   // A direct link carries no origin.

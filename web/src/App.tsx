@@ -38,7 +38,8 @@ export function App() {
               <Route path="/reviews/new" element={<Navigate to="/search" replace />} />
               <Route path="/reviews/:id" element={<ReviewDetail />} />
               <Route path="/backlog" element={<Backlog />} />
-              <Route path="/backlog/:projectId" element={<BacklogEntryDetail />} />            </Routes>
+              <Route path="/backlog/:projectId" element={<BacklogEntryDetail />} />
+            </Routes>
           </main>
           <Footer />
         </div>
