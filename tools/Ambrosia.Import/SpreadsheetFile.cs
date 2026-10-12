@@ -21,7 +21,7 @@ public static class SpreadsheetFile
     public static IReadOnlyList<string> Headers { get; } =
     [
         "artist", "title", "rating", "notes", "highlights", "recommender",
-        "date reviewed", "owned physically", "redux review",
+        "date reviewed", "owned physically",
         "musicbrainz id",
         "matched artist", "matched title", "primary type", "secondary types",
         "first release date", "genres",
@@ -69,7 +69,9 @@ public static class SpreadsheetFile
             // The sheet itself predates the term and says "owns vinyl"; this
             // tool's own files say what the app does.
             OwnedPhysically = Flag(Value(fields, "ownedphysically")) || Flag(Value(fields, "ownsvinyl")),
-            NeedsReduxReview = Flag(Value(fields, "reduxreview")) || Flag(Value(fields, "needsreduxreview")),
+            // A "redux review" column is read past: marking for redux is
+            // putting the Project in the Backlog now, and old flags are not
+            // carried over.
             MusicBrainzId = musicBrainzId,
             // Only a row the first pass matched carries metadata; one rescued by
             // hand carries an identifier and nothing else.
@@ -97,7 +99,6 @@ public static class SpreadsheetFile
         row.Recommender,
         row.DateReviewed?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty,
         row.OwnedPhysically ? "yes" : "no",
-        row.NeedsReduxReview ? "yes" : "no",
         row.MusicBrainzId?.ToString() ?? string.Empty,
         row.Project?.Artist ?? string.Empty,
         row.Project?.Title ?? string.Empty,

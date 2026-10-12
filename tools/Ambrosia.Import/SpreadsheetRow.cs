@@ -30,8 +30,6 @@ public sealed record SpreadsheetRow
 
     public bool OwnedPhysically { get; init; }
 
-    public bool NeedsReduxReview { get; init; }
-
     /// <summary>
     /// Empty until the matching rule fills it in, or until the developer types
     /// one by hand into the unmatched file. A row without one is never imported:
