@@ -22,7 +22,7 @@ public sealed class ReviewConfiguration : IEntityTypeConfiguration<Review>
         entity.Property(r => r.NeedsReduxReview).HasColumnName("needs_redux_review");
 
         entity.HasOne(r => r.Project)
-            .WithMany()
+            .WithMany(p => p.Reviews)
             .HasForeignKey(r => r.ProjectId)
             // A Project exists independently of whether anyone reviewed it,
             // so deleting a Review must leave its Project alone — and a

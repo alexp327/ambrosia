@@ -1,23 +1,50 @@
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { FilterChips } from "../../listing/FilterChips";
+import { SortControl } from "../../listing/SortControl";
+import { activeChips } from "../../listing/view";
 import { CoverArt } from "../projects/CoverArt";
 import { releaseYear } from "../reviews/format";
 import { addedOn } from "./backlog";
 import { useBacklog } from "./queries";
+import { apiQuery, backlogList, readView, rowDetail, textOptions, writeView, type ListView } from "./view";
 
 /**
- * What's waiting to be listened to, longest-waiting first, as the API orders
- * it. A plain table for now: the Backlog's own filters and sorts come later,
- * over the same list machinery the Reviews use (ADR-0013).
+ * The values the text chips offer, off the whole Backlog. The footer holds
+ * the same query, so it costs nothing extra.
+ */
+function useTextOptions() {
+  const { data, error } = useBacklog();
+  return { data: data && textOptions(data), error };
+}
+
+const filterable = { ...backlogList, useTextOptions };
+
+/**
+ * What's waiting to be listened to, narrowed by the chips and the search in
+ * the URL and ordered by its sort, longest-waiting first unless it says
+ * otherwise. All of it is applied by the API (ADR-0011); the URL is the only
+ * copy, so reload, back and a bookmark all keep the view.
  *
  * A row opens its entry. The whole row takes a tap, which is what a thumb
  * expects of a table on a phone; the title is the link, which is what a
  * keyboard or a screen reader finds.
  */
 export function Backlog() {
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { data: entries, error } = useBacklog();
+  const view = readView(searchParams);
+  const { data: entries, error } = useBacklog(apiQuery(view));
+  // Unfiltered, for the total.
+  const { data: everything } = useBacklog();
+
+  // A new history entry per change, so back steps through the views. Typing
+  // in the search replaces it instead, so back isn't a letter at a time.
+  const changeView = (next: ListView, replace = false) => navigate({ search: writeView(next) }, { replace });
+  const narrowed = activeChips(view).length > 0 || view.q !== undefined;
 
   if (error !== null) {
     return (
@@ -32,45 +59,86 @@ export function Backlog() {
   return (
     <>
       <h1 className="mt-0 mb-3 font-display text-4xl font-normal tracking-wide">Backlog</h1>
-      {entries.length === 0 ? (
+      {everything?.length === 0 ? (
         <p className="m-0">Nothing in the Backlog. Search for something to spin next.</p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>
-                <span className="sr-only">Cover</span>
-              </TableHead>
-              <TableHead>Artist</TableHead>
-              <TableHead>Title</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Year</TableHead>
-              <TableHead>Added</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {entries.map(({ id, project, dateAdded }) => (
-              <TableRow
-                key={id}
-                className="cursor-pointer"
-                onClick={() => void navigate(`/backlog/${project.id}`)}
+        <>
+          <Input
+            className="mb-3"
+            type="search"
+            value={view.q ?? ""}
+            onChange={(event) => changeView({ ...view, q: event.target.value }, true)}
+            placeholder="Search artist, title or recommender"
+            aria-label="Search the Backlog"
+          />
+          {/* The sort on a line of its own, so a long row of chips scrolls without it. */}
+          <div className="mb-3 flex flex-col gap-2">
+            <FilterChips list={filterable} chips={view.chips} onChange={(chips) => changeView({ ...view, chips })} />
+            <div>
+              <SortControl list={backlogList} sort={view.sort} onChange={(sort) => changeView({ ...view, sort })} />
+            </div>
+          </div>
+          {narrowed && everything !== undefined && (
+            <p className="m-0 mb-1 text-sm text-muted-foreground" aria-live="polite">
+              {entries.length} of {everything.length} in the Backlog
+            </p>
+          )}
+          {entries.length === 0 ? (
+            <div className="my-8 flex flex-col items-center gap-3 text-center">
+              <p className="m-0 font-display text-2xl tracking-wide">Nothing in the Backlog fits that.</p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => changeView({ chips: [], sort: view.sort })}
               >
-                <TableCell>
-                  <CoverArt url={project.coverArtUrl} title={project.title} />
-                </TableCell>
-                <TableCell>{project.artist}</TableCell>
-                <TableCell className="font-display text-xl tracking-wide">
-                  <Link to={`/backlog/${project.id}`} className="no-underline">
-                    {project.title}
-                  </Link>
-                </TableCell>
-                <TableCell>{project.type}</TableCell>
-                <TableCell className="tabular-nums">{releaseYear(project.firstReleaseDate)}</TableCell>
-                <TableCell className="tabular-nums">{addedOn(dateAdded)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                Clear filters
+              </Button>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>
+                    <span className="sr-only">Cover</span>
+                  </TableHead>
+                  <TableHead>Artist</TableHead>
+                  <TableHead>Title</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Year</TableHead>
+                  <TableHead>Added</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {entries.map((entry) => {
+                  const { id, project, dateAdded } = entry;
+                  const detail = rowDetail(entry, view.sort);
+                  return (
+                    <TableRow
+                      key={id}
+                      className="cursor-pointer"
+                      onClick={() => void navigate(`/backlog/${project.id}`)}
+                    >
+                      <TableCell>
+                        <CoverArt url={project.coverArtUrl} title={project.title} />
+                      </TableCell>
+                      <TableCell>{project.artist}</TableCell>
+                      <TableCell>
+                        <Link to={`/backlog/${project.id}`} className="font-display text-xl tracking-wide no-underline">
+                          {project.title}
+                        </Link>
+                        {/* What the sort is by, where the row doesn't already show it. */}
+                        {detail !== undefined && <p className="m-0 text-sm text-muted-foreground">{detail}</p>}
+                      </TableCell>
+                      <TableCell>{project.type}</TableCell>
+                      <TableCell className="tabular-nums">{releaseYear(project.firstReleaseDate)}</TableCell>
+                      <TableCell className="tabular-nums">{addedOn(dateAdded)}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </>
       )}
     </>
   );

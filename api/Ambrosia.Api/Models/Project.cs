@@ -59,6 +59,16 @@ public sealed class Project
     public string? CoverArtUrl { get; private set; }
 
     /// <summary>
+    /// Every user's Reviews of it, so a list can ask whether a reviewer has one
+    /// (the Backlog's "Reviewed") in the query rather than reading them all.
+    /// Never loaded: nothing reads a Review through its Project. EF fills the
+    /// field with any Review it is tracking alongside, so it has to take them.
+    /// </summary>
+    public IReadOnlyCollection<Review> Reviews => _reviews;
+
+    private readonly List<Review> _reviews = [];
+
+    /// <summary>
     /// The single word a reviewer thinks in, derived rather than stored. Here
     /// rather than in the feature that renders it, because it is a rule about
     /// what a Project *is*.

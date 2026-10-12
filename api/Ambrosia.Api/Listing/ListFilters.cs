@@ -37,6 +37,28 @@ public static class ListFilters
             malformed);
 
     /// <summary>
+    /// <see cref="Exact"/> over a field with several values, like a Project's
+    /// genres: a row matches when any of its values is listed, and "is not"
+    /// keeps a row with none of them, including one with no values at all.
+    /// </summary>
+    public static ListFilter<T> Among<T>(
+        string name,
+        Expression<Func<T, List<string>>> field,
+        string description,
+        Func<string, string> malformed) =>
+        new(
+            name,
+            description,
+            value => TextFilter.Parse(value, emptyAllowed: false) is { } filter
+                ? query => query.Where(Splice.Into(
+                    field,
+                    filter.Excluding
+                        ? (Expression<Func<List<string>, bool>>)(values => !values.Any(one => filter.Values.Contains(one)))
+                        : values => values.Any(one => filter.Values.Contains(one))))
+                : null,
+            malformed);
+
+    /// <summary>
     /// One value, matched as part of the field and ignoring case, because a
     /// reviewer remembers a name in part. Contains rather than LIKE, so a "%"
     /// or "_" in what was typed is itself and not a wildcard.
@@ -136,6 +158,69 @@ public static class ListFilters
                 };
             },
             malformed);
+
+    /// <summary>
+    /// <see cref="Dates"/> over an instant, written as the same whole days. A
+    /// day runs midnight to midnight UTC: the server has no other calendar, so
+    /// something added late in a reviewer's evening west of Greenwich falls on
+    /// the next day here.
+    /// </summary>
+    public static ListFilter<T> Days<T>(
+        string name,
+        Expression<Func<T, DateTimeOffset>> field,
+        string description,
+        Func<string, string> malformed) =>
+        new(
+            name,
+            description,
+            value =>
+            {
+                if (Ranges.Dates(value) is not { } range)
+                {
+                    return null;
+                }
+
+                return query =>
+                {
+                    if (range.From is { } from)
+                    {
+                        var start = StartOf(from);
+                        query.Where(Splice.Into(field, instant => instant >= start));
+                    }
+
+                    if (range.To is { } to)
+                    {
+                        var end = StartOf(to.AddDays(1));
+                        query.Where(Splice.Into(field, instant => instant < end));
+                    }
+                };
+            },
+            malformed);
+
+    /// <summary>
+    /// Free text, found anywhere in the field and ignoring case, for a search
+    /// box rather than a chip: what was typed, trimmed, with no "is not" and no
+    /// escapes, so a comma, a "!" or a "%" is itself. A list that searches
+    /// several fields joins them into one, so a search can span them ("nas
+    /// illmatic"). Nothing but space is malformed: a box left empty is left
+    /// out of the URL instead.
+    /// </summary>
+    public static ListFilter<T> Search<T>(string name, Expression<Func<T, string>> text, string description) =>
+        new(
+            name,
+            description,
+            value =>
+            {
+                var part = value.Trim().ToLower();
+
+                return part.Length == 0
+                    ? null
+                    : query => query.Where(Splice.Into(text, searched => searched.ToLower().Contains(part)));
+            },
+            _ => "Search for some text, or leave the search out.");
+
+    private static DateTimeOffset StartOf(DateOnly day) =>
+        new(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
     /// <summary>
     /// <c>yes</c> or <c>no</c>, and nothing else. There is no "is not",

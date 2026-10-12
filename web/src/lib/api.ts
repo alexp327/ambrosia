@@ -72,9 +72,9 @@ export async function createReview(project: PickedCandidate, review: NewReview):
   });
 }
 
-/** Every entry, longest-waiting first. */
-export async function fetchBacklog(signal?: AbortSignal): Promise<BacklogEntry[]> {
-  return await request<BacklogEntry[]>("/api/backlog", { signal });
+/** The Backlog as the query narrows and orders it; with none, every entry, longest-waiting first. */
+export async function fetchBacklog(query: string, signal?: AbortSignal): Promise<BacklogEntry[]> {
+  return await request<BacklogEntry[]>(query === "" ? "/api/backlog" : `/api/backlog?${query}`, { signal });
 }
 
 /**

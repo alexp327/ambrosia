@@ -25,6 +25,9 @@ import { fromIsoDate, shortDate, toIsoDate } from "../lib/date";
  *   `1990..1999` for years, and the same with `YYYY-MM-DD` dates.
  * - **flag**: `yes` or `no`, with no `!`, since "is not yes" is "no".
  *
+ * A list that has a search box writes what was typed as `q`, as it is: no
+ * `!` and no escapes. Nothing but space is no search, and is left out.
+ *
  * A chip switched off keeps its place in the URL with a `~` before its field
  * (`~rating=9`), so a reload keeps it, but it is never sent to the API. The
  * sort is one key, ascending, or descending with a leading `-`
@@ -92,15 +95,21 @@ export type SortOption<K extends string, Row> = {
 
 /**
  * Everything one list's URL may say. `fields` are in the order "+ Filter"
- * offers them and `sorts` in the order the sort control does.
+ * offers them and `sorts` in the order the sort control does. `searchable`
+ * where the list takes free text as `q`.
  */
 export type Vocabulary<K extends string = string, Row = never> = {
   fields: Readonly<Record<string, Field>>;
   sorts: readonly SortOption<K, Row>[];
   defaultSort: Sort<K>;
+  searchable?: boolean;
 };
 
-export type ListView<K extends string = string> = { chips: Chip[]; sort: Sort<K> };
+/** `q` is absent rather than blank when there is no search. */
+export type ListView<K extends string = string> = { chips: Chip[]; sort: Sort<K>; q?: string };
+
+/** The search parameter, as the URL and the API both spell it. */
+const searchParameter = "q";
 
 /** A blank value, as the URL and the API write it. */
 export const none = "";
@@ -151,8 +160,18 @@ export function readView<K extends string, Row>(
   }
 
   const sort = params.get("sort");
+  const q = vocabulary.searchable ? params.get(searchParameter) : null;
 
-  return { chips, sort: (sort !== null && readSort(vocabulary, sort)) || vocabulary.defaultSort };
+  return {
+    chips,
+    sort: (sort !== null && readSort(vocabulary, sort)) || vocabulary.defaultSort,
+    ...(q !== null && isSearch(q) && { q }),
+  };
+}
+
+/** The API's own rule: a search of nothing but space is malformed. */
+function isSearch(q: string | undefined): q is string {
+  return q !== undefined && q.trim() !== "";
 }
 
 /**
@@ -172,6 +191,7 @@ export function writeView<K extends string, Row>(vocabulary: Vocabulary<K, Row>,
       (chip) =>
         `${chip.off ? "~" : ""}${chip.field}=${encodeURIComponent(writeChip(vocabulary, chip)).replaceAll("%2C", ",")}`,
     ),
+    ...(vocabulary.searchable && isSearch(view.q) ? [`${searchParameter}=${encodeURIComponent(view.q)}`] : []),
     ...(isDefault ? [] : [`sort=${sort.descending ? "-" : ""}${sort.key}`]),
   ].join("&");
 }
