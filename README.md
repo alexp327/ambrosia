@@ -67,7 +67,6 @@ rule can change without a migration.
 | `recommender` | text — a name, not a foreign key |
 | `date_reviewed` | date |
 | `owned_physically` | bool |
-| `needs_redux_review` | bool |
 
 Unique on `(user_id, project_id)`: one Review per Project per user. Revisiting
 a Project revises the Review in place; rating history is not kept.

@@ -82,8 +82,7 @@ public static class FixtureData
             "The one with the bassline",
             "new release",
             new DateOnly(2026, 1, 3),
-            true,
-            false).Value,
+            true).Value,
         Review.Create(
             Guid.Parse("d4e5f6a7-5b6c-4d7e-8f90-4b5c6d7e8f94"),
             userId,
@@ -93,8 +92,7 @@ public static class FixtureData
             string.Empty,
             "A friend",
             new DateOnly(2026, 1, 2),
-            false,
-            true).Value,
+            false).Value,
         Review.Create(
             Guid.Parse("e5f6a7b8-6c7d-4e8f-9a01-5c6d7e8f9a05"),
             userId,
@@ -104,7 +102,6 @@ public static class FixtureData
             string.Empty,
             string.Empty,
             new DateOnly(2026, 1, 1),
-            false,
             false).Value,
     ];
 }

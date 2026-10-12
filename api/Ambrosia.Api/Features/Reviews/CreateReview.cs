@@ -22,8 +22,7 @@ public sealed record CreateReview(
     string? Highlights,
     string? Recommender,
     DateOnly DateReviewed,
-    bool OwnedPhysically,
-    bool NeedsReduxReview) : ICommand<ReviewResponse>;
+    bool OwnedPhysically) : ICommand<ReviewResponse>;
 
 /// <summary>
 /// Shape only. Whether the rating is in range is the entity's rule, and whether
@@ -68,9 +67,23 @@ internal sealed class ReviewOfProjectForUser : Specification<Review>
     }
 }
 
+/// <summary>
+/// Whether the Project is already in the reviewer's Backlog. Reviewing it
+/// does not take it out: only the reviewer does that. ADR-0012.
+/// </summary>
+internal sealed class BacklogEntryOfProjectToReview : Specification<BacklogEntry>
+{
+    public BacklogEntryOfProjectToReview(Guid projectId, Guid userId)
+    {
+        Query.Where(e => e.UserId == userId && e.ProjectId == projectId);
+        Query.AsNoTracking();
+    }
+}
+
 public sealed class CreateReviewHandler(
     IReviewRepository reviews,
     IProjectRepository projects,
+    IBacklogRepository backlog,
     ICoverArtSource coverArt,
     AmbrosiaOptions options) : IHandler<CreateReview, ReviewResponse>
 {
@@ -119,7 +132,6 @@ public sealed class CreateReviewHandler(
             request.Recommender,
             request.DateReviewed,
             request.OwnedPhysically,
-            request.NeedsReduxReview,
             // A Project already stored is attached by identifier alone: the row
             // was read untracked, and handing EF the instance would ask it to
             // insert the Project a second time.
@@ -134,7 +146,11 @@ public sealed class CreateReviewHandler(
         // where the Project is new. ADR-0007.
         await reviews.AddAsync(review.Value, cancellationToken);
 
-        return ReviewResponse.From(review.Value, project);
+        // A Project nobody had stored cannot be in anyone's Backlog.
+        var inBacklog = stored is not null && await backlog.AnyAsync(
+            new BacklogEntryOfProjectToReview(stored.Id, options.UserId), cancellationToken);
+
+        return ReviewResponse.From(review.Value, project, inBacklog);
     }
 
     /// <summary>

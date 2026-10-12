@@ -12,8 +12,7 @@ namespace Ambrosia.Api.Features.Reviews;
 /// The configured user's Reviews, narrowed and ordered by whatever the query
 /// string asks for, in the database rather than the browser (ADR-0011). Still
 /// unpaged: every match in one response. With no parameters it is every Review,
-/// newest first, which is what the footer, the Crate count and the Redux Queue
-/// rely on.
+/// newest first, which is what the footer relies on.
 ///
 /// The parameters arrive raw, exactly as the query string had them, and mean
 /// whatever <see cref="ReviewList.Vocabulary"/> says they mean.
@@ -150,10 +149,12 @@ internal static class ReviewList
                 "ownedPhysically",
                 r => r.OwnedPhysically,
                 "yes or no: whether the Project is owned in any physical format."),
+            // A join, not a column: the Review knows nothing about the
+            // Backlog, and only the reviewer's own entry counts. ADR-0012.
             ListFilters.YesNo<Review>(
-                "redux",
-                r => r.NeedsReduxReview,
-                "yes or no: whether the Review is flagged for a Redux Review."),
+                "inBacklog",
+                r => r.Project.BacklogEntries.Any(e => e.UserId == r.UserId),
+                "yes or no: whether the reviewer has the Project in their Backlog, marked for a Redux Review."),
         ],
 
         // Text keys ignore case, so "dvsn" sits among the Ds, and keep a
@@ -183,7 +184,7 @@ internal static class ReviewList
             // date order, and a year alone sorts before any day within it.
             new ListSort<Review>("released", r => r.Project.FirstReleaseDate ?? string.Empty),
             new ListSort<Review>("ownedPhysically", r => r.OwnedPhysically),
-            new ListSort<Review>("redux", r => r.NeedsReduxReview),
+            new ListSort<Review>("inBacklog", r => r.Project.BacklogEntries.Any(e => e.UserId == r.UserId)),
         ],
         defaultSort: "-reviewed",
         tiebreak: (r => r.DateReviewed, true),
@@ -217,8 +218,23 @@ internal sealed class ReviewsForUser : Specification<Review>
     }
 }
 
-public sealed class ListReviewsHandler(IReviewRepository reviews, AmbrosiaOptions options)
-    : IHandler<ListReviews, IReadOnlyList<ReviewResponse>>
+/// <summary>
+/// The reviewer's Backlog Entries for the listed Projects, read in one go
+/// rather than one per row, and joined to their Reviews in memory.
+/// </summary>
+internal sealed class BacklogEntriesOfReviewed : Specification<BacklogEntry>
+{
+    public BacklogEntriesOfReviewed(Guid[] projectIds, Guid userId)
+    {
+        Query.Where(e => e.UserId == userId && projectIds.Contains(e.ProjectId));
+        Query.AsNoTracking();
+    }
+}
+
+public sealed class ListReviewsHandler(
+    IReviewRepository reviews,
+    IBacklogRepository backlog,
+    AmbrosiaOptions options) : IHandler<ListReviews, IReadOnlyList<ReviewResponse>>
 {
     public async Task<Result<IReadOnlyList<ReviewResponse>>> HandleAsync(
         ListReviews request,
@@ -229,6 +245,14 @@ public sealed class ListReviewsHandler(IReviewRepository reviews, AmbrosiaOption
             new ReviewsForUser(options.UserId, ReviewList.Vocabulary.Read(request.Parameters)),
             cancellationToken);
 
-        return found.Select(review => ReviewResponse.From(review)).ToArray();
+        var backlogged = (await backlog.ListAsync(
+                new BacklogEntriesOfReviewed([.. found.Select(r => r.ProjectId)], options.UserId),
+                cancellationToken))
+            .Select(entry => entry.ProjectId)
+            .ToHashSet();
+
+        return found
+            .Select(review => ReviewResponse.From(review, backlogged.Contains(review.ProjectId)))
+            .ToArray();
     }
 }

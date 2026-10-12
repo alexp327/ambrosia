@@ -90,8 +90,8 @@ public sealed class SchemaConstraintTests(PostgresFixture postgres)
             """
             INSERT INTO reviews
                 (id, user_id, project_id, rating, notes, highlights, recommender,
-                 date_reviewed, owned_physically, needs_redux_review)
-            VALUES (@id, @user_id, @project_id, @rating, '', '', '', DATE '2026-01-01', false, false)
+                 date_reviewed, owned_physically)
+            VALUES (@id, @user_id, @project_id, @rating, '', '', '', DATE '2026-01-01', false)
             """,
             connection);
         command.Parameters.AddWithValue("id", Guid.NewGuid());

@@ -542,20 +542,21 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     }
 
     // Newest reviewed first: Dummy (neither), My Iron Lung (both), Acid Rap
-    // (Redux only) and Illmatic (owned only).
+    // (in the Backlog only) and Illmatic (owned only). Someone else has Dummy
+    // in their Backlog, which is not this reviewer's.
     [Theory]
     [InlineData("ownedPhysically=yes", new[] { "My Iron Lung", "Illmatic" })]
     [InlineData("ownedPhysically=no", new[] { "Dummy", "Acid Rap" })]
-    [InlineData("redux=yes", new[] { "My Iron Lung", "Acid Rap" })]
-    [InlineData("redux=no", new[] { "Dummy", "Illmatic" })]
-    [InlineData("ownedPhysically=yes&redux=no", new[] { "Illmatic" })]
-    [InlineData("ownedPhysically=no&redux=no", new[] { "Dummy" })]
-    [InlineData("redux=yes&title=acid", new[] { "Acid Rap" })]
-    public async Task Narrow_the_list_by_owned_physically_or_the_redux_flag(string query, string[] titles)
+    [InlineData("inBacklog=yes", new[] { "My Iron Lung", "Acid Rap" })]
+    [InlineData("inBacklog=no", new[] { "Dummy", "Illmatic" })]
+    [InlineData("ownedPhysically=yes&inBacklog=no", new[] { "Illmatic" })]
+    [InlineData("ownedPhysically=no&inBacklog=no", new[] { "Dummy" })]
+    [InlineData("inBacklog=yes&title=acid", new[] { "Acid Rap" })]
+    public async Task Narrow_the_list_by_owned_physically_or_being_in_the_backlog(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
-        await SaveFlagged(client);
+        await SaveFlagged(client, Client(connectionString, SomeoneElse));
 
         var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
 
@@ -567,18 +568,32 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     [Theory]
     [InlineData("sort=-ownedPhysically", new[] { "My Iron Lung", "Illmatic", "Dummy", "Acid Rap" })]
     [InlineData("sort=ownedPhysically", new[] { "Dummy", "Acid Rap", "My Iron Lung", "Illmatic" })]
-    [InlineData("sort=-redux", new[] { "My Iron Lung", "Acid Rap", "Dummy", "Illmatic" })]
-    [InlineData("sort=redux", new[] { "Dummy", "Illmatic", "My Iron Lung", "Acid Rap" })]
-    [InlineData("sort=-redux&ownedPhysically=yes", new[] { "My Iron Lung", "Illmatic" })]
-    public async Task Sort_by_owned_physically_or_the_redux_flag(string query, string[] titles)
+    [InlineData("sort=-inBacklog", new[] { "My Iron Lung", "Acid Rap", "Dummy", "Illmatic" })]
+    [InlineData("sort=inBacklog", new[] { "Dummy", "Illmatic", "My Iron Lung", "Acid Rap" })]
+    [InlineData("sort=-inBacklog&ownedPhysically=yes", new[] { "My Iron Lung", "Illmatic" })]
+    public async Task Sort_by_owned_physically_or_being_in_the_backlog(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
-        await SaveFlagged(client);
+        await SaveFlagged(client, Client(connectionString, SomeoneElse));
 
         var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
 
         Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    [Fact]
+    public async Task Say_which_reviews_are_of_projects_in_the_backlog()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await SaveFlagged(client, Client(connectionString, SomeoneElse));
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+
+        Assert.Equal(
+            [false, true, true, false],
+            reviews!.Select(r => r.GetProperty("inBacklog").GetBoolean()));
     }
 
     [Theory]
@@ -588,8 +603,10 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     [InlineData("ownedPhysically=!yes", "ownedPhysically")]
     [InlineData("ownedPhysically=yes,no", "ownedPhysically")]
     [InlineData("ownedPhysically=yes&ownedPhysically=no", "ownedPhysically")]
-    [InlineData("redux=1", "redux")]
-    [InlineData("redux=", "redux")]
+    [InlineData("inBacklog=1", "inBacklog")]
+    [InlineData("inBacklog=", "inBacklog")]
+    [InlineData("redux=yes", "redux")]
+    [InlineData("sort=redux", "sort")]
     [InlineData("owned=yes", "owned")]
     [InlineData("sort=owned", "sort")]
     public async Task Reject_a_yes_or_no_filter_it_cannot_read(string query, string parameter)
@@ -613,13 +630,24 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         await Save(client, Candidate("Radiohead", "My Iron Lung", null), dateReviewed: "2026-04-01");
     }
 
-    private static async Task SaveFlagged(HttpClient client)
+    private static async Task SaveFlagged(HttpClient client, HttpClient someoneElse)
     {
-        await Save(client, Candidate("Nas", "Illmatic"), dateReviewed: "2026-03-01", ownedPhysically: true, needsReduxReview: false);
-        await Save(client, Candidate("Chance the Rapper", "Acid Rap"), dateReviewed: "2026-03-02", ownedPhysically: false, needsReduxReview: true);
-        await Save(client, Candidate("Radiohead", "My Iron Lung"), dateReviewed: "2026-03-03", ownedPhysically: true, needsReduxReview: true);
-        await Save(client, Candidate("Portishead", "Dummy"), dateReviewed: "2026-03-04", ownedPhysically: false, needsReduxReview: false);
+        var acidRap = Candidate("Chance the Rapper", "Acid Rap");
+        var myIronLung = Candidate("Radiohead", "My Iron Lung");
+        var dummy = Candidate("Portishead", "Dummy");
+
+        await Save(client, Candidate("Nas", "Illmatic"), dateReviewed: "2026-03-01", ownedPhysically: true);
+        await Save(client, acidRap, dateReviewed: "2026-03-02", ownedPhysically: false);
+        await Save(client, myIronLung, dateReviewed: "2026-03-03", ownedPhysically: true);
+        await Save(client, dummy, dateReviewed: "2026-03-04", ownedPhysically: false);
+
+        await Backlog(client, acidRap);
+        await Backlog(client, myIronLung);
+        await Backlog(someoneElse, dummy);
     }
+
+    private static async Task Backlog(HttpClient client, ProjectCandidate candidate) =>
+        (await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(candidate))).EnsureSuccessStatusCode();
 
     private static async Task SaveTyped(HttpClient client)
     {
@@ -651,16 +679,14 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         ProjectCandidate candidate,
         string recommender = "A friend",
         string dateReviewed = "2026-03-04",
-        bool ownedPhysically = true,
-        bool needsReduxReview = true) =>
+        bool ownedPhysically = true) =>
         (await client.PostAsJsonAsync(
             "/api/reviews",
             NewReview.Of(
                 candidate,
                 recommender: recommender,
                 dateReviewed: dateReviewed,
-                ownedPhysically: ownedPhysically,
-                needsReduxReview: needsReduxReview)))
+                ownedPhysically: ownedPhysically)))
         .EnsureSuccessStatusCode();
 
     private static string[] TitlesOf(JsonElement[] reviews) =>

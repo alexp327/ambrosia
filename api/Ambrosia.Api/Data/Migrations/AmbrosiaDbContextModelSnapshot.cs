@@ -127,10 +127,6 @@ namespace Ambrosia.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("highlights");
 
-                    b.Property<bool>("NeedsReduxReview")
-                        .HasColumnType("boolean")
-                        .HasColumnName("needs_redux_review");
-
                     b.Property<string>("Notes")
                         .IsRequired()
                         .HasColumnType("text")
@@ -174,7 +170,7 @@ namespace Ambrosia.Api.Data.Migrations
             modelBuilder.Entity("Ambrosia.Api.Models.BacklogEntry", b =>
                 {
                     b.HasOne("Ambrosia.Api.Models.Project", "Project")
-                        .WithMany()
+                        .WithMany("BacklogEntries")
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -185,12 +181,19 @@ namespace Ambrosia.Api.Data.Migrations
             modelBuilder.Entity("Ambrosia.Api.Models.Review", b =>
                 {
                     b.HasOne("Ambrosia.Api.Models.Project", "Project")
-                        .WithMany()
+                        .WithMany("Reviews")
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("Ambrosia.Api.Models.Project", b =>
+                {
+                    b.Navigation("BacklogEntries");
+
+                    b.Navigation("Reviews");
                 });
 #pragma warning restore 612, 618
         }
