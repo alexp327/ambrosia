@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,8 @@ import { releaseYear } from "../reviews/format";
 import { usePickerValues } from "../reviews/queries";
 import { WriteReview } from "../reviews/WriteReview";
 import { addedOn } from "./backlog";
-import { useBacklogEntry, useRemoveFromBacklog, useUpdateBacklogEntry } from "./queries";
+import { useBacklog, useBacklogEntry, useRemoveFromBacklog, useUpdateBacklogEntry } from "./queries";
+import { pickAtRandom, rolledEntryPath, rollParameter } from "./random";
 
 /**
  * One Project in the Backlog, with what's known about it — who recommended it,
@@ -20,10 +21,13 @@ import { useBacklogEntry, useRemoveFromBacklog, useUpdateBacklogEntry } from "./
  * already written, or take it out of the Backlog.
  *
  * Addressed by its Project, so it keeps one address however often the Project
- * leaves the Backlog and comes back.
+ * leaves the Backlog and comes back. Reached through Random, its address also
+ * carries the Backlog query it was picked from, and it offers to roll again.
  */
 export function BacklogEntryDetail() {
   const { projectId = "" } = useParams();
+  const [searchParams] = useSearchParams();
+  const rolledFrom = searchParams.get(rollParameter);
   const [reviewing, setReviewing] = useState(false);
   const { data: entry, error } = useBacklogEntry(projectId);
 
@@ -86,6 +90,7 @@ export function BacklogEntryDetail() {
             </Link>
           </Button>
         )}
+        {rolledFrom !== null && <RollAgain projectId={project.id} query={rolledFrom} />}
         <Remove projectId={project.id} />
       </div>
     </article>
@@ -162,6 +167,30 @@ function Recommender({ entry }: { entry: BacklogEntry }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Another pick from the Backlog query this entry was picked from, never this
+ * entry. Off once there's nothing else in it to pick.
+ */
+function RollAgain({ projectId, query }: { projectId: string; query: string }) {
+  const navigate = useNavigate();
+  const { data: entries } = useBacklog(query);
+  const somewhereElse = entries?.some(({ project }) => project.id !== projectId) ?? false;
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      disabled={!somewhereElse}
+      onClick={() => {
+        const picked = entries === undefined ? undefined : pickAtRandom(entries, projectId);
+        if (picked !== undefined) void navigate(rolledEntryPath(picked, query));
+      }}
+    >
+      Roll again
+    </Button>
   );
 }
 
