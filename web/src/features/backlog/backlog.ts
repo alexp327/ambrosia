@@ -20,6 +20,21 @@ export function backloggedIds(
 }
 
 /**
+ * What a new Review's Recommender starts as: the one noted when the Project
+ * was backlogged, so it's carried into the Review rather than remembered and
+ * typed again. Empty when the Project isn't in the Backlog. Matched on the
+ * MusicBrainz identifier, so a search result and a stored Project both find it.
+ */
+export function backlogRecommender(
+  entries: readonly (Pick<BacklogEntry, "recommender"> & {
+    project: Pick<BacklogEntry["project"], "musicBrainzId">;
+  })[],
+  musicBrainzId: string,
+): string {
+  return entries.find((entry) => entry.project.musicBrainzId === musicBrainzId)?.recommender ?? "";
+}
+
+/**
  * The server stamps an instant; the reviewer reads the day it fell on in their
  * own calendar.
  */

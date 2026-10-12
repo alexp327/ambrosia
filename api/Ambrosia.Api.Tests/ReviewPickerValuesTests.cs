@@ -89,6 +89,23 @@ public sealed class ReviewPickerValuesTests(PostgresFixture postgres) : IDisposa
             await someoneElse.GetFromJsonAsync<JsonElement>("/api/reviews/picker-values"), "artists"));
     }
 
+    // Known when it was backlogged, often long before anything is reviewed.
+    [Fact]
+    public async Task Offer_recommenders_that_appear_only_in_the_backlog()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await Save(client, Candidate("Nas", "Illmatic"), "A friend");
+        (await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Candidate("Arca", "Xen"), "My sister")))
+            .EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Candidate("dvsn", "Sept. 5th"), "A friend")))
+            .EnsureSuccessStatusCode();
+
+        var values = await client.GetFromJsonAsync<JsonElement>("/api/reviews/picker-values");
+
+        Assert.Equal(["A friend", "My sister"], Strings(values, "recommenders"));
+    }
+
     private static string[] Strings(JsonElement values, string property) =>
         [.. values.GetProperty(property).EnumerateArray().Select(value => value.GetString()!)];
 

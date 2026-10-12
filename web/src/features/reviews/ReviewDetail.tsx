@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -22,11 +22,16 @@ import { valuesOf } from "./values";
 import { LevelBar, LevelWell } from "./LevelBar";
 import { RatingNumeral } from "./RatingNumeral";
 
-/** Everything the reviewer recorded about one Project, so they can re-read it. */
+/**
+ * Everything the reviewer recorded about one Project, so they can re-read it.
+ * A link that means to revise it — Revise Review on a Backlog entry — says so
+ * in its router state, and the form opens straight away.
+ */
 export function ReviewDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [editing, setEditing] = useState(false);
+  const location = useLocation();
+  const [editing, setEditing] = useState(() => opensForEditing(location.state));
   const { data: review, error } = useReview(id ?? "");
   const update = useUpdateReview(id ?? "");
 
@@ -171,6 +176,11 @@ function ConfirmDelete({
       </AlertDialogContent>
     </AlertDialog>
   );
+}
+
+/** History state can hold anything, so only an explicit `edit: true` counts. */
+function opensForEditing(state: unknown): boolean {
+  return typeof state === "object" && state !== null && "edit" in state && state.edit === true;
 }
 
 function Field({ label, value }: { label: string; value: string }) {

@@ -10,6 +10,12 @@ namespace Ambrosia.Api.Features.Reviews;
 /// value across all of the configured user's Reviews, whatever the list is
 /// currently filtered to, so a value is never missing from the picker because
 /// another chip hid it. ADR-0011.
+///
+/// Recommenders come from the Backlog too. A Recommender is known when a
+/// Project is backlogged, often long before it is reviewed, and a name typed
+/// only there should still be offered rather than spelled again — by the
+/// Review form, the Backlog modal and the chip alike. One source, so the
+/// pickers never disagree.
 /// </summary>
 public sealed record ListPickerValues : IQuery<PickerValuesResponse>;
 
@@ -39,8 +45,20 @@ internal sealed class ReviewsToPickFrom : Specification<Review>
     }
 }
 
-public sealed class ListPickerValuesHandler(IReviewRepository reviews, AmbrosiaOptions options)
-    : IHandler<ListPickerValues, PickerValuesResponse>
+/// <summary>Only the Recommender is read off an entry, so the Project stays behind.</summary>
+internal sealed class BacklogToPickFrom : Specification<BacklogEntry>
+{
+    public BacklogToPickFrom(Guid userId)
+    {
+        Query.Where(e => e.UserId == userId);
+        Query.AsNoTracking();
+    }
+}
+
+public sealed class ListPickerValuesHandler(
+    IReviewRepository reviews,
+    IBacklogRepository backlog,
+    AmbrosiaOptions options) : IHandler<ListPickerValues, PickerValuesResponse>
 {
     public async Task<Result<PickerValuesResponse>> HandleAsync(
         ListPickerValues request,
@@ -49,10 +67,14 @@ public sealed class ListPickerValuesHandler(IReviewRepository reviews, AmbrosiaO
         // Whole Reviews, distinct in memory: projection specifications are
         // forbidden (ADR-0007), and one user's Reviews are a few hundred rows.
         var found = await reviews.ListAsync(new ReviewsToPickFrom(options.UserId), cancellationToken);
+        var entries = await backlog.ListAsync(new BacklogToPickFrom(options.UserId), cancellationToken);
 
         return new PickerValuesResponse(
             InListOrder(found.Select(review => review.Project.Artist)),
-            InListOrder(found.Select(review => review.Recommender).Where(recommender => recommender.Length > 0)),
+            InListOrder(found
+                .Select(review => review.Recommender)
+                .Concat(entries.Select(entry => entry.Recommender))
+                .Where(recommender => recommender.Length > 0)),
             InListOrder(found.Select(review => review.Project.DisplayType).OfType<string>()));
     }
 

@@ -27,8 +27,24 @@ internal sealed class BacklogToList : Specification<BacklogEntry>
     }
 }
 
-public sealed class ListBacklogHandler(IBacklogRepository backlog, AmbrosiaOptions options)
-    : IHandler<ListBacklog, IReadOnlyList<BacklogEntryResponse>>
+/// <summary>
+/// Every Review the user has of a backlogged Project, read in one go rather
+/// than one per row. An entry has no navigation to its Review, so the two are
+/// joined in memory on the Project.
+/// </summary>
+internal sealed class ReviewsOfBacklog : Specification<Review>
+{
+    public ReviewsOfBacklog(Guid[] projectIds, Guid userId)
+    {
+        Query.Where(r => r.UserId == userId && projectIds.Contains(r.ProjectId));
+        Query.AsNoTracking();
+    }
+}
+
+public sealed class ListBacklogHandler(
+    IBacklogRepository backlog,
+    IReviewRepository reviews,
+    AmbrosiaOptions options) : IHandler<ListBacklog, IReadOnlyList<BacklogEntryResponse>>
 {
     public async Task<Result<IReadOnlyList<BacklogEntryResponse>>> HandleAsync(
         ListBacklog request,
@@ -36,6 +52,13 @@ public sealed class ListBacklogHandler(IBacklogRepository backlog, AmbrosiaOptio
     {
         var entries = await backlog.ListAsync(new BacklogToList(options.UserId), cancellationToken);
 
-        return entries.Select(BacklogEntryResponse.From).ToArray();
+        var reviewed = (await reviews.ListAsync(
+                new ReviewsOfBacklog([.. entries.Select(e => e.ProjectId)], options.UserId),
+                cancellationToken))
+            .ToDictionary(review => review.ProjectId);
+
+        return entries
+            .Select(entry => BacklogEntryResponse.From(entry, reviewed.GetValueOrDefault(entry.ProjectId)))
+            .ToArray();
     }
 }

@@ -728,3 +728,53 @@ test("a search result added to the Backlog with a Recommender is on the Backlog 
   await expect(row).toBeVisible();
   await expect(page.getByRole("contentinfo")).toContainText(/\d+ in the Backlog/);
 });
+
+test("a Backlog entry is reviewed from its page, with its Recommender carried over", async ({ page }) => {
+  // Typed rather than picked, so it's a name that only the Backlog knows.
+  const recommender = "The record shop clerk";
+  await page.goto("/search");
+  await search(page, unreviewed.title);
+  await resultFor(page, unreviewed.title).getByRole("button", { name: "Backlog" }).click();
+  const modal = page.getByRole("dialog");
+  await modal.getByLabel("Recommended by").fill(recommender);
+  await modal.getByRole("button", { name: "Add" }).click();
+  await expect(modal).toBeHidden();
+
+  // Carried over from Search as well, into the same form.
+  await resultFor(page, unreviewed.title).getByRole("button", { name: "Review" }).click();
+  await expect(page.getByLabel("Recommended by")).toHaveValue(recommender);
+  await page.getByRole("button", { name: "← Pick something else" }).click();
+
+  await backlogTab(page).click();
+  await page.getByRole("row").filter({ hasText: unreviewed.title }).click();
+  await expect(page).toHaveURL(/\/backlog\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: unreviewed.title })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText(recommender);
+  await expect(backlogTab(page)).toHaveAttribute("aria-current", "page");
+
+  await page.getByRole("button", { name: "Review it" }).click();
+  await expect(page.getByLabel("Recommended by")).toHaveValue(recommender);
+  await rate(page, 7);
+  await page.getByRole("button", { name: "Save review" }).click();
+  await expect(rowFor(page, unreviewed.title)).toContainText("7");
+
+  // Still in the Backlog, now with the Review it has: Revise Review, not Review it.
+  await backlogTab(page).click();
+  await page.getByRole("row").filter({ hasText: unreviewed.title }).click();
+  await expect(page.getByRole("main")).toContainText("7/10");
+  await page.getByRole("link", { name: "Revise Review" }).click();
+  await expect(page.getByLabel("Recommended by")).toHaveValue(recommender);
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  // Unreviewed and out of the Backlog again, so the next project's run starts
+  // where this one did.
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(rowFor(page, unreviewed.title)).toBeHidden();
+  await backlogTab(page).click();
+  await page.getByRole("row").filter({ hasText: unreviewed.title }).click();
+  await expect(page.getByRole("button", { name: "Review it" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove from Backlog" }).click();
+  await expect(page).toHaveURL(/\/backlog$/);
+  await expect(page.getByRole("row").filter({ hasText: unreviewed.title })).toBeHidden();
+});

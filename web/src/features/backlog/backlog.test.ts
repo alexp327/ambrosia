@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addedOn, backlogCount, backloggedIds } from "./backlog";
+import { addedOn, backlogCount, backloggedIds, backlogRecommender } from "./backlog";
 
 describe("backlogCount", () => {
   it("counts what's in the Backlog", () => {
@@ -36,5 +36,25 @@ describe("addedOn", () => {
     const evening = new Date(2026, 9, 3, 23, 30);
 
     expect(addedOn(evening.toISOString())).toBe("3 Oct 2026");
+  });
+});
+
+describe("backlogRecommender", () => {
+  const entries = [
+    { project: { musicBrainzId: "a" }, recommender: "A friend" },
+    { project: { musicBrainzId: "b" }, recommender: "" },
+  ];
+
+  // Known when it was backlogged, so a new Review needn't ask again.
+  it("is the Recommender of the entry for that Project", () => {
+    expect(backlogRecommender(entries, "a")).toBe("A friend");
+  });
+
+  it("is empty for an entry with none", () => {
+    expect(backlogRecommender(entries, "b")).toBe("");
+  });
+
+  it("is empty for a Project not in the Backlog", () => {
+    expect(backlogRecommender(entries, "c")).toBe("");
   });
 });

@@ -12,7 +12,8 @@ public sealed class BacklogEntry
 {
     /// <summary>
     /// EF materialises through this and writes the private setters directly.
-    /// Everything else goes through <see cref="Create"/>.
+    /// Everything else goes through <see cref="Create"/> and
+    /// <see cref="ReviseRecommender"/>.
     /// </summary>
     private BacklogEntry()
     {
@@ -69,4 +70,10 @@ public sealed class BacklogEntry
             DateAdded = dateAdded,
             Recommender = recommender ?? string.Empty,
         };
+
+    /// <summary>
+    /// Filled in or corrected later, often once the reviewer remembers who it
+    /// was. Empty clears it.
+    /// </summary>
+    public void ReviseRecommender(string recommender) => Recommender = recommender;
 }

@@ -333,6 +333,98 @@
           }
         }
       }
+    },
+    "/api/backlog/{projectId}": {
+      "get": {
+        "tags": [
+          "Ambrosia.Api"
+        ],
+        "operationId": "GetBacklogEntry",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogEntryResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Ambrosia.Api"
+        ],
+        "operationId": "UpdateBacklogEntry",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBacklogEntryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogEntryResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Ambrosia.Api"
+        ],
+        "operationId": "RemoveFromBacklog",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -360,7 +452,8 @@
           "id",
           "project",
           "dateAdded",
-          "recommender"
+          "recommender",
+          "review"
         ],
         "type": "object",
         "properties": {
@@ -377,6 +470,38 @@
           },
           "recommender": {
             "type": "string"
+          },
+          "review": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BacklogReviewSummary"
+              }
+            ]
+          }
+        }
+      },
+      "BacklogReviewSummary": {
+        "required": [
+          "id",
+          "rating",
+          "dateReviewed"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rating": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dateReviewed": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -692,6 +817,17 @@
           },
           "project": {
             "$ref": "#/components/schemas/ProjectResponse"
+          }
+        }
+      },
+      "UpdateBacklogEntryRequest": {
+        "required": [
+          "recommender"
+        ],
+        "type": "object",
+        "properties": {
+          "recommender": {
+            "type": "string"
           }
         }
       },

@@ -31,11 +31,49 @@ public static class BacklogEndpoints
             {
                 var result = await dispatcher.SendAsync(request, cancellationToken);
 
-                // No Location: an entry has no address of its own yet, only
-                // its place in the list.
-                return result.ToHttp(entry => Results.Created((string?)null, entry));
+                return result.ToHttp(entry =>
+                    Results.Created($"/api/backlog/{entry.Project.Id}", entry));
             })
             .WithName("AddToBacklog")
             .Produces<BacklogEntryResponse>(StatusCodes.Status201Created);
+
+        // An entry is addressed by its Project, which is in a user's Backlog at
+        // most once, so its page keeps one address. See GetBacklogEntry.
+        app.MapGet("/api/backlog/{projectId:guid}", async (
+                Guid projectId,
+                IDispatcher dispatcher,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await dispatcher.SendAsync(new GetBacklogEntry(projectId), cancellationToken);
+
+                return result.ToHttp(entry => Results.Ok(entry));
+            })
+            .WithName("GetBacklogEntry")
+            .Produces<BacklogEntryResponse>();
+
+        app.MapPatch("/api/backlog/{projectId:guid}", async (
+                Guid projectId,
+                UpdateBacklogEntryRequest body,
+                IDispatcher dispatcher,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await dispatcher.SendAsync(body.For(projectId), cancellationToken);
+
+                return result.ToHttp(entry => Results.Ok(entry));
+            })
+            .WithName("UpdateBacklogEntry")
+            .Produces<BacklogEntryResponse>();
+
+        app.MapDelete("/api/backlog/{projectId:guid}", async (
+                Guid projectId,
+                IDispatcher dispatcher,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await dispatcher.SendAsync(new RemoveFromBacklog(projectId), cancellationToken);
+
+                return result.ToHttp(_ => Results.NoContent());
+            })
+            .WithName("RemoveFromBacklog")
+            .Produces(StatusCodes.Status204NoContent);
     }
 }
