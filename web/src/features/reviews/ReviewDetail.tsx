@@ -76,7 +76,7 @@ export function ReviewDetail() {
           onSubmit={async (values) => {
             await update.mutateAsync(values);
             setEditing(false);
-            toast.success("Saved to the record");
+            toast.success("Review saved");
           }}
         />
       ) : (
@@ -109,7 +109,7 @@ export function ReviewDetail() {
               review={review}
               onDeleted={async () => {
                 await navigate("/");
-                toast.success("Pulled from the shelf");
+                toast.success("Review deleted");
               }}
             />
           </div>

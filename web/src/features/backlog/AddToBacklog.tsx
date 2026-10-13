@@ -48,7 +48,7 @@ function AddForm({ candidate, onDone }: { candidate: Reviewable; onDone: () => v
     try {
       await add.mutateAsync({ project: pickedCandidate(candidate), recommender: recommender.trim() });
       onDone();
-      toast.success("Added to the Backlog");
+      toast.success("Added to the backlog");
     } catch (cause: unknown) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
