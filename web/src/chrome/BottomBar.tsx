@@ -29,18 +29,15 @@ export function BottomBar() {
           typing && "max-md:invisible max-md:opacity-0 max-md:motion-safe:translate-y-[calc(100%+2rem)]",
         )}
       >
-        <BarLink to="/" tab="reviews" active={active} className="pt-1">
+        <BarLink to="/" tab="reviews" active={active}>
           <ListMusic aria-hidden className="size-6" />
           Reviews
         </BarLink>
-        {/* Where everything starts: the one action raised above the rest. */}
-        <BarLink to="/search" tab="search" active={active} className="group">
-          <span className="-mt-5 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground ring-4 ring-background shadow-lg shadow-black/50 group-aria-[current=page]:shadow-[0_0_20px_--alpha(var(--color-primary)/60%)]">
-            <Search aria-hidden className="size-6" />
-          </span>
+        <BarLink to="/search" tab="search" active={active}>
+          <Search aria-hidden className="size-6" />
           Search
         </BarLink>
-        <BarLink to="/backlog" tab="backlog" active={active} className="pt-1">
+        <BarLink to="/backlog" tab="backlog" active={active}>
           <Inbox aria-hidden className="size-6" />
           Backlog
         </BarLink>
@@ -54,23 +51,18 @@ function BarLink({
   to,
   tab,
   active,
-  className,
   children,
 }: {
   to: string;
   tab: Tab;
   active: Tab;
-  className?: string;
   children: ReactNode;
 }) {
   return (
     <Link
       to={to}
       aria-current={tab === active ? "page" : undefined}
-      className={cn(
-        "flex flex-col items-center gap-0.5 rounded-sm px-2 text-xs text-muted-foreground hover:text-foreground aria-[current=page]:text-primary",
-        className,
-      )}
+      className="flex flex-col items-center gap-0.5 rounded-sm px-2 pt-1 text-xs text-muted-foreground hover:text-foreground aria-[current=page]:text-primary"
     >
       {children}
     </Link>
