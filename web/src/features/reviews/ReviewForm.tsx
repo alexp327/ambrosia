@@ -6,9 +6,8 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Slider } from "@/components/ui/slider";
 import { DatePicker } from "../../components/DatePicker";
-import { RecommenderPicker } from "../../components/RecommenderPicker";
+import { RecommenderInput } from "../../components/RecommenderInput";
 import { LevelBar, LevelWell } from "./LevelBar";
-import { usePickerValues } from "./queries";
 import { RatingNumeral } from "./RatingNumeral";
 import type { ReviewValues } from "./values";
 
@@ -29,7 +28,6 @@ export function ReviewForm({
   onCancel?: () => void;
 }) {
   const [values, setValues] = useState(initial);
-  const { data: pickerValues } = usePickerValues();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -86,11 +84,7 @@ export function ReviewForm({
         )}
       </Field>
 
-      <RecommenderPicker
-        value={values.recommender}
-        onChange={(recommender) => set("recommender", recommender)}
-        suggestions={pickerValues?.recommenders ?? []}
-      />
+      <RecommenderInput value={values.recommender} onChange={(recommender) => set("recommender", recommender)} />
 
       <Toggle
         label="I own a physical copy"

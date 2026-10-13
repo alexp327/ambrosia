@@ -2,12 +2,11 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { RecommenderPicker } from "../../components/RecommenderPicker";
+import { RecommenderInput } from "../../components/RecommenderInput";
 import type { BacklogEntry } from "../../lib/api";
 import { shortDate } from "../../lib/date";
 import { RecordInSleeve } from "../projects/RecordInSleeve";
 import { releaseYear } from "../reviews/format";
-import { usePickerValues } from "../reviews/queries";
 import { WriteReview } from "../reviews/WriteReview";
 import { addedOn } from "./backlog";
 import { useBacklog, useBacklogEntry, useUpdateBacklogEntry } from "./queries";
@@ -103,7 +102,6 @@ export function BacklogEntryDetail() {
  */
 function Recommender({ entry }: { entry: BacklogEntry }) {
   const update = useUpdateBacklogEntry(entry.project.id);
-  const { data: pickerValues } = usePickerValues();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(entry.recommender);
   const [error, setError] = useState<string | null>(null);
@@ -147,11 +145,7 @@ function Recommender({ entry }: { entry: BacklogEntry }) {
 
   return (
     <form className="flex flex-col gap-3" onSubmit={save}>
-      <RecommenderPicker
-        value={value}
-        onChange={setValue}
-        suggestions={pickerValues?.recommenders ?? []}
-      />
+      <RecommenderInput value={value} onChange={setValue} />
       {error !== null && (
         <Alert variant="destructive">
           <AlertTitle>Not saved</AlertTitle>
