@@ -13,9 +13,11 @@ export function useTakeOffBacklog() {
     try {
       await remove.mutateAsync(projectId);
       await then?.();
-      toast.success("Taken off the Backlog");
+      toast.success("Removed from the backlog");
     } catch (cause: unknown) {
-      toast.error(cause instanceof Error ? cause.message : String(cause));
+      toast.error("Backlog removal failed", {
+        description: cause instanceof Error ? cause.message : String(cause),
+      });
     }
   }
 

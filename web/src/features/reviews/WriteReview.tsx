@@ -75,7 +75,7 @@ export function WriteReview({
             const created = await create.mutateAsync({ project: pickedCandidate(candidate), values });
             // Back to the list, which the mutation has already invalidated.
             await navigate("/");
-            toast.success("Saved to the record");
+            toast.success("New review saved");
             // The new Review says whether its Project is in the Backlog, as of
             // the save, rather than as of whenever the Backlog was last fetched.
             if (created.inBacklog) offerRemoval(created.project.id);

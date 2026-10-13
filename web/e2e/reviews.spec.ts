@@ -548,7 +548,7 @@ test("editing a review shows the new rating straight away", async ({ page }) => 
   await expect(page.getByRole("switch", { name: "I own a physical copy" })).toBeVisible();
   await page.getByRole("button", { name: "Save" }).click();
 
-  await expect(page.getByText("Saved to the record")).toBeVisible();
+  await expect(page.getByText("Review saved", { exact: true })).toBeVisible();
   await expect(page.getByText("7/10")).toBeVisible();
 
   // And the list it came from, which the edit invalidated.
@@ -616,7 +616,7 @@ test("deleting a review asks first, then removes it from the list", async ({ pag
   await dialog.getByRole("button", { name: "Yes, delete it" }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText("Pulled from the shelf")).toBeVisible();
+  await expect(page.getByText("Review deleted")).toBeVisible();
   await expect(page.getByRole("heading", { name: illmatic.title })).toBeHidden();
 });
 
@@ -649,7 +649,7 @@ test("creating a review lands back in a list that already contains it", async ({
   await page.getByRole("button", { name: "Save review" }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText("Saved to the record")).toBeVisible();
+  await expect(page.getByText("New review saved")).toBeVisible();
   // Not in the Backlog, so there's nothing to offer to take out of it.
   await expect(page.getByText("Remove from Backlog?")).toBeHidden();
   await expect(rowFor(page, illmatic.title)).toContainText("10");
