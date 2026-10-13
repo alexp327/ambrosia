@@ -699,10 +699,7 @@ test("a search result added to the Backlog with a Recommender is on the Backlog 
   await resultFor(page, title).getByRole("button", { name: "Backlog" }).click();
   const modal = page.getByRole("dialog");
   await expect(modal.getByRole("heading", { name: title })).toBeVisible();
-  // Someone who recommended a fixture Review, offered to pick rather than retype.
-  await modal.getByLabel("Recommenders").getByRole("radio").first().click();
-  const recommender = await modal.getByLabel("Recommended by").inputValue();
-  expect(recommender).not.toBe("");
+  await modal.getByLabel("Recommended by").fill("A friend");
   await modal.getByRole("button", { name: "Add" }).click();
   await expect(modal).toBeHidden();
 

@@ -10,9 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { RecommenderPicker } from "../../components/RecommenderPicker";
+import { RecommenderInput } from "../../components/RecommenderInput";
 import { candidateFacts, pickedCandidate, type Reviewable } from "../projects/candidate";
-import { usePickerValues } from "../reviews/queries";
 import { useAddToBacklog } from "./queries";
 
 /**
@@ -40,7 +39,6 @@ export function AddToBacklog({
 
 function AddForm({ candidate, onDone }: { candidate: Reviewable; onDone: () => void }) {
   const add = useAddToBacklog();
-  const { data: pickerValues } = usePickerValues();
   const [recommender, setRecommender] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -63,11 +61,7 @@ function AddForm({ candidate, onDone }: { candidate: Reviewable; onDone: () => v
         <DialogDescription>{candidateFacts(candidate)}</DialogDescription>
       </DialogHeader>
 
-      <RecommenderPicker
-        value={recommender}
-        onChange={setRecommender}
-        suggestions={pickerValues?.recommenders ?? []}
-      />
+      <RecommenderInput value={recommender} onChange={setRecommender} />
 
       {error !== null && (
         <Alert variant="destructive">

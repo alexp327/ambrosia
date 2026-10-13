@@ -13,9 +13,7 @@ namespace Ambrosia.Api.Features.Reviews;
 ///
 /// Recommenders come from the Backlog too. A Recommender is known when a
 /// Project is backlogged, often long before it is reviewed, and a name typed
-/// only there should still be offered rather than spelled again — by the
-/// Review form, the Backlog modal and the chip alike. One source, so the
-/// pickers never disagree.
+/// only there should still be offered by the chip.
 /// </summary>
 public sealed record ListPickerValues : IQuery<PickerValuesResponse>;
 
