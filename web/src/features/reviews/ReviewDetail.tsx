@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import type { Review } from "../../lib/api";
+import { AddToBacklog } from "../backlog/AddToBacklog";
+import { useTakeOffBacklog } from "../backlog/useTakeOffBacklog";
 import { RecordInSleeve } from "../projects/RecordInSleeve";
 import { releaseYear } from "./format";
 import { useDeleteReview, useReview, useUpdateReview } from "./queries";
@@ -96,9 +98,9 @@ export function ReviewDetail() {
             <Field label="Recommended by" value={review.recommender} />
             <Field label="Reviewed on" value={review.dateReviewed} />
             <Field label="Owned physically" value={review.ownedPhysically ? "Yes" : "No"} />
-            <Field label="In the Crate" value={review.needsReduxReview ? "Yes" : "No"} />
           </dl>
 
+          <BacklogControl review={review} />
           <div className="my-4 flex gap-3">
             <Button type="button" onClick={() => setEditing(true)}>
               Edit
@@ -114,6 +116,45 @@ export function ReviewDetail() {
         </>
       )}
     </article>
+  );
+}
+
+/**
+ * Marking a Review for redux is putting its Project in the Backlog (ADR-0012),
+ * through the same modal Search uses, so the Recommender can be noted on the
+ * way in. Once it's there, it says so and offers to take it out again; the
+ * Review itself is untouched either way.
+ */
+function BacklogControl({ review }: { review: Review }) {
+  const [adding, setAdding] = useState(false);
+  const { takeOff, isPending } = useTakeOffBacklog();
+
+  return (
+    <div className="my-4 flex min-h-11 items-center gap-2">
+      {review.inBacklog ? (
+        <>
+          <span>In Backlog</span>
+          <span aria-hidden="true" className="text-muted-foreground">
+            ·
+          </span>
+          <Button
+            type="button"
+            variant="link"
+            className="px-0"
+            aria-label="Remove from Backlog"
+            disabled={isPending}
+            onClick={() => void takeOff(review.project.id)}
+          >
+            {isPending ? "Removing…" : "Remove"}
+          </Button>
+        </>
+      ) : (
+        <Button type="button" variant="outline" onClick={() => setAdding(true)}>
+          Add to Backlog
+        </Button>
+      )}
+      <AddToBacklog candidate={adding ? review.project : null} onClose={() => setAdding(false)} />
+    </div>
   );
 }
 

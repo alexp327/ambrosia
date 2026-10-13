@@ -99,6 +99,49 @@ public sealed class MigrationTests(PostgresFixture postgres)
         Assert.Equal(1, await RowCountAsync(connectionString, "reviews WHERE owned_physically"));
     }
 
+    /// <summary>
+    /// Marking for redux is a Backlog Entry now, and existing flags are not
+    /// carried over: the column goes, Reviews and all. ADR-0012.
+    /// </summary>
+    [Fact]
+    public async Task Drop_the_redux_flag_and_keep_the_Reviews()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        await using (var db = new AmbrosiaDbContext(
+            new DbContextOptionsBuilder<AmbrosiaDbContext>().UseNpgsql(connectionString).Options))
+        {
+            await db.Database.MigrateAsync("20261010230238_AddBacklogEntries");
+        }
+
+        var project = Guid.NewGuid();
+        await ExecuteAsync(
+            connectionString,
+            $$"""
+            INSERT INTO projects (id, musicbrainz_id, artist, title, primary_type, secondary_types, first_release_date, genres)
+            VALUES ('{{project}}', '{{Guid.NewGuid()}}', 'Nas', 'Illmatic', 'Album', '{}', '1994', '{}');
+            INSERT INTO reviews (id, user_id, project_id, rating, notes, highlights, recommender, date_reviewed, owned_physically, needs_redux_review)
+            VALUES ('{{Guid.NewGuid()}}', '{{Guid.NewGuid()}}', '{{project}}', 9, '', '', '', '2026-01-01', true, true);
+            """);
+
+        Assert.Equal(0, await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance));
+
+        Assert.False(await ColumnExistsAsync(connectionString, "reviews", "needs_redux_review"));
+        Assert.Equal(1, await RowCountAsync(connectionString, "reviews"));
+        Assert.Equal(0, await RowCountAsync(connectionString, "backlog_entries"));
+    }
+
+    private static async Task<bool> ColumnExistsAsync(string connectionString, string table, string column)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = @table AND column_name = @column)",
+            connection);
+        command.Parameters.AddWithValue("table", table);
+        command.Parameters.AddWithValue("column", column);
+        return (bool)(await command.ExecuteScalarAsync())!;
+    }
+
     private static async Task ExecuteAsync(string connectionString, string sql)
     {
         await using var connection = new NpgsqlConnection(connectionString);

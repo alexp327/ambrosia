@@ -69,6 +69,16 @@ public sealed class Project
     private readonly List<Review> _reviews = [];
 
     /// <summary>
+    /// Every user's Backlog Entries for it, so the Reviews list can ask whether
+    /// a reviewer has it in their Backlog ("In Backlog") in the query: a join,
+    /// not a column on Review (ADR-0012). Never loaded, for the reason
+    /// <see cref="Reviews"/> gives.
+    /// </summary>
+    public IReadOnlyCollection<BacklogEntry> BacklogEntries => _backlogEntries;
+
+    private readonly List<BacklogEntry> _backlogEntries = [];
+
+    /// <summary>
     /// The single word a reviewer thinks in, derived rather than stored. Here
     /// rather than in the feature that renders it, because it is a rule about
     /// what a Project *is*.

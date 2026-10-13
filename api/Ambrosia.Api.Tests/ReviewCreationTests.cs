@@ -37,7 +37,50 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         Assert.Equal("A friend", review.GetProperty("recommender").GetString());
         Assert.Equal("2026-03-04", review.GetProperty("dateReviewed").GetString());
         Assert.True(review.GetProperty("ownedPhysically").GetBoolean());
-        Assert.True(review.GetProperty("needsReduxReview").GetBoolean());
+        Assert.False(review.GetProperty("inBacklog").GetBoolean());
+    }
+
+    /// <summary>
+    /// The redux flag is gone: marking for redux is adding to the Backlog, so
+    /// a new Review that still sends the flag marks nothing. ADR-0012.
+    /// </summary>
+    [Fact]
+    public async Task Ignore_the_old_redux_flag()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var created = await client.PostAsJsonAsync("/api/reviews", new
+        {
+            project = NewReview.Project(Fresh),
+            rating = 8,
+            dateReviewed = "2026-03-04",
+            ownedPhysically = false,
+            needsReduxReview = true,
+        });
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var review = await created.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(review.TryGetProperty("needsReduxReview", out _));
+        Assert.False(review.GetProperty("inBacklog").GetBoolean());
+        Assert.Equal("[]", await client.GetStringAsync("/api/backlog"));
+    }
+
+    /// <summary>
+    /// Reviewing a backlogged Project leaves it there: only the reviewer takes
+    /// it out. The new Review says it is still in.
+    /// </summary>
+    [Fact]
+    public async Task Say_a_new_review_of_a_backlogged_project_is_in_the_backlog()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        (await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh))).EnsureSuccessStatusCode();
+
+        var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.True((await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("inBacklog").GetBoolean());
     }
 
     /// <summary>

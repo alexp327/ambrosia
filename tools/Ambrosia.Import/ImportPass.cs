@@ -117,7 +117,6 @@ public sealed class ImportPass(HttpClient api, IProjectCatalog catalog, TextWrit
         recommender = row.Recommender,
         dateReviewed = dateReviewed.ToString("yyyy-MM-dd"),
         ownedPhysically = row.OwnedPhysically,
-        needsReduxReview = row.NeedsReduxReview,
     };
 }
 

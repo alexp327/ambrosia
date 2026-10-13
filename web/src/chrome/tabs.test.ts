@@ -29,13 +29,10 @@ describe("activeTab", () => {
     expect(activeTab(reviewPath, { from: "backlog" })).toBe("backlog");
   });
 
-  it("makes the Redux Queue active on its own screen", () => {
-    expect(activeTab("/redux")).toBe("reduxQueue");
-  });
-
-  // A Review opened from the Redux Queue is still part of it.
-  it("keeps the Redux Queue active on a Review opened from it", () => {
-    expect(activeTab(reviewPath, { from: "reduxQueue" })).toBe("reduxQueue");
+  // Marking for redux is the Backlog now, so an old bookmark of /redux is no
+  // tab's own screen.
+  it("has no tab for /redux", () => {
+    expect(activeTab("/redux")).toBe("reviews");
   });
 
   // A direct link carries no origin.
@@ -50,9 +47,9 @@ describe("activeTab", () => {
 
   // The origin says which tab a Review belongs to; a tab's own screen is that tab.
   it("ignores the origin away from a Review", () => {
-    expect(activeTab("/", { from: "reduxQueue" })).toBe("reviews");
-    expect(activeTab("/search", { from: "reduxQueue" })).toBe("search");
-    expect(activeTab("/backlog", { from: "reduxQueue" })).toBe("backlog");
+    expect(activeTab("/", { from: "backlog" })).toBe("reviews");
+    expect(activeTab("/search", { from: "backlog" })).toBe("search");
+    expect(activeTab("/backlog", { from: "search" })).toBe("backlog");
   });
 
   // nginx serves the app for any path, so an unknown one still needs a tab.

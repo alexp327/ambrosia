@@ -1,6 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router";
-import { toast } from "sonner";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { RecommenderPicker } from "../../components/RecommenderPicker";
@@ -11,7 +10,9 @@ import { releaseYear } from "../reviews/format";
 import { usePickerValues } from "../reviews/queries";
 import { WriteReview } from "../reviews/WriteReview";
 import { addedOn } from "./backlog";
-import { useBacklogEntry, useRemoveFromBacklog, useUpdateBacklogEntry } from "./queries";
+import { useBacklog, useBacklogEntry, useUpdateBacklogEntry } from "./queries";
+import { roll, rollParameter } from "./random";
+import { useTakeOffBacklog } from "./useTakeOffBacklog";
 
 /**
  * One Project in the Backlog, with what's known about it — who recommended it,
@@ -20,10 +21,13 @@ import { useBacklogEntry, useRemoveFromBacklog, useUpdateBacklogEntry } from "./
  * already written, or take it out of the Backlog.
  *
  * Addressed by its Project, so it keeps one address however often the Project
- * leaves the Backlog and comes back.
+ * leaves the Backlog and comes back. Reached through Random, its address also
+ * carries the Backlog query it was picked from, and it offers to roll again.
  */
 export function BacklogEntryDetail() {
   const { projectId = "" } = useParams();
+  const [searchParams] = useSearchParams();
+  const rolledFrom = searchParams.get(rollParameter);
   const [reviewing, setReviewing] = useState(false);
   const { data: entry, error } = useBacklogEntry(projectId);
 
@@ -86,6 +90,7 @@ export function BacklogEntryDetail() {
             </Link>
           </Button>
         )}
+        {rolledFrom !== null && <RollAgain projectId={project.id} query={rolledFrom} />}
         <Remove projectId={project.id} />
       </div>
     </article>
@@ -166,31 +171,45 @@ function Recommender({ entry }: { entry: BacklogEntry }) {
 }
 
 /**
- * Asked for in so many words, so nothing leaves the Backlog that the reviewer
- * didn't take out. The Project and any Review of it stay.
+ * Another pick from the Backlog query this entry was picked from, never this
+ * entry. Off once there's nothing else in it to pick.
  */
-function Remove({ projectId }: { projectId: string }) {
+function RollAgain({ projectId, query }: { projectId: string; query: string }) {
   const navigate = useNavigate();
-  const remove = useRemoveFromBacklog();
+  const { data: entries } = useBacklog(query);
+  const somewhereElse = entries?.some(({ project }) => project.id !== projectId) ?? false;
 
   return (
     <Button
       type="button"
       variant="outline"
-      disabled={remove.isPending}
+      disabled={!somewhereElse}
       onClick={() => {
-        remove
-          .mutateAsync(projectId)
-          .then(async () => {
-            await navigate("/backlog");
-            toast.success("Taken off the Backlog");
-          })
-          .catch((cause: unknown) =>
-            toast.error(cause instanceof Error ? cause.message : String(cause)),
-          );
+        const path = roll(entries, query, projectId);
+        if (path !== undefined) void navigate(path);
       }}
     >
-      {remove.isPending ? "Removing…" : "Remove from Backlog"}
+      Roll again
+    </Button>
+  );
+}
+
+/**
+ * Asked for in so many words, so nothing leaves the Backlog that the reviewer
+ * didn't take out. The Project and any Review of it stay.
+ */
+function Remove({ projectId }: { projectId: string }) {
+  const navigate = useNavigate();
+  const { takeOff, isPending } = useTakeOffBacklog();
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      disabled={isPending}
+      onClick={() => void takeOff(projectId, () => navigate("/backlog"))}
+    >
+      {isPending ? "Removing…" : "Remove from Backlog"}
     </Button>
   );
 }

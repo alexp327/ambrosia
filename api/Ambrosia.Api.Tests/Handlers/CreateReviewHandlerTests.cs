@@ -39,8 +39,7 @@ public sealed class CreateReviewHandlerTests
         "Highlights",
         "A friend",
         new DateOnly(2026, 3, 4),
-        OwnedPhysically: true,
-        NeedsReduxReview: false);
+        OwnedPhysically: true);
 
     private static (CreateReviewHandler Handler, FakeReviewRepository Reviews) Handler(
         ICoverArtSource? coverArt = null,
@@ -51,7 +50,8 @@ public sealed class CreateReviewHandlerTests
         var options = new AmbrosiaOptions { UserId = UserId };
 
         return (
-            new CreateReviewHandler(reviews, projects, coverArt ?? new FakeCoverArtSource(), options),
+            new CreateReviewHandler(
+                reviews, projects, new FakeBacklogRepository([]), coverArt ?? new FakeCoverArtSource(), options),
             reviews);
     }
 

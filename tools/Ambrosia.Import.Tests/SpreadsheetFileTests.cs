@@ -26,7 +26,6 @@ public sealed class SpreadsheetFileTests
         Assert.Equal("The one with the \"bassline\"", row.Highlights);
         Assert.Equal(new DateOnly(1994, 4, 15), row.DateReviewed);
         Assert.True(row.OwnedPhysically);
-        Assert.False(row.NeedsReduxReview);
         // Nothing matched it yet, so there is nothing to import it as.
         Assert.Null(row.MusicBrainzId);
         Assert.Null(row.Project);
@@ -90,7 +89,6 @@ public sealed class SpreadsheetFileTests
             Notes = "Multi\nline",
             DateReviewed = new DateOnly(2026, 1, 2),
             OwnedPhysically = true,
-            NeedsReduxReview = true,
         }.With(new Ambrosia.Api.Models.ProjectCandidate
         {
             MusicBrainzId = Guid.Parse("02a9a0f7-8945-436f-8eca-144f94de1518"),
@@ -113,6 +111,5 @@ public sealed class SpreadsheetFileTests
         Assert.Equal(matched.Project.Genres, read.Project.Genres);
         Assert.Equal("Multi\nline", read.Notes);
         Assert.True(read.OwnedPhysically);
-        Assert.True(read.NeedsReduxReview);
     }
 }

@@ -138,6 +138,30 @@ public sealed class ImportPassTests
         Assert.Equal(1, report.Failed);
     }
 
+    /// <summary>
+    /// Marking for redux is putting the Project in the Backlog now, and old
+    /// flags are not carried over, so a sheet's Redux Review column is read
+    /// past rather than posted.
+    /// </summary>
+    [Fact]
+    public async Task A_redux_review_flag_in_the_sheet_is_not_posted()
+    {
+        var api = Api(HttpStatusCode.Created);
+        var flagged = Assert.Single(SpreadsheetFile.Read(
+            """
+            artist,title,rating,date reviewed,redux review
+            Nas,Illmatic,9,2026-03-04,yes
+            """));
+        var matched = flagged.With(new ProjectCandidate { MusicBrainzId = Guid.NewGuid(), Artist = "Nas", Title = "Illmatic" });
+
+        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null)
+            .RunAsync([matched], CancellationToken.None);
+
+        Assert.Equal(1, report.Imported);
+        var body = Assert.Single(api.Bodies);
+        Assert.DoesNotContain("redux", body, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static StubApi Api(HttpStatusCode status) => new(status);
 
     private sealed class StubApi(HttpStatusCode status)
@@ -146,21 +170,25 @@ public sealed class ImportPassTests
 
         public HttpClient Client => new(_transport) { BaseAddress = new Uri("https://ambrosia.test/") };
 
-        public int Posts => _transport.Posts;
+        public int Posts => _transport.Bodies.Count;
+
+        public IReadOnlyList<string> Bodies => _transport.Bodies;
 
         private sealed class Transport(HttpStatusCode status) : HttpMessageHandler
         {
-            public int Posts { get; private set; }
+            public List<string> Bodies { get; } = [];
 
-            protected override Task<HttpResponseMessage> SendAsync(
+            protected override async Task<HttpResponseMessage> SendAsync(
                 HttpRequestMessage request,
                 CancellationToken cancellationToken)
             {
-                Posts++;
-                return Task.FromResult(new HttpResponseMessage(status)
+                Bodies.Add(request.Content is null
+                    ? string.Empty
+                    : await request.Content.ReadAsStringAsync(cancellationToken));
+                return new HttpResponseMessage(status)
                 {
                     Content = new StringContent("{}"),
-                });
+                };
             }
         }
     }

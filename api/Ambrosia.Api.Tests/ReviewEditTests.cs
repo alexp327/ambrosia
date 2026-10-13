@@ -27,7 +27,6 @@ public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
             recommender = "A colleague",
             dateReviewed = "2026-02-20",
             ownedPhysically = false,
-            needsReduxReview = true,
         });
 
         response.EnsureSuccessStatusCode();
@@ -39,7 +38,40 @@ public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
         Assert.Equal("A colleague", review.GetProperty("recommender").GetString());
         Assert.Equal("2026-02-20", review.GetProperty("dateReviewed").GetString());
         Assert.False(review.GetProperty("ownedPhysically").GetBoolean());
-        Assert.True(review.GetProperty("needsReduxReview").GetBoolean());
+    }
+
+    /// <summary>
+    /// The redux flag is gone: marking for redux is adding to the Backlog, so
+    /// an edit that still sends the flag marks nothing. ADR-0012.
+    /// </summary>
+    [Fact]
+    public async Task Ignore_the_old_redux_flag()
+    {
+        using var client = await ClientAsync();
+        var id = FixtureData.ReviewsFor(UserId)[0].Id;
+
+        var response = await client.PatchAsJsonAsync($"/api/reviews/{id}", new { needsReduxReview = true });
+
+        response.EnsureSuccessStatusCode();
+        var review = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(review.TryGetProperty("needsReduxReview", out _));
+        Assert.False(review.GetProperty("inBacklog").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Say_an_edited_review_is_still_in_the_backlog()
+    {
+        using var client = await ClientAsync();
+        var created = await (await client.PostAsJsonAsync("/api/reviews", NewReview.Of(FakeCatalog.Unreviewed)))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
+        (await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(FakeCatalog.Unreviewed)))
+            .EnsureSuccessStatusCode();
+
+        var response = await client.PatchAsJsonAsync(
+            $"/api/reviews/{created.GetProperty("id").GetGuid()}", new { rating = 9 });
+
+        response.EnsureSuccessStatusCode();
+        Assert.True((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("inBacklog").GetBoolean());
     }
 
     [Fact]

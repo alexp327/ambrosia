@@ -24,8 +24,23 @@ internal sealed class ReviewToRead : Specification<Review>
     }
 }
 
-public sealed class GetReviewHandler(IReviewRepository reviews, AmbrosiaOptions options)
-    : IHandler<GetReview, ReviewResponse>
+/// <summary>
+/// Whether the reviewer has the Project in their Backlog: what the screen
+/// offers to add or remove. ADR-0012.
+/// </summary>
+internal sealed class BacklogEntryOfRead : Specification<BacklogEntry>
+{
+    public BacklogEntryOfRead(Guid projectId, Guid userId)
+    {
+        Query.Where(e => e.UserId == userId && e.ProjectId == projectId);
+        Query.AsNoTracking();
+    }
+}
+
+public sealed class GetReviewHandler(
+    IReviewRepository reviews,
+    IBacklogRepository backlog,
+    AmbrosiaOptions options) : IHandler<GetReview, ReviewResponse>
 {
     public async Task<Result<ReviewResponse>> HandleAsync(
         GetReview request,
@@ -34,8 +49,14 @@ public sealed class GetReviewHandler(IReviewRepository reviews, AmbrosiaOptions 
         var review = await reviews.FirstOrDefaultAsync(
             new ReviewToRead(request.Id, options.UserId), cancellationToken);
 
-        return review is null
-            ? ReviewErrors.NotFound
-            : ReviewResponse.From(review);
+        if (review is null)
+        {
+            return ReviewErrors.NotFound;
+        }
+
+        var inBacklog = await backlog.AnyAsync(
+            new BacklogEntryOfRead(review.ProjectId, options.UserId), cancellationToken);
+
+        return ReviewResponse.From(review, inBacklog);
     }
 }

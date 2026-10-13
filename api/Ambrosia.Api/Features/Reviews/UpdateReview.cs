@@ -18,8 +18,7 @@ public sealed record UpdateReview(
     string? Highlights,
     string? Recommender,
     DateOnly? DateReviewed,
-    bool? OwnedPhysically,
-    bool? NeedsReduxReview) : ICommand<ReviewResponse>;
+    bool? OwnedPhysically) : ICommand<ReviewResponse>;
 
 /// <summary>
 /// The body as it arrives. The Review's id is in the route, so binding it here
@@ -31,11 +30,10 @@ public sealed record UpdateReviewRequest(
     string? Highlights,
     string? Recommender,
     DateOnly? DateReviewed,
-    bool? OwnedPhysically,
-    bool? NeedsReduxReview)
+    bool? OwnedPhysically)
 {
     public UpdateReview For(Guid id) => new(
-        id, Rating, Notes, Highlights, Recommender, DateReviewed, OwnedPhysically, NeedsReduxReview);
+        id, Rating, Notes, Highlights, Recommender, DateReviewed, OwnedPhysically);
 }
 
 public sealed class UpdateReviewValidator : AbstractValidator<UpdateReview>
@@ -58,8 +56,23 @@ internal sealed class ReviewToRevise : Specification<Review>
     }
 }
 
-public sealed class UpdateReviewHandler(IReviewRepository reviews, AmbrosiaOptions options)
-    : IHandler<UpdateReview, ReviewResponse>
+/// <summary>
+/// Whether the revised Review's Project is in the reviewer's Backlog. Revising
+/// a Review never takes it out. ADR-0012.
+/// </summary>
+internal sealed class BacklogEntryOfRevised : Specification<BacklogEntry>
+{
+    public BacklogEntryOfRevised(Guid projectId, Guid userId)
+    {
+        Query.Where(e => e.UserId == userId && e.ProjectId == projectId);
+        Query.AsNoTracking();
+    }
+}
+
+public sealed class UpdateReviewHandler(
+    IReviewRepository reviews,
+    IBacklogRepository backlog,
+    AmbrosiaOptions options) : IHandler<UpdateReview, ReviewResponse>
 {
     public async Task<Result<ReviewResponse>> HandleAsync(
         UpdateReview request,
@@ -81,8 +94,7 @@ public sealed class UpdateReviewHandler(IReviewRepository reviews, AmbrosiaOptio
             request.Highlights,
             request.Recommender,
             request.DateReviewed,
-            request.OwnedPhysically,
-            request.NeedsReduxReview);
+            request.OwnedPhysically);
 
         if (!revised.IsSuccess)
         {
@@ -91,6 +103,9 @@ public sealed class UpdateReviewHandler(IReviewRepository reviews, AmbrosiaOptio
 
         await reviews.UpdateAsync(review, cancellationToken);
 
-        return ReviewResponse.From(review);
+        var inBacklog = await backlog.AnyAsync(
+            new BacklogEntryOfRevised(review.ProjectId, options.UserId), cancellationToken);
+
+        return ReviewResponse.From(review, inBacklog);
     }
 }

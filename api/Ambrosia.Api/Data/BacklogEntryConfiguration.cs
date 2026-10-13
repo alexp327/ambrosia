@@ -17,7 +17,7 @@ public sealed class BacklogEntryConfiguration : IEntityTypeConfiguration<Backlog
         entity.Property(e => e.Recommender).HasColumnName("recommender").HasMaxLength(200);
 
         entity.HasOne(e => e.Project)
-            .WithMany()
+            .WithMany(p => p.BacklogEntries)
             .HasForeignKey(e => e.ProjectId)
             // Leaving the Backlog leaves the Project: it is kept and reused if
             // the Project is added again. ADR-0012.
