@@ -14,8 +14,12 @@ namespace Ambrosia.Api.Features.Backlog;
 ///
 /// No date: when it was added is the server's to say. No user identifier:
 /// identity is configuration, read in the handler.
+///
+/// Priority is optional and not priority when left out: a Project is added
+/// as a fresh decision.
 /// </summary>
-public sealed record AddToBacklog(PickedCandidate Project, string? Recommender) : ICommand<BacklogEntryResponse>;
+public sealed record AddToBacklog(PickedCandidate Project, string? Recommender, bool Priority = false)
+    : ICommand<BacklogEntryResponse>;
 
 /// <summary>
 /// Shape only. Whether the Project is already in the Backlog needs the
@@ -109,6 +113,7 @@ public sealed class AddToBacklogHandler(
             project,
             time.GetUtcNow(),
             request.Recommender,
+            request.Priority,
             projectIsNew: stored is null);
 
         // The single write this command performs, inserting the Project with it

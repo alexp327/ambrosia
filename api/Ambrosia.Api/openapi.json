@@ -355,6 +355,14 @@
             }
           },
           {
+            "name": "priority",
+            "in": "query",
+            "description": "yes or no: whether the entry is a priority.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "q",
             "in": "query",
             "description": "Free text found in the artist, title or recommender, ignoring case.",
@@ -365,7 +373,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "One key, added, artist, title, type, released, genre or recommender, ascending; a leading - means descending. Defaults to added.",
+            "description": "One key, priority, added, artist, title, type, released, genre or recommender, ascending; a leading - means descending. Yes is higher than no. Defaults to -priority.",
             "schema": {
               "type": "string"
             }
@@ -526,6 +534,10 @@
               "null",
               "string"
             ]
+          },
+          "priority": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -535,6 +547,7 @@
           "project",
           "dateAdded",
           "recommender",
+          "priority",
           "review"
         ],
         "type": "object",
@@ -552,6 +565,9 @@
           },
           "recommender": {
             "type": "string"
+          },
+          "priority": {
+            "type": "boolean"
           },
           "review": {
             "oneOf": [
@@ -899,13 +915,19 @@
         }
       },
       "UpdateBacklogEntryRequest": {
-        "required": [
-          "recommender"
-        ],
         "type": "object",
         "properties": {
           "recommender": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priority": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },

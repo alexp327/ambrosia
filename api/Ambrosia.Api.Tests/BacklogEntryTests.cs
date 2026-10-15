@@ -168,6 +168,103 @@ public sealed class BacklogEntryTests(PostgresFixture postgres) : IDisposable
             .GetProperty("recommender").GetString());
     }
 
+    [Fact]
+    public async Task An_entry_is_not_priority_unless_added_as_one()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+
+        var plain = await (await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh)))
+            .Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.False(plain.GetProperty("priority").GetBoolean());
+        var projectId = plain.GetProperty("project").GetProperty("id").GetGuid();
+        Assert.False(
+            (await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}")).GetProperty("priority").GetBoolean());
+    }
+
+    [Fact]
+    public async Task An_entry_is_added_as_priority()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+
+        var added = await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh, priority: true));
+
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        var body = await added.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("priority").GetBoolean());
+        var projectId = body.GetProperty("project").GetProperty("id").GetGuid();
+        var entry = await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}");
+        Assert.True(entry.GetProperty("priority").GetBoolean());
+        Assert.True(Assert.Single((await client.GetFromJsonAsync<JsonElement[]>("/api/backlog"))!)
+            .GetProperty("priority").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Priority_is_set_and_unset()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+        var projectId = await AddAsync(client, Fresh, "A friend");
+
+        var marked = await client.PatchAsJsonAsync($"/api/backlog/{projectId}", new { priority = true });
+
+        Assert.Equal(HttpStatusCode.OK, marked.StatusCode);
+        Assert.True((await marked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("priority").GetBoolean());
+        var entry = await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}");
+        Assert.True(entry.GetProperty("priority").GetBoolean());
+        // Left out, so left alone.
+        Assert.Equal("A friend", entry.GetProperty("recommender").GetString());
+
+        (await client.PatchAsJsonAsync($"/api/backlog/{projectId}", new { priority = false })).EnsureSuccessStatusCode();
+
+        Assert.False(
+            (await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}")).GetProperty("priority").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Editing_the_recommender_leaves_priority_alone()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+        var added = await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh, priority: true));
+        var projectId = await ProjectIdOf(added);
+
+        (await client.PatchAsJsonAsync($"/api/backlog/{projectId}", new { recommender = "My sister" }))
+            .EnsureSuccessStatusCode();
+
+        Assert.True(
+            (await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}")).GetProperty("priority").GetBoolean());
+    }
+
+    [Fact]
+    public async Task An_edit_with_nothing_in_it_is_rejected()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+        var projectId = await AddAsync(client, Fresh);
+
+        var edited = await client.PatchAsJsonAsync($"/api/backlog/{projectId}", new { });
+
+        Assert.Equal(HttpStatusCode.BadRequest, edited.StatusCode);
+    }
+
+    /// <summary>A fresh entry is a fresh decision.</summary>
+    [Fact]
+    public async Task Removing_and_adding_again_resets_priority()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+        var projectId = await ProjectIdOf(
+            await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh, priority: true)));
+        (await client.DeleteAsync($"/api/backlog/{projectId}")).EnsureSuccessStatusCode();
+
+        var again = await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh));
+
+        Assert.False((await again.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("priority").GetBoolean());
+    }
+
     /// <summary>Clearing the Backlog never touches a judgment. ADR-0012.</summary>
     [Fact]
     public async Task Removing_an_entry_keeps_the_project_and_the_review()

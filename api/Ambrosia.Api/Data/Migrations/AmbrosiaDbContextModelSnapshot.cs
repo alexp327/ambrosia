@@ -33,6 +33,10 @@ namespace Ambrosia.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_added");
 
+                    b.Property<bool>("Priority")
+                        .HasColumnType("boolean")
+                        .HasColumnName("priority");
+
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid")
                         .HasColumnName("project_id");

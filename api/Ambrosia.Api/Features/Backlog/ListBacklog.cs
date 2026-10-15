@@ -11,8 +11,8 @@ namespace Ambrosia.Api.Features.Backlog;
 /// The configured user's Backlog, narrowed, searched and ordered by whatever
 /// the query string asks for, in the database (ADR-0011). Unpaged: one
 /// person's Backlog is a screenful or two, not a dataset. With no parameters
-/// it is every entry, the longest-waiting first, which is what the footer and
-/// Search rely on.
+/// it is every entry, priority first and the longest-waiting first within
+/// each; the footer and Search use it, and neither depends on its order.
 ///
 /// The parameters arrive raw, exactly as the query string had them, and mean
 /// whatever <see cref="BacklogList.Vocabulary"/> says they mean.
@@ -79,6 +79,10 @@ internal static class BacklogList
                 "reviewed",
                 e => e.Project.Reviews.Any(r => r.UserId == e.UserId),
                 "yes or no: whether the reviewer has a Review of the Project, so a Redux Review or a first listen."),
+            ListFilters.YesNo<BacklogEntry>(
+                "priority",
+                e => e.Priority,
+                "yes or no: whether the entry is a priority."),
 
             // What a reviewer remembers of an entry: who made it, what it is
             // called and who said to listen.
@@ -92,6 +96,14 @@ internal static class BacklogList
         // Reviews list's do.
         sorts:
         [
+            // The Backlog's own order: what the reviewer most wants to hear,
+            // the longest-waiting first, whichever end priority is put at. No
+            // other sort pins priority; this one is the only one that says so.
+            new ListSort<BacklogEntry>("priority", e => e.Priority)
+            {
+                Then = [(e => e.DateAdded, false), (e => e.Id, false)],
+            },
+
             // Two added in the same instant still come in the same order every
             // time; every other key falls back to the date added.
             new ListSort<BacklogEntry>("added", e => e.DateAdded) { Then = [(e => e.Id, false)] },
@@ -110,8 +122,9 @@ internal static class BacklogList
                 e => e.Project.Genres.Count == 0 ? string.Empty : e.Project.Genres[0].ToLower()),
             new ListSort<BacklogEntry>("recommender", e => e.Recommender.ToLower()),
         ],
-        defaultSort: "added",
-        tiebreak: (e => e.DateAdded, false));
+        defaultSort: "-priority",
+        tiebreak: (e => e.DateAdded, false),
+        sortNote: "Yes is higher than no.");
 }
 
 public sealed class ListBacklogValidator : AbstractValidator<ListBacklog>

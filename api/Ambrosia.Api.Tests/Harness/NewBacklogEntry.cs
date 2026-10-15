@@ -9,9 +9,9 @@ namespace Ambrosia.Api.Tests.Harness;
 /// </summary>
 public static class NewBacklogEntry
 {
-    public static object Of(ProjectCandidate candidate, string? recommender = null) => new
-    {
-        project = NewReview.Project(candidate),
-        recommender,
-    };
+    /// <remarks>Priority is left out unless given, as a client that never heard of it would.</remarks>
+    public static object Of(ProjectCandidate candidate, string? recommender = null, bool? priority = null) =>
+        priority is null
+            ? new { project = NewReview.Project(candidate), recommender }
+            : new { project = NewReview.Project(candidate), recommender, priority };
 }

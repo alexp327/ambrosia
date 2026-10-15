@@ -107,6 +107,8 @@ export interface components {
         AddToBacklog: {
             project: components["schemas"]["PickedCandidate"];
             recommender: null | string;
+            /** @default false */
+            priority: boolean;
         };
         BacklogEntryResponse: {
             /** Format: uuid */
@@ -115,6 +117,7 @@ export interface components {
             /** Format: date-time */
             dateAdded: string;
             recommender: string;
+            priority: boolean;
             review: null | components["schemas"]["BacklogReviewSummary"];
         };
         BacklogReviewSummary: {
@@ -194,7 +197,8 @@ export interface components {
             project: components["schemas"]["ProjectResponse"];
         };
         UpdateBacklogEntryRequest: {
-            recommender: string;
+            recommender?: null | string;
+            priority?: null | boolean;
         };
         UpdateReviewRequest: {
             /** Format: int32 */
@@ -409,9 +413,11 @@ export interface operations {
                 added?: string;
                 /** @description yes or no: whether the reviewer has a Review of the Project, so a Redux Review or a first listen. */
                 reviewed?: string;
+                /** @description yes or no: whether the entry is a priority. */
+                priority?: string;
                 /** @description Free text found in the artist, title or recommender, ignoring case. */
                 q?: string;
-                /** @description One key, added, artist, title, type, released, genre or recommender, ascending; a leading - means descending. Defaults to added. */
+                /** @description One key, priority, added, artist, title, type, released, genre or recommender, ascending; a leading - means descending. Yes is higher than no. Defaults to -priority. */
                 sort?: string;
             };
             header?: never;
