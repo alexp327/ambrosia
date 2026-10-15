@@ -1,6 +1,7 @@
 using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Models;
+using Ambrosia.Api.Validation;
 using Ardalis.Specification;
 using FluentValidation;
 
