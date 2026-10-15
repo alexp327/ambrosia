@@ -13,6 +13,12 @@ public interface IMatchableRow
     string Artist { get; }
 
     string Title { get; }
+
+    /// <summary>
+    /// What the import will refuse about this row whatever it matches, said at
+    /// match time while the sheet is still open to fix it. Null when nothing.
+    /// </summary>
+    string? Problem(DateOnly today);
 }
 
 /// <inheritdoc cref="IMatchableRow"/>

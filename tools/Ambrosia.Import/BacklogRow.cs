@@ -37,6 +37,25 @@ public sealed record BacklogRow : IMatchableRow<BacklogRow>
     /// <inheritdoc cref="SpreadsheetRow.Candidates"/>
     public string Candidates { get; init; } = string.Empty;
 
+    /// <summary>
+    /// Why the import will leave this row behind for its Date Recommended, or
+    /// null with the day (none for a blank) when it will take it. One answer
+    /// for both passes, so the first pass warns about exactly the rows the
+    /// second will skip. "The future" is judged in UTC, as the API judges it,
+    /// so a date it would refuse is reported here rather than failing there.
+    /// </summary>
+    public string? DateRecommendedProblem(DateOnly today, out DateOnly? date)
+    {
+        if (!BacklogFile.TryReadDateRecommended(DateRecommended, out date))
+        {
+            return $"date recommended '{DateRecommended}' is not M/d/yyyy or yyyy-mm-dd";
+        }
+
+        return date > today ? $"date recommended '{DateRecommended}' is in the future" : null;
+    }
+
+    public string? Problem(DateOnly today) => DateRecommendedProblem(today, out _);
+
     public BacklogRow Matched(ProjectCandidate candidate) => this.With(candidate);
 
     public BacklogRow Unmatched(string candidates) => this with { Candidates = candidates };

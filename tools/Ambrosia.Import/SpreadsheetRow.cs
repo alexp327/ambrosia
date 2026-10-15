@@ -57,6 +57,12 @@ public sealed record SpreadsheetRow : IMatchableRow<SpreadsheetRow>
     /// </summary>
     public string Candidates { get; init; } = string.Empty;
 
+    /// <summary>
+    /// Nothing to warn about at match time: an undated row is already
+    /// reported when the sheet is read, and skipped at import.
+    /// </summary>
+    public string? Problem(DateOnly today) => null;
+
     public SpreadsheetRow Matched(ProjectCandidate candidate) => this.With(candidate);
 
     public SpreadsheetRow Unmatched(string candidates) => this with { Candidates = candidates };

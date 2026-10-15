@@ -10,7 +10,7 @@ namespace Ambrosia.Import;
 /// point of running it early is to learn the real match rate while the plan is
 /// still cheap to change.
 /// </summary>
-public sealed class MatchPass(IProjectCatalog catalog, TextWriter log)
+public sealed class MatchPass(IProjectCatalog catalog, TextWriter log, TimeProvider time)
 {
     public async Task<MatchReport<TRow>> RunAsync<TRow>(
         IReadOnlyList<TRow> rows,
@@ -19,9 +19,18 @@ public sealed class MatchPass(IProjectCatalog catalog, TextWriter log)
     {
         var matched = new List<TRow>();
         var unmatched = new List<TRow>();
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 
         foreach (var (row, number) in rows.Select((row, index) => (row, index + 1)))
         {
+            // A warning, not a verdict: the row is still matched and written
+            // out, and the import is what leaves it behind if nobody fixes it.
+            if (row.Problem(today) is { } problem)
+            {
+                await log.WriteLineAsync(
+                    $"{number,4}. {row.Artist} — {row.Title}: warning, {problem}; the import will skip it unless it is fixed.");
+            }
+
             var found = await catalog.SearchAsync($"{row.Artist} {row.Title}", cancellationToken);
 
             if (!found.IsSuccess)

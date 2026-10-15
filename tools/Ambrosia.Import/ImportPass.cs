@@ -19,10 +19,8 @@ namespace Ambrosia.Import;
 /// failure. A partial run is therefore resumable with no deduplication logic.
 /// The same holds for the Backlog: a Project is in it at most once.
 /// </summary>
-public sealed class ImportPass(HttpClient api, IProjectCatalog catalog, TextWriter log, TimeProvider? time = null)
+public sealed class ImportPass(HttpClient api, IProjectCatalog catalog, TextWriter log, TimeProvider time)
 {
-    private readonly TimeProvider _time = time ?? TimeProvider.System;
-
     public async Task<ImportReport> RunAsync(
         IReadOnlyList<SpreadsheetRow> rows,
         CancellationToken cancellationToken)
@@ -71,26 +69,16 @@ public sealed class ImportPass(HttpClient api, IProjectCatalog catalog, TextWrit
         CancellationToken cancellationToken)
     {
         var report = new ImportReport();
-        // UTC, as the API judges "the future": a date the API would refuse is
-        // reported here rather than counted as a failure there.
-        var today = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 
         foreach (var (row, number) in rows.Select((row, index) => (row, index + 1)))
         {
             var label = $"{number,4}. {row.Artist} — {row.Title}";
 
-            if (!BacklogFile.TryReadDateRecommended(row.DateRecommended, out var dateRecommended))
+            if (row.DateRecommendedProblem(today, out var dateRecommended) is { } problem)
             {
                 report.Skipped++;
-                await log.WriteLineAsync(
-                    $"{label}: skipped, date recommended '{row.DateRecommended}' is not M/d/yyyy or yyyy-mm-dd.");
-                continue;
-            }
-
-            if (dateRecommended > today)
-            {
-                report.Skipped++;
-                await log.WriteLineAsync($"{label}: skipped, date recommended '{row.DateRecommended}' is in the future.");
+                await log.WriteLineAsync($"{label}: skipped, {problem}.");
                 continue;
             }
 

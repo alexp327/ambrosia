@@ -30,7 +30,7 @@ public sealed class ImportPassTests
     {
         var api = Api(HttpStatusCode.Created);
 
-        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null)
+        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null, TimeProvider.System)
             .RunAsync([Matched("Illmatic"), Matched("It Was Written")], CancellationToken.None);
 
         Assert.Equal(2, report.Imported);
@@ -48,7 +48,7 @@ public sealed class ImportPassTests
     {
         var api = Api(HttpStatusCode.Conflict);
 
-        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null)
+        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null, TimeProvider.System)
             .RunAsync([Matched("Illmatic")], CancellationToken.None);
 
         Assert.Equal(1, report.AlreadyPresent);
@@ -61,7 +61,7 @@ public sealed class ImportPassTests
     {
         var api = Api(HttpStatusCode.Created);
 
-        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null)
+        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null, TimeProvider.System)
             .RunAsync(
                 [new SpreadsheetRow { Artist = "Nas", Title = "Illmatic", DateReviewed = Reviewed }],
                 CancellationToken.None);
@@ -80,7 +80,7 @@ public sealed class ImportPassTests
         var api = Api(HttpStatusCode.Created);
         var rescued = Guid.NewGuid();
 
-        var report = await new ImportPass(api.Client, new StubCatalog(rescued), TextWriter.Null)
+        var report = await new ImportPass(api.Client, new StubCatalog(rescued), TextWriter.Null, TimeProvider.System)
             .RunAsync(
                 [new SpreadsheetRow
                 {
@@ -96,7 +96,7 @@ public sealed class ImportPassTests
     {
         var api = Api(HttpStatusCode.Created);
 
-        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null)
+        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null, TimeProvider.System)
             .RunAsync(
                 [new SpreadsheetRow
                 {
@@ -120,7 +120,7 @@ public sealed class ImportPassTests
     {
         var api = Api(HttpStatusCode.Created);
 
-        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null)
+        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null, TimeProvider.System)
             .RunAsync([Matched("Illmatic") with { DateReviewed = null }], CancellationToken.None);
 
         Assert.Equal(1, report.Skipped);
@@ -132,7 +132,7 @@ public sealed class ImportPassTests
     {
         var api = Api(HttpStatusCode.BadRequest);
 
-        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null)
+        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null, TimeProvider.System)
             .RunAsync([Matched("Illmatic")], CancellationToken.None);
 
         Assert.Equal(1, report.Failed);
@@ -154,7 +154,7 @@ public sealed class ImportPassTests
             """));
         var matched = flagged.With(new ProjectCandidate { MusicBrainzId = Guid.NewGuid(), Artist = "Nas", Title = "Illmatic" });
 
-        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null)
+        var report = await new ImportPass(api.Client, new StubCatalog(), TextWriter.Null, TimeProvider.System)
             .RunAsync([matched], CancellationToken.None);
 
         Assert.Equal(1, report.Imported);

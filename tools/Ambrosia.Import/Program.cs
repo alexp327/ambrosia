@@ -54,12 +54,14 @@ switch (arguments.Command)
         }
 
         var spreadsheet = await File.ReadAllTextAsync(arguments.Spreadsheet!, cancellation.Token);
-        var pass = new MatchPass(catalog, Console.Out);
+        var pass = new MatchPass(catalog, Console.Out, TimeProvider.System);
 
         // The two kinds share the pass and the rule; only the row and its file differ.
-        var (matched, unmatched) = arguments.Kind == "backlog"
-            ? await Match(pass, BacklogFile.Read(spreadsheet), BacklogFile.Write, arguments, cancellation.Token)
-            : await Match(pass, SpreadsheetFile.Read(spreadsheet), SpreadsheetFile.Write, arguments, cancellation.Token);
+        var (matched, unmatched) = arguments.Kind switch
+        {
+            Kind.Backlog => await Match(pass, BacklogFile.Read(spreadsheet), BacklogFile.Write, arguments, cancellation.Token),
+            _ => await Match(pass, SpreadsheetFile.Read(spreadsheet), SpreadsheetFile.Write, arguments, cancellation.Token),
+        };
 
         Console.WriteLine();
         Console.WriteLine($"{matched} matched → {arguments.Matched}");
@@ -72,11 +74,13 @@ switch (arguments.Command)
     case "import":
     {
         using var api = ApiClient(arguments);
-        var pass = new ImportPass(api, catalog, Console.Out);
+        var pass = new ImportPass(api, catalog, Console.Out, TimeProvider.System);
 
-        var report = arguments.Kind == "backlog"
-            ? await pass.RunAsync(await Read(BacklogFile.Read, arguments, cancellation.Token), cancellation.Token)
-            : await pass.RunAsync(await Read(SpreadsheetFile.Read, arguments, cancellation.Token), cancellation.Token);
+        var report = arguments.Kind switch
+        {
+            Kind.Backlog => await pass.RunAsync(await Read(BacklogFile.Read, arguments, cancellation.Token), cancellation.Token),
+            _ => await pass.RunAsync(await Read(SpreadsheetFile.Read, arguments, cancellation.Token), cancellation.Token),
+        };
 
         Console.WriteLine();
         Console.WriteLine(report);
@@ -96,7 +100,7 @@ static async Task<(int Matched, int Unmatched)> Match<TRow>(
     CancellationToken cancellationToken)
     where TRow : IMatchableRow<TRow>
 {
-    Console.WriteLine($"Matching {rows.Count} {arguments.Kind} rows against the catalogue. This is paced at "
+    Console.WriteLine($"Matching {rows.Count} {arguments.KindName} rows against the catalogue. This is paced at "
         + "one request per second, so it takes about as many seconds as there are rows.");
 
     var report = await pass.RunAsync(rows, cancellationToken);
@@ -122,7 +126,7 @@ static async Task<IReadOnlyList<TRow>> Read<TRow>(
         }
     }
 
-    Console.WriteLine($"Importing {rows.Count} {arguments.Kind} rows into {arguments.Api}.");
+    Console.WriteLine($"Importing {rows.Count} {arguments.KindName} rows into {arguments.Api}.");
     return rows;
 }
 
@@ -179,8 +183,18 @@ internal sealed record Arguments
 
     public required string Command { get; init; }
 
-    /// <summary>"reviews" or "backlog". Reviews by default, as before backlog mode existed.</summary>
-    public string Kind { get; init; } = "reviews";
+    /// <summary>Reviews by default, as before backlog mode existed.</summary>
+    public Kind Kind { get; init; } = Kind.Reviews;
+
+    /// <summary>The kind as it is typed on the command line, and said back.</summary>
+    public string KindName => Names.Single(name => name.Value == Kind).Key;
+
+    /// <summary>The one place a typed kind and a <see cref="Import.Kind"/> are matched up.</summary>
+    private static readonly Dictionary<string, Kind> Names = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["reviews"] = Kind.Reviews,
+        ["backlog"] = Kind.Backlog,
+    };
 
     public string? Spreadsheet { get; init; }
 
@@ -206,21 +220,21 @@ internal sealed record Arguments
             values[args[index].TrimStart('-')] = args[index + 1];
         }
 
+        if (!Names.TryGetValue(Value(values, "kind") ?? "reviews", out var kind))
+        {
+            return null;
+        }
+
         var parsed = new Arguments
         {
             Command = args[0],
-            Kind = (Value(values, "kind") ?? "reviews").ToLowerInvariant(),
+            Kind = kind,
             Spreadsheet = Value(values, "spreadsheet"),
             Matched = Value(values, "matched") ?? "matched.csv",
             Unmatched = Value(values, "unmatched") ?? "unmatched.csv",
             Api = Value(values, "api"),
             Credentials = Value(values, "credentials"),
         };
-
-        if (parsed.Kind is not ("reviews" or "backlog"))
-        {
-            return null;
-        }
 
         return parsed.Command switch
         {
@@ -232,4 +246,14 @@ internal sealed record Arguments
 
     private static string? Value(Dictionary<string, string> values, string name) =>
         values.TryGetValue(name, out var value) ? value : null;
+}
+
+/// <summary>Which sheet is read, and what each row becomes.</summary>
+internal enum Kind
+{
+    /// <summary>The reviews sheet; each row a Review.</summary>
+    Reviews,
+
+    /// <summary>The "Need to Listen to" sheet; each row a Backlog Entry.</summary>
+    Backlog,
 }

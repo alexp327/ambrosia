@@ -93,7 +93,7 @@ loosely as above:
 | `artist`, `title` | What to match. All the rule ever sees. |
 | `recommender` | Imported verbatim, "new release" and all. |
 | `priority` | `High` (any case) is Priority; anything else, blank included, is not. |
-| `date recommended` | `M/d/yyyy` (the sheet's format) or `yyyy-mm-dd`, never day-first: `3/1/2026` is the first of March. Blank means none. A date no format explains, or one in the future, is reported and the row is skipped. |
+| `date recommended` | `M/d/yyyy` (the sheet's format) or `yyyy-mm-dd`, never day-first: `3/1/2026` is the first of March. Blank means none. A date no format explains, or one in the future, is warned about by `match` (so it can be fixed in the file) and skipped by `import`. |
 
 `type`, `genre`, `year` and `date released` are ignored: what a Project is
 comes from the catalogue. The written files carry `artist`, `title`,

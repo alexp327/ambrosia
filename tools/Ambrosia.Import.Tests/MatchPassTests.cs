@@ -73,7 +73,7 @@ public sealed class MatchPassTests
     [Fact]
     public async Task A_row_the_catalogue_could_not_answer_is_reported_rather_than_dropped()
     {
-        var report = await new MatchPass(new FailingCatalog(), TextWriter.Null)
+        var report = await new MatchPass(new FailingCatalog(), TextWriter.Null, Today)
             .RunAsync([Illmatic], CancellationToken.None);
 
         Assert.Empty(report.Matched);
@@ -106,8 +106,43 @@ public sealed class MatchPassTests
         Assert.Contains(candidate.MusicBrainzId.ToString(), unmatched.Candidates);
     }
 
+    /// <summary>
+    /// A Date Recommended the import will refuse is said at match time, while
+    /// the sheet is still open to fix it, not only when the import skips the
+    /// row. It is a warning: the row still lands in its file, and the import
+    /// still leaves it behind if nobody fixes it.
+    /// </summary>
+    [Theory]
+    [InlineData("last spring")]
+    [InlineData("10/16/2026")]
+    public async Task A_backlog_row_with_an_unreadable_or_future_date_recommended_is_warned_about(string typed)
+    {
+        var log = new StringWriter();
+        BacklogRow row = new() { Artist = "Nas", Title = "Illmatic", DateRecommended = typed };
+
+        var report = await new MatchPass(new StubCatalog([Candidate("Nas", 100)]), log, Today)
+            .RunAsync([row], CancellationToken.None);
+
+        Assert.Equal(typed, Assert.Single(report.Matched).DateRecommended);
+        Assert.Contains($"date recommended '{typed}'", log.ToString());
+    }
+
+    [Fact]
+    public async Task A_backlog_row_dated_today_is_not_warned_about()
+    {
+        var log = new StringWriter();
+        BacklogRow row = new() { Artist = "Nas", Title = "Illmatic", DateRecommended = "10/15/2026" };
+
+        await new MatchPass(new StubCatalog([Candidate("Nas", 100)]), log, Today)
+            .RunAsync([row], CancellationToken.None);
+
+        Assert.Empty(log.ToString());
+    }
+
+    private static readonly FixedTime Today = new(new DateTimeOffset(2026, 10, 15, 12, 0, 0, TimeSpan.Zero));
+
     private static MatchPass Pass(params ProjectCandidate[] candidates) =>
-        new(new StubCatalog(candidates), TextWriter.Null);
+        new(new StubCatalog(candidates), TextWriter.Null, Today);
 
     private sealed class StubCatalog(ProjectCandidate[] candidates) : IProjectCatalog
     {

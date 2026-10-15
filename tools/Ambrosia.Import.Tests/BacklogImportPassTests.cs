@@ -162,11 +162,6 @@ public sealed class BacklogImportPassTests
     }
 
     /// <summary>The fifteenth of October 2026, whenever the tests run.</summary>
-    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
-
     private sealed class StubCatalog(params Guid[] known) : IProjectCatalog
     {
         public Task<Result<IReadOnlyList<ProjectCandidate>>> SearchAsync(
