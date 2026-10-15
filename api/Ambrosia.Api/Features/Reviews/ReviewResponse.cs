@@ -20,6 +20,7 @@ public sealed record ReviewResponse(
     string Recommender,
     DateOnly DateReviewed,
     bool OwnedPhysically,
+    DateOnly? DateRecommended,
     bool InBacklog,
     ProjectResponse Project)
 {
@@ -36,6 +37,7 @@ public sealed record ReviewResponse(
         review.Recommender,
         review.DateReviewed,
         review.OwnedPhysically,
+        review.DateRecommended,
         inBacklog,
         ProjectResponse.From(project));
 

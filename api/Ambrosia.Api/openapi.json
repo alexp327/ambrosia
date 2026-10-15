@@ -102,6 +102,14 @@
             }
           },
           {
+            "name": "recommended",
+            "in": "query",
+            "description": "A range of days recommended, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. A Review with none is in no range.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "ownedPhysically",
             "in": "query",
             "description": "yes or no: whether the Project is owned in any physical format.",
@@ -120,7 +128,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "One key, reviewed, rating, artist, recommender, type, title, released, ownedPhysically or inBacklog, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed.",
+            "description": "One key, reviewed, rating, artist, recommender, recommended, type, title, released, ownedPhysically or inBacklog, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed.",
             "schema": {
               "type": "string"
             }
@@ -668,6 +676,12 @@
           },
           "ownedPhysically": {
             "type": "boolean"
+          },
+          "dateRecommended": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -899,6 +913,7 @@
           "recommender",
           "dateReviewed",
           "ownedPhysically",
+          "dateRecommended",
           "inBacklog",
           "project"
         ],
@@ -927,6 +942,13 @@
           },
           "ownedPhysically": {
             "type": "boolean"
+          },
+          "dateRecommended": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           },
           "inBacklog": {
             "type": "boolean"
@@ -1008,6 +1030,12 @@
             "type": [
               "null",
               "boolean"
+            ]
+          },
+          "dateRecommended": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }

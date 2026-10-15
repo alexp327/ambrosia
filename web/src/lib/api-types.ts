@@ -141,6 +141,7 @@ export interface components {
             /** Format: date */
             dateReviewed: string;
             ownedPhysically: boolean;
+            dateRecommended?: null | string;
         };
         PickedCandidate: {
             /** Format: uuid */
@@ -196,6 +197,8 @@ export interface components {
             /** Format: date */
             dateReviewed: string;
             ownedPhysically: boolean;
+            /** Format: date */
+            dateRecommended: null | string;
             inBacklog: boolean;
             project: components["schemas"]["ProjectResponse"];
         };
@@ -213,6 +216,7 @@ export interface components {
             /** Format: date */
             dateReviewed: null | string;
             ownedPhysically: null | boolean;
+            dateRecommended?: null | string;
         };
     };
     responses: never;
@@ -262,11 +266,13 @@ export interface operations {
                 released?: string;
                 /** @description A range of dates reviewed, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. */
                 reviewed?: string;
+                /** @description A range of days recommended, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. A Review with none is in no range. */
+                recommended?: string;
                 /** @description yes or no: whether the Project is owned in any physical format. */
                 ownedPhysically?: string;
                 /** @description yes or no: whether the reviewer has the Project in their Backlog, marked for a Redux Review. */
                 inBacklog?: string;
-                /** @description One key, reviewed, rating, artist, recommender, type, title, released, ownedPhysically or inBacklog, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed. */
+                /** @description One key, reviewed, rating, artist, recommender, recommended, type, title, released, ownedPhysically or inBacklog, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed. */
                 sort?: string;
             };
             header?: never;

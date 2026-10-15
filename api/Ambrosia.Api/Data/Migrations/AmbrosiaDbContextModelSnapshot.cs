@@ -126,6 +126,10 @@ namespace Ambrosia.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateOnly?>("DateRecommended")
+                        .HasColumnType("date")
+                        .HasColumnName("date_recommended");
+
                     b.Property<DateOnly>("DateReviewed")
                         .HasColumnType("date")
                         .HasColumnName("date_reviewed");

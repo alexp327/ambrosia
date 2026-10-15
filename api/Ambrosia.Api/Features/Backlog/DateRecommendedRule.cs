@@ -9,6 +9,10 @@ namespace Ambrosia.Api.Features.Backlog;
 /// by the field, not a body that fails to bind, and so that an edit can clear
 /// it with an empty string the way it clears a Recommender.
 ///
+/// Reviews take a Date Recommended under the same rule, and use this one, as
+/// they use the Projects feature's picked candidate: a second copy would be a
+/// second place for the two to drift apart.
+///
 /// "Not in the future" is checked here rather than in the entity: it needs a
 /// clock, and the day is the server's, in UTC, as every other day it reads is.
 /// </summary>

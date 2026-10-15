@@ -17,7 +17,8 @@ public sealed class Review
 {
     /// <summary>
     /// EF materialises through this and writes the private setters directly.
-    /// Everything else goes through <see cref="Create"/> and <see cref="Revise"/>.
+    /// Everything else goes through <see cref="Create"/>, <see cref="Revise"/>
+    /// and <see cref="ReviseDateRecommended"/>.
     /// </summary>
     private Review()
     {
@@ -57,6 +58,14 @@ public sealed class Review
 
     public DateOnly DateReviewed { get; private set; }
 
+    /// <summary>
+    /// The day the Recommender suggested the Project, when the reviewer knows
+    /// it. A day, not an instant, and separate from <see cref="DateReviewed"/>.
+    /// Carried from the Backlog only into a first Review, by the form that
+    /// writes it: a Review never reads the Backlog itself. ADR-0012.
+    /// </summary>
+    public DateOnly? DateRecommended { get; private set; }
+
     public bool OwnedPhysically { get; private set; }
 
     public static Result<Review> Create(
@@ -68,7 +77,8 @@ public sealed class Review
         string? highlights,
         string? recommender,
         DateOnly dateReviewed,
-        bool ownedPhysically)
+        bool ownedPhysically,
+        DateOnly? dateRecommended)
     {
         if (RatingOutOfRange(rating) is { } error)
         {
@@ -86,6 +96,7 @@ public sealed class Review
             Recommender = recommender ?? string.Empty,
             DateReviewed = dateReviewed,
             OwnedPhysically = ownedPhysically,
+            DateRecommended = dateRecommended,
         };
     }
 
@@ -108,11 +119,12 @@ public sealed class Review
         string? recommender,
         DateOnly dateReviewed,
         bool ownedPhysically,
+        DateOnly? dateRecommended,
         bool projectIsNew)
     {
         var review = Create(
             id, userId, project.Id, rating, notes, highlights, recommender,
-            dateReviewed, ownedPhysically);
+            dateReviewed, ownedPhysically, dateRecommended);
 
         if (review.IsSuccess && projectIsNew)
         {
@@ -149,6 +161,12 @@ public sealed class Review
 
         return this;
     }
+
+    /// <summary>
+    /// Apart from <see cref="Revise"/>, because none is a value it can be set
+    /// to, and there a null means "left alone".
+    /// </summary>
+    public void ReviseDateRecommended(DateOnly? dateRecommended) => DateRecommended = dateRecommended;
 
     /// <summary>
     /// 1–10 inclusive, so ratings stay comparable. The database carries the

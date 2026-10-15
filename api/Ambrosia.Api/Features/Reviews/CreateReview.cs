@@ -1,5 +1,6 @@
 using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Configuration;
+using Ambrosia.Api.Features.Backlog;
 using Ambrosia.Api.Features.Projects;
 using Ambrosia.Api.Models;
 using Ardalis.Specification;
@@ -14,6 +15,10 @@ namespace Ambrosia.Api.Features.Reviews;
 /// catalogue outage. ADR-0002.
 ///
 /// No user identifier: identity is configuration, read in the handler.
+///
+/// Date Recommended is optional, as YYYY-MM-DD, and none when left out or
+/// empty. A first Review of a backlogged Project arrives with the entry's
+/// because the form carried it, not because this reads the Backlog.
 /// </summary>
 public sealed record CreateReview(
     PickedCandidate Project,
@@ -22,7 +27,8 @@ public sealed record CreateReview(
     string? Highlights,
     string? Recommender,
     DateOnly DateReviewed,
-    bool OwnedPhysically) : ICommand<ReviewResponse>;
+    bool OwnedPhysically,
+    string? DateRecommended = null) : ICommand<ReviewResponse>;
 
 /// <summary>
 /// Shape only. Whether the rating is in range is the entity's rule, and whether
@@ -31,8 +37,10 @@ public sealed record CreateReview(
 /// </summary>
 public sealed class CreateReviewValidator : AbstractValidator<CreateReview>
 {
-    public CreateReviewValidator()
+    public CreateReviewValidator(TimeProvider time)
     {
+        RuleFor(request => request.DateRecommended).MustBeADateRecommended(time);
+
         // The column this lands in is bounded, so an absurd value is rejected
         // with a message rather than by the database with a 500. Whether the
         // Project exists is not here: that needs the database, and the handler
@@ -132,6 +140,7 @@ public sealed class CreateReviewHandler(
             request.Recommender,
             request.DateReviewed,
             request.OwnedPhysically,
+            DateRecommendedRule.Parse(request.DateRecommended),
             // A Project already stored is attached by identifier alone: the row
             // was read untracked, and handing EF the instance would ask it to
             // insert the Project a second time.

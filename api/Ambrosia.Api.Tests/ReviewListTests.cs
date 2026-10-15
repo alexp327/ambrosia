@@ -509,7 +509,30 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         Assert.Equal(titles, TitlesOf(reviews!));
     }
 
+    // Newest reviewed first: My Iron Lung (recommended 20 February 2026),
+    // Madvillainy (1 November 2025), The Infamous (no day) and Illmatic
+    // (25 December 2025). Named as on the Backlog. ADR-0013.
     [Theory]
+    [InlineData("recommended=2025-12-25..", new[] { "My Iron Lung", "Illmatic" })]
+    [InlineData("recommended=..2025-12-25", new[] { "Madvillainy", "Illmatic" })]
+    [InlineData("recommended=2025-11-01..2025-11-01", new[] { "Madvillainy" })]
+    [InlineData("sort=recommended", new[] { "The Infamous", "Madvillainy", "Illmatic", "My Iron Lung" })]
+    [InlineData("sort=-recommended", new[] { "My Iron Lung", "Illmatic", "Madvillainy", "The Infamous" })]
+    [InlineData("sort=-recommended&recommended=..2025-12-31", new[] { "Illmatic", "Madvillainy" })]
+    public async Task Narrow_and_sort_the_list_by_date_recommended(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await SaveRecommended(client);
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    [Theory]
+    [InlineData("recommended=2026", "recommended")]
+    [InlineData("recommended=2025-02-30..", "recommended")]
     [InlineData("title=", "title")]
     [InlineData("title=!", "title")]
     [InlineData("title=kid, m", "title")]
@@ -630,6 +653,14 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         await Save(client, Candidate("Radiohead", "My Iron Lung", null), dateReviewed: "2026-04-01");
     }
 
+    private static async Task SaveRecommended(HttpClient client)
+    {
+        await Save(client, Candidate("Nas", "Illmatic"), dateReviewed: "2026-01-10", dateRecommended: "2025-12-25");
+        await Save(client, Candidate("Mobb Deep", "The Infamous"), dateReviewed: "2026-02-01");
+        await Save(client, Candidate("Madvillain", "Madvillainy"), dateReviewed: "2026-02-28", dateRecommended: "2025-11-01");
+        await Save(client, Candidate("Radiohead", "My Iron Lung"), dateReviewed: "2026-04-01", dateRecommended: "2026-02-20");
+    }
+
     private static async Task SaveFlagged(HttpClient client, HttpClient someoneElse)
     {
         var acidRap = Candidate("Chance the Rapper", "Acid Rap");
@@ -679,14 +710,16 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         ProjectCandidate candidate,
         string recommender = "A friend",
         string dateReviewed = "2026-03-04",
-        bool ownedPhysically = true) =>
+        bool ownedPhysically = true,
+        string? dateRecommended = null) =>
         (await client.PostAsJsonAsync(
             "/api/reviews",
             NewReview.Of(
                 candidate,
                 recommender: recommender,
                 dateReviewed: dateReviewed,
-                ownedPhysically: ownedPhysically)))
+                ownedPhysically: ownedPhysically,
+                dateRecommended: dateRecommended)))
         .EnsureSuccessStatusCode();
 
     private static string[] TitlesOf(JsonElement[] reviews) =>

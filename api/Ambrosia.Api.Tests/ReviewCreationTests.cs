@@ -17,6 +17,9 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     /// <summary>The candidate no fixture Project exists for, so saving creates one.</summary>
     private static readonly ProjectCandidate Fresh = FakeCatalog.Unreviewed;
 
+    /// <summary>Late on 1 March in UTC, so 2 March is the first day in the future.</summary>
+    private static FixedClock Today => new(new DateTimeOffset(2026, 3, 1, 23, 0, 0, TimeSpan.Zero));
+
     private readonly List<AmbrosiaApiFactory> _factories = [];
 
     [Fact]
@@ -38,6 +41,73 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         Assert.Equal("2026-03-04", review.GetProperty("dateReviewed").GetString());
         Assert.True(review.GetProperty("ownedPhysically").GetBoolean());
         Assert.False(review.GetProperty("inBacklog").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_review_has_no_date_recommended_unless_written_with_one()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
+
+        Assert.Equal(
+            JsonValueKind.Null,
+            (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("dateRecommended").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_review_is_written_with_a_date_recommended()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var created = await client.PostAsJsonAsync(
+            "/api/reviews", NewReview.Of(Fresh, dateRecommended: "2026-02-14"));
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var body = await created.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("2026-02-14", body.GetProperty("dateRecommended").GetString());
+        var id = body.GetProperty("id").GetGuid();
+        Assert.Equal(
+            "2026-02-14",
+            (await client.GetFromJsonAsync<JsonElement>($"/api/reviews/{id}")).GetProperty("dateRecommended").GetString());
+        Assert.Equal(
+            "2026-02-14",
+            Assert.Single((await client.GetFromJsonAsync<JsonElement[]>("/api/reviews"))!)
+            .GetProperty("dateRecommended").GetString());
+    }
+
+    /// <summary>Today is the latest a recommendation can have been made.</summary>
+    [Fact]
+    public async Task A_review_is_written_with_today_as_its_date_recommended()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId, time: Today);
+
+        var created = await client.PostAsJsonAsync(
+            "/api/reviews", NewReview.Of(Fresh, dateRecommended: "2026-03-01"));
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("2026-03-02")]
+    [InlineData("2026-02-30")]
+    [InlineData("3/1/2026")]
+    [InlineData("2026")]
+    public async Task A_review_with_a_future_or_malformed_date_recommended_is_not_saved(string dateRecommended)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId, time: Today);
+
+        var created = await client.PostAsJsonAsync(
+            "/api/reviews", NewReview.Of(Fresh, dateRecommended: dateRecommended));
+
+        Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
+        var problem = await created.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(problem.GetProperty("errors").TryGetProperty("dateRecommended", out _));
+        Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>("/api/reviews"))!);
     }
 
     /// <summary>
@@ -300,9 +370,10 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         string connectionString,
         string userId,
         IProjectCatalog? catalog = null,
-        ICoverArtSource? coverArt = null)
+        ICoverArtSource? coverArt = null,
+        TimeProvider? time = null)
     {
-        var factory = new AmbrosiaApiFactory(connectionString, userId, catalog, coverArt);
+        var factory = new AmbrosiaApiFactory(connectionString, userId, catalog, coverArt, time);
         _factories.Add(factory);
         return factory.CreateClient();
     }
