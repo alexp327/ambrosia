@@ -53,18 +53,17 @@ switch (arguments.Command)
             return 1;
         }
 
-        var rows = SpreadsheetFile.Read(await File.ReadAllTextAsync(arguments.Spreadsheet!, cancellation.Token));
-        Console.WriteLine($"Matching {rows.Count} rows against the catalogue. This is paced at one request "
-            + "per second, so it takes about as many seconds as there are rows.");
+        var spreadsheet = await File.ReadAllTextAsync(arguments.Spreadsheet!, cancellation.Token);
+        var pass = new MatchPass(catalog, Console.Out);
 
-        var report = await new MatchPass(catalog, Console.Out).RunAsync(rows, cancellation.Token);
-
-        await File.WriteAllTextAsync(arguments.Matched, SpreadsheetFile.Write(report.Matched), cancellation.Token);
-        await File.WriteAllTextAsync(arguments.Unmatched, SpreadsheetFile.Write(report.Unmatched), cancellation.Token);
+        // The two kinds share the pass and the rule; only the row and its file differ.
+        var (matched, unmatched) = arguments.Kind == "backlog"
+            ? await Match(pass, BacklogFile.Read(spreadsheet), BacklogFile.Write, arguments, cancellation.Token)
+            : await Match(pass, SpreadsheetFile.Read(spreadsheet), SpreadsheetFile.Write, arguments, cancellation.Token);
 
         Console.WriteLine();
-        Console.WriteLine($"{report.Matched.Count} matched → {arguments.Matched}");
-        Console.WriteLine($"{report.Unmatched.Count} unmatched → {arguments.Unmatched}");
+        Console.WriteLine($"{matched} matched → {arguments.Matched}");
+        Console.WriteLine($"{unmatched} unmatched → {arguments.Unmatched}");
         Console.WriteLine("Fill in the 'musicbrainz id' column of the unmatched file for the rows worth "
             + "rescuing, then run the import.");
         return 0;
@@ -72,21 +71,12 @@ switch (arguments.Command)
 
     case "import":
     {
-        var rows = new List<SpreadsheetRow>();
-
-        foreach (var path in new[] { arguments.Matched, arguments.Unmatched })
-        {
-            if (File.Exists(path))
-            {
-                rows.AddRange(SpreadsheetFile.Read(await File.ReadAllTextAsync(path, cancellation.Token)));
-            }
-        }
-
         using var api = ApiClient(arguments);
+        var pass = new ImportPass(api, catalog, Console.Out);
 
-        Console.WriteLine($"Importing {rows.Count} rows into {arguments.Api}.");
-
-        var report = await new ImportPass(api, catalog, Console.Out).RunAsync(rows, cancellation.Token);
+        var report = arguments.Kind == "backlog"
+            ? await pass.RunAsync(await Read(BacklogFile.Read, arguments, cancellation.Token), cancellation.Token)
+            : await pass.RunAsync(await Read(SpreadsheetFile.Read, arguments, cancellation.Token), cancellation.Token);
 
         Console.WriteLine();
         Console.WriteLine(report);
@@ -96,6 +86,44 @@ switch (arguments.Command)
     default:
         Console.Error.WriteLine(Arguments.Usage);
         return 1;
+}
+
+static async Task<(int Matched, int Unmatched)> Match<TRow>(
+    MatchPass pass,
+    IReadOnlyList<TRow> rows,
+    Func<IEnumerable<TRow>, string> write,
+    Arguments arguments,
+    CancellationToken cancellationToken)
+    where TRow : IMatchableRow<TRow>
+{
+    Console.WriteLine($"Matching {rows.Count} {arguments.Kind} rows against the catalogue. This is paced at "
+        + "one request per second, so it takes about as many seconds as there are rows.");
+
+    var report = await pass.RunAsync(rows, cancellationToken);
+
+    await File.WriteAllTextAsync(arguments.Matched, write(report.Matched), cancellationToken);
+    await File.WriteAllTextAsync(arguments.Unmatched, write(report.Unmatched), cancellationToken);
+
+    return (report.Matched.Count, report.Unmatched.Count);
+}
+
+static async Task<IReadOnlyList<TRow>> Read<TRow>(
+    Func<string, IReadOnlyList<TRow>> read,
+    Arguments arguments,
+    CancellationToken cancellationToken)
+{
+    var rows = new List<TRow>();
+
+    foreach (var path in new[] { arguments.Matched, arguments.Unmatched })
+    {
+        if (File.Exists(path))
+        {
+            rows.AddRange(read(await File.ReadAllTextAsync(path, cancellationToken)));
+        }
+    }
+
+    Console.WriteLine($"Importing {rows.Count} {arguments.Kind} rows into {arguments.Api}.");
+    return rows;
 }
 
 static string? Existing(Arguments arguments) =>
@@ -132,18 +160,27 @@ internal sealed record Arguments
     public const string Usage =
         """
         Usage:
-          match  --spreadsheet <export.csv> [--matched matched.csv] [--unmatched unmatched.csv]
+          match  --spreadsheet <export.csv> [--kind reviews|backlog]
+                 [--matched matched.csv] [--unmatched unmatched.csv]
                  Asks the catalogue about every row and writes the two files.
                  Reads nothing but the spreadsheet; writes nothing to the app.
                  Refuses to overwrite either file, so a second run cannot throw
                  away identifiers you typed in by hand.
 
-          import --api <url> [--matched matched.csv] [--unmatched unmatched.csv]
+          import --api <url> [--kind reviews|backlog]
+                 [--matched matched.csv] [--unmatched unmatched.csv]
                  [--credentials user:password]
                  Posts every row that has an identifier. Safe to run again.
+
+          --kind reviews (the default) reads the reviews sheet and posts Reviews;
+          --kind backlog reads the "Need to Listen to" sheet and posts Backlog
+          Entries. Give both passes the same kind.
         """;
 
     public required string Command { get; init; }
+
+    /// <summary>"reviews" or "backlog". Reviews by default, as before backlog mode existed.</summary>
+    public string Kind { get; init; } = "reviews";
 
     public string? Spreadsheet { get; init; }
 
@@ -172,12 +209,18 @@ internal sealed record Arguments
         var parsed = new Arguments
         {
             Command = args[0],
+            Kind = (Value(values, "kind") ?? "reviews").ToLowerInvariant(),
             Spreadsheet = Value(values, "spreadsheet"),
             Matched = Value(values, "matched") ?? "matched.csv",
             Unmatched = Value(values, "unmatched") ?? "unmatched.csv",
             Api = Value(values, "api"),
             Credentials = Value(values, "credentials"),
         };
+
+        if (parsed.Kind is not ("reviews" or "backlog"))
+        {
+            return null;
+        }
 
         return parsed.Command switch
         {

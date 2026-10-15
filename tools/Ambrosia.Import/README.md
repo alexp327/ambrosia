@@ -68,6 +68,46 @@ it again.
 It finishes by saying how many rows were imported, were already present, were
 skipped for having no identifier, and failed.
 
+## Backlog mode
+
+The same two passes take the "Need to Listen to" sheet with `--kind backlog`,
+and post Backlog Entries instead of Reviews. Without `--kind`, or with
+`--kind reviews`, everything above is unchanged. Give both passes the same kind,
+and point them at different `--matched`/`--unmatched` files from the reviews run.
+
+```
+dotnet run --project tools/Ambrosia.Import -- match --kind backlog \
+  --spreadsheet need-to-listen.csv --matched backlog-matched.csv --unmatched backlog-unmatched.csv
+
+dotnet run --project tools/Ambrosia.Import -- import --kind backlog \
+  --matched backlog-matched.csv --unmatched backlog-unmatched.csv \
+  --api https://ambrosia.example --credentials user:password
+```
+
+Matching is the same catalogue, pacing, rule and refusal to overwrite, and
+rescuing a row is the same paste into `musicbrainz id`. Columns are matched as
+loosely as above:
+
+| Column | Meaning |
+|---|---|
+| `artist`, `title` | What to match. All the rule ever sees. |
+| `recommender` | Imported verbatim, "new release" and all. |
+| `priority` | `High` (any case) is Priority; anything else, blank included, is not. |
+| `date recommended` | `M/d/yyyy` (the sheet's format) or `yyyy-mm-dd`, never day-first: `3/1/2026` is the first of March. Blank means none. A date no format explains, or one in the future, is reported and the row is skipped. |
+
+`type`, `genre`, `year` and `date released` are ignored: what a Project is
+comes from the catalogue. The written files carry `artist`, `title`,
+`recommender`, `priority`, `date recommended` and `musicbrainz id`, then the
+same matched columns and near-misses as the reviews files.
+
+Each row with an identifier is posted to the Backlog with its Recommender,
+Priority and Date Recommended. A Project already in the Backlog comes back as a
+conflict and is counted as "already present", so a re-run is safe here too. A
+Project you have already reviewed is imported as an ordinary Backlog Entry — a
+Redux candidate. Date Added is the moment of the import; the real history is in
+Date Recommended. The run ends with the same four counts, and exits non-zero if
+any row failed.
+
 ## Requests
 
 Both passes go through the application's own catalogue: retried with backoff,

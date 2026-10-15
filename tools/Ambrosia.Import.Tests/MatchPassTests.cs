@@ -80,6 +80,32 @@ public sealed class MatchPassTests
         Assert.Contains("could not be reached", Assert.Single(report.Unmatched).Candidates);
     }
 
+    /// <summary>
+    /// Backlog mode goes through the same pass and the same rule, and a row
+    /// keeps everything the sheet said about it on either side of the split.
+    /// </summary>
+    [Fact]
+    public async Task A_backlog_row_is_matched_by_the_same_rule_and_keeps_what_the_sheet_said()
+    {
+        var candidate = Candidate("Nas", 100);
+        BacklogRow[] rows =
+        [
+            new() { Artist = "Nas", Title = "Illmatic", Recommender = "A friend", Priority = true, DateRecommended = "3/1/2026" },
+            new() { Artist = "Nas Prime", Title = "Illmatic", Recommender = "Nobody" },
+        ];
+
+        var report = await Pass(candidate).RunAsync(rows, CancellationToken.None);
+
+        var matched = Assert.Single(report.Matched);
+        Assert.Equal(candidate.MusicBrainzId, matched.MusicBrainzId);
+        Assert.Equal("A friend", matched.Recommender);
+        Assert.True(matched.Priority);
+        Assert.Equal("3/1/2026", matched.DateRecommended);
+        var unmatched = Assert.Single(report.Unmatched);
+        Assert.Equal("Nobody", unmatched.Recommender);
+        Assert.Contains(candidate.MusicBrainzId.ToString(), unmatched.Candidates);
+    }
+
     private static MatchPass Pass(params ProjectCandidate[] candidates) =>
         new(new StubCatalog(candidates), TextWriter.Null);
 

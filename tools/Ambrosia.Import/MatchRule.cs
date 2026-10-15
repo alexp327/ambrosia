@@ -28,7 +28,7 @@ public static class MatchRule
     /// scored highly enough, nothing was by the right artist, or two candidates
     /// are equally good and choosing between them would be a guess.
     /// </summary>
-    public static ProjectCandidate? Match(SpreadsheetRow row, IReadOnlyList<ProjectCandidate> candidates)
+    public static ProjectCandidate? Match(IMatchableRow row, IReadOnlyList<ProjectCandidate> candidates)
     {
         var plausible = candidates
             .Where(candidate => candidate.Score >= MinimumScore)
