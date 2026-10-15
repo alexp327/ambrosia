@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addedOn, backlogCount, backloggedIds, backlogRecommender } from "./backlog";
+import { addedOn, backlogCount, backloggedIds, carriedFromBacklog } from "./backlog";
 
 describe("backlogCount", () => {
   it("counts what's in the Backlog", () => {
@@ -39,22 +39,27 @@ describe("addedOn", () => {
   });
 });
 
-describe("backlogRecommender", () => {
+describe("carriedFromBacklog", () => {
   const entries = [
-    { project: { musicBrainzId: "a" }, recommender: "A friend" },
-    { project: { musicBrainzId: "b" }, recommender: "" },
+    { project: { musicBrainzId: "a" }, recommender: "A friend", dateRecommended: "2025-12-25" },
+    { project: { musicBrainzId: "b" }, recommender: "", dateRecommended: null },
+    { project: { musicBrainzId: "c" }, recommender: "Mom", dateRecommended: null },
   ];
 
-  // Known when it was backlogged, so a new Review needn't ask again.
-  it("is the Recommender of the entry for that Project", () => {
-    expect(backlogRecommender(entries, "a")).toBe("A friend");
+  // Known when it was backlogged, so a first Review needn't ask again.
+  it("is the Recommender and Date Recommended of the entry for that Project", () => {
+    expect(carriedFromBacklog(entries, "a")).toEqual({ recommender: "A friend", dateRecommended: "2025-12-25" });
   });
 
-  it("is empty for an entry with none", () => {
-    expect(backlogRecommender(entries, "b")).toBe("");
+  it("carries a Recommender without a day, as empty", () => {
+    expect(carriedFromBacklog(entries, "c")).toEqual({ recommender: "Mom", dateRecommended: "" });
+  });
+
+  it("is empty for an entry with neither", () => {
+    expect(carriedFromBacklog(entries, "b")).toEqual({ recommender: "", dateRecommended: "" });
   });
 
   it("is empty for a Project not in the Backlog", () => {
-    expect(backlogRecommender(entries, "c")).toBe("");
+    expect(carriedFromBacklog(entries, "d")).toEqual({ recommender: "", dateRecommended: "" });
   });
 });

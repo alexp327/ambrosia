@@ -32,6 +32,7 @@ const type = (...values: string[]): TextChip => ({ field: "type", negated: false
 const title = (text: string, negated = false): Chip => ({ field: "title", negated, text });
 const released = (from: number | null, to: number | null): Chip => ({ field: "released", from, to });
 const reviewed = (from: string | null, to: string | null): Chip => ({ field: "reviewed", from, to });
+const recommended = (from: string | null, to: string | null): Chip => ({ field: "recommended", from, to });
 
 const owned = (value: boolean): Chip => ({ field: "ownedPhysically", value });
 const inBacklog = (value: boolean): Chip => ({ field: "inBacklog", value });
@@ -152,6 +153,25 @@ describe("readView", () => {
     expect(readView("reviewed=2026-01-01..").chips).toEqual([reviewed("2026-01-01", null)]);
     expect(readView("reviewed=..2026-03-31").chips).toEqual([reviewed(null, "2026-03-31")]);
     expect(readView("reviewed=2026-01-01..2026-03-31").chips).toEqual([reviewed("2026-01-01", "2026-03-31")]);
+  });
+
+  // Named as on the Backlog, where it is the same field (ADR-0013).
+  it("reads dates recommended as a range", () => {
+    expect(readView("recommended=2025-12-01..").chips).toEqual([recommended("2025-12-01", null)]);
+    expect(readView("recommended=..2025-12-31").chips).toEqual([recommended(null, "2025-12-31")]);
+    expect(readView("recommended=2025-12-01..2025-12-31").chips).toEqual([recommended("2025-12-01", "2025-12-31")]);
+  });
+
+  it.each(["recommended=2026", "recommended=2026-02-30..", "recommended=.."])(
+    "drops a date recommended chip it can't parse: %s",
+    (query) => {
+      expect(readView(query).chips).toEqual([]);
+    },
+  );
+
+  it("reads a sort by date recommended in either direction", () => {
+    expect(readView("sort=recommended").sort).toEqual({ key: "recommended", descending: false });
+    expect(readView("sort=-recommended").sort).toEqual({ key: "recommended", descending: true });
   });
 
   it.each([
@@ -340,6 +360,7 @@ describe("chipLabel", () => {
     [reviewed(null, "2026-03-31"), "Date reviewed is ≤ 31 Mar 2026"],
     [reviewed("2026-01-03", "2026-03-31"), "Date reviewed is 3 Jan 2026–31 Mar 2026"],
     [reviewed("2026-01-03", "2026-01-03"), "Date reviewed is 3 Jan 2026"],
+    [recommended("2025-12-01", null), "Date recommended is ≥ 1 Dec 2025"],
     [owned(true), "Owned physically is yes"],
     [owned(false), "Owned physically is no"],
     [inBacklog(true), "In Backlog is yes"],
@@ -364,6 +385,10 @@ describe("sortBy", () => {
 
   it("starts release dates at the newest", () => {
     expect(sortBy("released")).toEqual({ key: "released", descending: true });
+  });
+
+  it("starts dates recommended at the newest", () => {
+    expect(sortBy("recommended")).toEqual({ key: "recommended", descending: true });
   });
 
   it("starts yes or no keys at yes", () => {
@@ -407,6 +432,16 @@ describe("rowDetail", () => {
   it("adds nothing for Owned Physically or In Backlog, which every row marks", () => {
     expect(rowDetail(review, { key: "ownedPhysically", descending: true })).toBeUndefined();
     expect(rowDetail(review, { key: "inBacklog", descending: false })).toBeUndefined();
+  });
+
+  it("shows the date recommended when sorting by it, either way, or that there wasn't one", () => {
+    const dated = { ...review, dateRecommended: "2025-12-25" };
+    expect(rowDetail(dated, { key: "recommended", descending: true })).toBe("Thu · 25 Dec 2025");
+    expect(rowDetail(dated, { key: "recommended", descending: false })).toBe("Thu · 25 Dec 2025");
+    expect(rowDetail({ ...review, dateRecommended: null }, { key: "recommended", descending: true })).toBe(
+      "No date recommended",
+    );
+    expect(rowDetail(dated, { key: "rating", descending: true })).toBeUndefined();
   });
 
   it("shows a release date more precise than the row's year, or that there isn't one", () => {

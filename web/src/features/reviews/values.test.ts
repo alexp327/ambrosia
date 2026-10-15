@@ -10,6 +10,7 @@ const review = {
   recommender: "new release",
   dateReviewed: "2026-01-03",
   ownedPhysically: true,
+  dateRecommended: "2025-12-25",
   inBacklog: true,
   project: {
     id: "2",
@@ -34,7 +35,13 @@ describe("valuesOf", () => {
       recommender: "new release",
       dateReviewed: "2026-01-03",
       ownedPhysically: true,
+      dateRecommended: "2025-12-25",
     });
+  });
+
+  // The form's picker holds none as empty, as it holds no Recommender.
+  it("reads no date recommended as empty", () => {
+    expect(valuesOf({ ...review, dateRecommended: null }).dateRecommended).toBe("");
   });
 
   // The Project is not the reviewer's to edit, so it must not reach the form.
@@ -57,6 +64,7 @@ describe("emptyReview", () => {
     expect(values.notes).toBe("");
     expect(values.highlights).toBe("");
     expect(values.recommender).toBe("");
+    expect(values.dateRecommended).toBe("");
     expect(values.ownedPhysically).toBe(false);
   });
 

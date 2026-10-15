@@ -761,7 +761,7 @@ test("the Backlog narrows by a chip and a search, sorts, and keeps it all in the
   await expect(row).toBeVisible();
 });
 
-test("a Backlog entry added as a priority with a Date Recommended leads the Backlog, and is reviewed from its page with its Recommender carried over", async ({ page }) => {
+test("a Backlog entry added as a priority with a Date Recommended leads the Backlog, and is reviewed from its page with its Recommender and Date Recommended carried over", async ({ page }) => {
   // Typed rather than picked, so it's a name that only the Backlog knows.
   const recommender = "The record shop clerk";
   await page.goto("/search");
@@ -783,6 +783,7 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
   // Carried over from Search as well, into the same form.
   await resultFor(page, unreviewed.title).getByRole("button", { name: "Review" }).click();
   await expect(page.getByLabel("Recommended by")).toHaveValue(recommender);
+  await expect(page.getByRole("button", { name: /^Date recommended / })).toHaveText(recommendedOn);
   await page.getByRole("button", { name: "← Pick something else" }).click();
 
   // The only priority, so first of everything earlier journeys left, with its chip.
@@ -825,6 +826,8 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
 
   await page.getByRole("button", { name: "Review it" }).click();
   await expect(page.getByLabel("Recommended by")).toHaveValue(recommender);
+  // A first Review: the day comes with the Recommender.
+  await expect(page.getByRole("button", { name: /^Date recommended / })).toHaveText(recommendedOn);
   await rate(page, 7);
   await page.getByRole("button", { name: "Save review" }).click();
   await expect(rowFor(page, unreviewed.title)).toContainText("7");
@@ -836,9 +839,18 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
   await backlogTab(page).click();
   await page.getByRole("row").filter({ hasText: unreviewed.title }).click();
   await expect(page.getByRole("main")).toContainText("7/10");
+  // Cleared on the entry: a Redux Review keeps the day its Review recorded,
+  // rather than taking the Backlog's.
+  const onEntry = page.getByRole("main").getByRole("button", { name: /^Date recommended / });
+  await onEntry.click();
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(onEntry).toHaveText("None");
   await page.getByRole("link", { name: "Revise Review" }).click();
   await expect(page.getByLabel("Recommended by")).toHaveValue(recommender);
+  await expect(page.getByRole("button", { name: /^Date recommended / })).toHaveText(recommendedOn);
   await page.getByRole("button", { name: "Cancel" }).click();
+  // The Review's page says it too.
+  await expect(page.getByRole("main")).toContainText(recommendedOn);
 
   // Unreviewed and out of the Backlog again, so the next project's run starts
   // where this one did.

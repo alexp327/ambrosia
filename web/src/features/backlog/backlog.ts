@@ -20,18 +20,23 @@ export function backloggedIds(
 }
 
 /**
- * What a new Review's Recommender starts as: the one noted when the Project
- * was backlogged, so it's carried into the Review rather than remembered and
- * typed again. Empty when the Project isn't in the Backlog. Matched on the
- * MusicBrainz identifier, so a search result and a stored Project both find it.
+ * What a first Review's Recommender and Date Recommended start as: those noted
+ * when the Project was backlogged, so they're carried into the Review rather
+ * than remembered and typed again. Empty when the Project isn't in the Backlog,
+ * or the entry has none. Matched on the MusicBrainz identifier, so a search
+ * result and a stored Project both find it.
+ *
+ * Only a first Review: revising one starts from what it recorded, and never
+ * from the Backlog.
  */
-export function backlogRecommender(
-  entries: readonly (Pick<BacklogEntry, "recommender"> & {
+export function carriedFromBacklog(
+  entries: readonly (Pick<BacklogEntry, "recommender" | "dateRecommended"> & {
     project: Pick<BacklogEntry["project"], "musicBrainzId">;
   })[],
   musicBrainzId: string,
-): string {
-  return entries.find((entry) => entry.project.musicBrainzId === musicBrainzId)?.recommender ?? "";
+): { recommender: string; dateRecommended: string } {
+  const entry = entries.find((candidate) => candidate.project.musicBrainzId === musicBrainzId);
+  return { recommender: entry?.recommender ?? "", dateRecommended: entry?.dateRecommended ?? "" };
 }
 
 /**
