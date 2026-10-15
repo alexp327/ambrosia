@@ -135,14 +135,12 @@ export function Backlog() {
                       </TableCell>
                       <TableCell>{project.artist}</TableCell>
                       <TableCell>
-                        <Link to={`/backlog/${project.id}`} className="font-display text-xl tracking-wide no-underline">
-                          {project.title}
-                        </Link>
-                        {priority && (
-                          <span className="ml-2 align-middle">
-                            <PriorityChip />
-                          </span>
-                        )}
+                        <div className="flex items-center gap-2">
+                          <Link to={`/backlog/${project.id}`} className="font-display text-xl tracking-wide no-underline">
+                            {project.title}
+                          </Link>
+                          {priority && <PriorityChip />}
+                        </div>
                         {/* What the sort is by, where the row doesn't already show it. */}
                         {detail !== undefined && <p className="m-0 text-sm text-muted-foreground">{detail}</p>}
                       </TableCell>
