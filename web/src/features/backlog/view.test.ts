@@ -1,16 +1,26 @@
 import { describe, expect, it } from "vitest";
 import type { BacklogEntry } from "../../lib/api";
-import { apiQuery, chipLabel, defaultSort, readView, sortBy, textOptions, writeView, type ListView } from "./view";
+import {
+  apiQuery,
+  chipLabel,
+  defaultSort,
+  readView,
+  sortBy,
+  sortLabel,
+  textOptions,
+  writeView,
+  type ListView,
+} from "./view";
 
 describe("readView", () => {
-  it("reads nothing from an empty query, sorted oldest added first", () => {
-    expect(readView("")).toEqual({ chips: [], sort: { key: "added", descending: false } });
+  it("reads nothing from an empty query, sorted priority first", () => {
+    expect(readView("")).toEqual({ chips: [], sort: { key: "priority", descending: true } });
   });
 
   it("reads each of the Backlog's fields", () => {
     expect(
       readView(
-        "artist=Nas&title=!lung&type=Album,EP&released=1990..1999&genre=hip hop&recommender=Mom,&added=2026-01-01..&reviewed=no",
+        "artist=Nas&title=!lung&type=Album,EP&released=1990..1999&genre=hip hop&recommender=Mom,&added=2026-01-01..&reviewed=no&priority=yes",
       ).chips,
     ).toEqual([
       { field: "artist", negated: false, values: ["Nas"] },
@@ -21,6 +31,7 @@ describe("readView", () => {
       { field: "recommender", negated: false, values: ["Mom", ""] },
       { field: "added", from: "2026-01-01", to: null },
       { field: "reviewed", value: false },
+      { field: "priority", value: true },
     ]);
   });
 
@@ -29,7 +40,7 @@ describe("readView", () => {
   });
 
   it("reads every sort", () => {
-    for (const key of ["added", "artist", "title", "type", "released", "genre", "recommender"]) {
+    for (const key of ["priority", "added", "artist", "title", "type", "released", "genre", "recommender"]) {
       expect(readView(`sort=-${key}`).sort).toEqual({ key, descending: true });
       expect(readView(`sort=${key}`).sort).toEqual({ key, descending: false });
     }
@@ -39,6 +50,7 @@ describe("readView", () => {
     "rating=9",
     "reviewed=maybe",
     "reviewed=",
+    "priority=maybe",
     "added=2026-02-30..",
     "added=2026",
     "genre=",
@@ -62,6 +74,11 @@ describe("readView", () => {
 describe("writeView", () => {
   it("leaves the default out", () => {
     expect(writeView({ chips: [], sort: defaultSort })).toBe("");
+  });
+
+  it("writes priority last, and oldest added, since neither is the default any more", () => {
+    expect(writeView({ chips: [], sort: { key: "priority", descending: false } })).toBe("sort=priority");
+    expect(writeView({ chips: [], sort: { key: "added", descending: false } })).toBe("sort=added");
   });
 
   it("round-trips every field, the search and a sort", () => {
@@ -93,14 +110,30 @@ describe("apiQuery", () => {
 });
 
 describe("sortBy", () => {
+  it("starts priority at priority first", () => {
+    expect(sortBy("priority")).toEqual({ key: "priority", descending: true });
+  });
+
   it("starts date added at the longest-waiting, as the Backlog does", () => {
     expect(sortBy("added")).toEqual({ key: "added", descending: false });
+  });
+});
+
+describe("sortLabel", () => {
+  it("says which end priority is at, since that is the whole of the sort", () => {
+    expect(sortLabel(defaultSort)).toBe("Priority first");
+    expect(sortLabel({ key: "priority", descending: false })).toBe("Priority last");
+  });
+
+  it("names every other sort by its key", () => {
+    expect(sortLabel({ key: "added", descending: true })).toBe("Date added");
   });
 });
 
 describe("chipLabel", () => {
   it("names the Backlog's own fields", () => {
     expect(chipLabel({ field: "reviewed", value: false })).toBe("Reviewed is no");
+    expect(chipLabel({ field: "priority", value: true })).toBe("Priority is yes");
     expect(chipLabel({ field: "genre", negated: true, values: ["hip hop", "jazz"] })).toBe(
       "Genre is not hip hop or jazz",
     );

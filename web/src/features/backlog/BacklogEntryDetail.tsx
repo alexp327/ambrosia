@@ -3,20 +3,22 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { RecommenderInput } from "../../components/RecommenderInput";
+import { Toggle } from "../../components/Toggle";
 import type { BacklogEntry } from "../../lib/api";
 import { shortDate } from "../../lib/date";
 import { RecordInSleeve } from "../projects/RecordInSleeve";
 import { releaseYear } from "../reviews/format";
 import { WriteReview } from "../reviews/WriteReview";
 import { addedOn } from "./backlog";
+import { PriorityChip } from "./PriorityChip";
 import { useBacklog, useBacklogEntry, useUpdateBacklogEntry } from "./queries";
 import { roll, rollParameter } from "./random";
 import { useTakeOffBacklog } from "./useTakeOffBacklog";
 
 /**
  * One Project in the Backlog, with what's known about it — who recommended it,
- * how long it has waited, and what the reviewer thought last time if they've
- * reviewed it — and the three things to do next: review it, revise the Review
+ * how long it has waited, whether it's a priority, and what the reviewer
+ * thought last time if they've reviewed it — and the three things to do next: review it, revise the Review
  * already written, or take it out of the Backlog.
  *
  * Addressed by its Project, so it keeps one address however often the Project
@@ -59,12 +61,18 @@ export function BacklogEntryDetail() {
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {entry.priority && (
+            <p className="m-0 mt-1">
+              <PriorityChip />
+            </p>
+          )}
         </div>
       </header>
 
       <dl className="m-0 flex flex-col gap-3">
         <Field label="Added">{addedOn(entry.dateAdded)}</Field>
         <Recommender entry={entry} />
+        <Priority entry={entry} />
         {review !== null && (
           <>
             <Field label="Rated">
@@ -136,7 +144,7 @@ function Recommender({ entry }: { entry: BacklogEntry }) {
     event.preventDefault();
     setError(null);
     try {
-      await update.mutateAsync(value.trim());
+      await update.mutateAsync({ recommender: value.trim() });
       setEditing(false);
     } catch (cause: unknown) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -161,6 +169,41 @@ function Recommender({ entry }: { entry: BacklogEntry }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Marked and unmarked where it's read, as interests shift. Each flip is saved
+ * at once: a switch has no draft worth a Save button.
+ */
+function Priority({ entry }: { entry: BacklogEntry }) {
+  const update = useUpdateBacklogEntry(entry.project.id);
+  const [error, setError] = useState<string | null>(null);
+
+  async function flip(priority: boolean) {
+    setError(null);
+    try {
+      await update.mutateAsync({ priority });
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  return (
+    <div>
+      <Toggle
+        label="Priority"
+        description="Listed first in the Backlog"
+        checked={entry.priority}
+        onCheckedChange={(checked) => void flip(checked)}
+      />
+      {error !== null && (
+        <Alert variant="destructive">
+          <AlertTitle>Not saved</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+    </div>
   );
 }
 

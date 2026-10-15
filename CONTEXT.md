@@ -87,6 +87,12 @@ One Project in one User's Backlog. Records when it was added and, optionally,
 its Recommender — known at the time it is backlogged, often long before the
 Review. Reviewing it from the Backlog carries the Recommender into the Review.
 
+- **Priority**: yes or no, whether the User most wants to hear it. A priority
+  entry is listed first in the Backlog's default order, "Priority first", then
+  oldest added; no other order puts it anywhere in particular. It belongs to
+  the entry alone: it is not carried into a Review, and an entry removed and
+  added again starts not priority.
+
 A backlogged Project need not have a Review.
 
 ### Redux Review

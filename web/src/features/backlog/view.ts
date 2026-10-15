@@ -13,9 +13,13 @@ import { releaseDate } from "../reviews/format";
  * A Type is the one a row shows ("Mixtape"). An empty Recommender is "none".
  * Reviewed is whether there is a Review of the Project: a Redux Review rather
  * than a first listen.
+ *
+ * The Backlog opens priority first, then longest-waiting, and its sort control
+ * says so rather than hiding it. Every other sort is exactly that sort: only
+ * this one puts priority anywhere in particular.
  */
 
-export type SortKey = "added" | "artist" | "title" | "type" | "released" | "genre" | "recommender";
+export type SortKey = "priority" | "added" | "artist" | "title" | "type" | "released" | "genre" | "recommender";
 
 export type Sort = list.Sort<SortKey>;
 
@@ -31,9 +35,18 @@ export const backlogList: list.Vocabulary<SortKey, BacklogEntry> = {
     recommender: { kind: "text", label: "Recommender", emptyAllowed: true },
     added: { kind: "dates", label: "Date added" },
     reviewed: { kind: "flag", label: "Reviewed" },
+    priority: { kind: "flag", label: "Priority" },
   },
   sorts: [
-    // The longest-waiting is where the Backlog starts, so this does too.
+    // Within each end, the longest-waiting first, as the API orders it.
+    {
+      key: "priority",
+      label: "Priority",
+      descending: "Priority first",
+      ascending: "Priority last",
+      namedByDirection: true,
+    },
+    // Starts at the longest-waiting, as the Backlog does within each priority.
     { key: "added", label: "Date added", descending: "Newest first", ascending: "Oldest first", startsAscending: true },
     { key: "artist", label: "Artist", descending: "Z to A", ascending: "A to Z", startsAscending: true },
     { key: "title", label: "Title", descending: "Z to A", ascending: "A to Z", startsAscending: true },
@@ -65,7 +78,7 @@ export const backlogList: list.Vocabulary<SortKey, BacklogEntry> = {
       detail: (entry) => (entry.recommender === none ? "No recommender" : entry.recommender),
     },
   ],
-  defaultSort: { key: "added", descending: false },
+  defaultSort: { key: "priority", descending: true },
   searchable: true,
 };
 
@@ -80,6 +93,8 @@ export const apiQuery = (view: ListView) => list.apiQuery(backlogList, view);
 export const chipLabel = (chip: list.Chip) => list.chipLabel(backlogList, chip);
 
 export const sortBy = (key: SortKey) => list.sortBy(backlogList, key);
+
+export const sortLabel = (sort: Sort) => list.sortLabel(backlogList, sort);
 
 export const rowDetail = (entry: BacklogEntry, sort: Sort) => list.rowDetail(backlogList, entry, sort);
 

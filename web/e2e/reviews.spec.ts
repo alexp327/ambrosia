@@ -722,7 +722,8 @@ test("the Backlog narrows by a chip and a search, sorts, and keeps it all in the
   await page.goto("/backlog");
   const row = page.getByRole("row").filter({ hasText: title });
   await expect(row).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sort: Date added, oldest first" })).toBeVisible();
+  // The default order, said out loud rather than hidden.
+  await expect(page.getByRole("button", { name: "Sort: Priority, priority first" })).toHaveText("Priority first");
 
   await page.getByRole("button", { name: "Filter", exact: true }).click();
   await chipEditor(page).getByRole("button", { name: "Reviewed", exact: true }).click();
@@ -757,7 +758,7 @@ test("the Backlog narrows by a chip and a search, sorts, and keeps it all in the
   await expect(row).toBeVisible();
 });
 
-test("a Backlog entry is reviewed from its page, with its Recommender carried over", async ({ page }) => {
+test("a Backlog entry added as a priority leads the Backlog, and is reviewed from its page with its Recommender carried over", async ({ page }) => {
   // Typed rather than picked, so it's a name that only the Backlog knows.
   const recommender = "The record shop clerk";
   await page.goto("/search");
@@ -765,6 +766,7 @@ test("a Backlog entry is reviewed from its page, with its Recommender carried ov
   await resultFor(page, unreviewed.title).getByRole("button", { name: "Backlog" }).click();
   const modal = page.getByRole("dialog");
   await modal.getByLabel("Recommended by").fill(recommender);
+  await modal.getByRole("switch", { name: "Priority" }).click();
   await modal.getByRole("button", { name: "Add" }).click();
   await expect(modal).toBeHidden();
 
@@ -773,12 +775,28 @@ test("a Backlog entry is reviewed from its page, with its Recommender carried ov
   await expect(page.getByLabel("Recommended by")).toHaveValue(recommender);
   await page.getByRole("button", { name: "← Pick something else" }).click();
 
+  // The only priority, so first of everything earlier journeys left, with its chip.
   await backlogTab(page).click();
-  await page.getByRole("row").filter({ hasText: unreviewed.title }).click();
+  const first = page.getByRole("row").nth(1);
+  await expect(first).toContainText(unreviewed.title);
+  await expect(first.getByText("Priority", { exact: true })).toBeVisible();
+  await first.click();
   await expect(page).toHaveURL(/\/backlog\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: unreviewed.title })).toBeVisible();
   await expect(page.getByRole("main")).toContainText(recommender);
   await expect(backlogTab(page)).toHaveAttribute("aria-current", "page");
+
+  // Unmarked and marked again where it's read.
+  // In the header, by the title: the switch below is labelled Priority too.
+  const chip = page.getByRole("main").locator("header").getByText("Priority", { exact: true });
+  const priority = page.getByRole("switch", { name: "Priority" });
+  await expect(chip).toBeVisible();
+  await expect(priority).toBeChecked();
+  await priority.click();
+  await expect(priority).not.toBeChecked();
+  await expect(chip).toBeHidden();
+  await priority.click();
+  await expect(chip).toBeVisible();
 
   await page.getByRole("button", { name: "Review it" }).click();
   await expect(page.getByLabel("Recommended by")).toHaveValue(recommender);

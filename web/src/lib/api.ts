@@ -72,7 +72,7 @@ export async function createReview(project: PickedCandidate, review: NewReview):
   });
 }
 
-/** The Backlog as the query narrows and orders it; with none, every entry, longest-waiting first. */
+/** The Backlog as the query narrows and orders it; with none, every entry, priority first then longest-waiting. */
 export async function fetchBacklog(query: string, signal?: AbortSignal): Promise<BacklogEntry[]> {
   return await request<BacklogEntry[]>(query === "" ? "/api/backlog" : `/api/backlog?${query}`, { signal });
 }
@@ -82,11 +82,15 @@ export async function fetchBacklog(query: string, signal?: AbortSignal): Promise
  * backlogging something never waits on the catalogue. An empty Recommender is
  * sent as none.
  */
-export async function addToBacklog(project: PickedCandidate, recommender: string): Promise<BacklogEntry> {
+export async function addToBacklog(
+  project: PickedCandidate,
+  recommender: string,
+  priority: boolean,
+): Promise<BacklogEntry> {
   return await request<BacklogEntry>("/api/backlog", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ project, recommender: recommender === "" ? null : recommender }),
+    body: JSON.stringify({ project, recommender: recommender === "" ? null : recommender, priority }),
   });
 }
 
@@ -95,12 +99,15 @@ export async function fetchBacklogEntry(projectId: string, signal?: AbortSignal)
   return await request<BacklogEntry>(`/api/backlog/${projectId}`, { signal });
 }
 
-/** An empty Recommender clears it. */
-export async function updateBacklogEntry(projectId: string, recommender: string): Promise<BacklogEntry> {
+/** Only what's given changes. An empty Recommender clears it. */
+export async function updateBacklogEntry(
+  projectId: string,
+  edit: { recommender?: string; priority?: boolean },
+): Promise<BacklogEntry> {
   return await request<BacklogEntry>(`/api/backlog/${projectId}`, {
     method: "PATCH",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ recommender }),
+    body: JSON.stringify(edit),
   });
 }
 
