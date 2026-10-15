@@ -92,6 +92,11 @@ Review. Reviewing it from the Backlog carries the Recommender into the Review.
   oldest added; no other order puts it anywhere in particular. It belongs to
   the entry alone: it is not carried into a Review, and an entry removed and
   added again starts not priority.
+- **Date Recommended**: optionally, the day (no time) the Recommender
+  suggested the Project. It is not **Date Added**, the moment the entry went
+  into the Backlog, which Ambrosia sets and a User never does, though the two
+  are often the same day; nothing orders one against the other. It cannot be
+  in the future, and is never filled in unless the User gives it.
 
 A backlogged Project need not have a Review.
 

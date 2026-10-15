@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateRecommendedInput } from "../../components/DateRecommendedInput";
 import { RecommenderInput } from "../../components/RecommenderInput";
 import { Toggle } from "../../components/Toggle";
 import { candidateFacts, pickedCandidate, type Reviewable } from "../projects/candidate";
@@ -17,10 +18,10 @@ import { useAddToBacklog } from "./queries";
 
 /**
  * Puts a search result, or a reviewed Project, in the Backlog, asking who
- * recommended it — the one thing known now that a later Review will want —
- * and whether it's a priority. Left be, the entry has no Recommender and is
- * not a priority. A modal rather than a
- * popover, so on a phone it has the screen and the keyboard has room.
+ * recommended it and when — known now, and wanted by a later Review — and
+ * whether it's a priority. Left be, the entry has no Recommender, no Date
+ * Recommended and is not a priority. A modal rather than a popover, so on a
+ * phone it has the screen and the keyboard has room.
  */
 export function AddToBacklog({
   candidate,
@@ -43,13 +44,19 @@ function AddForm({ candidate, onDone }: { candidate: Reviewable; onDone: () => v
   const add = useAddToBacklog();
   const [recommender, setRecommender] = useState("");
   const [priority, setPriority] = useState(false);
+  const [dateRecommended, setDateRecommended] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError(null);
     try {
-      await add.mutateAsync({ project: pickedCandidate(candidate), recommender: recommender.trim(), priority });
+      await add.mutateAsync({
+        project: pickedCandidate(candidate),
+        recommender: recommender.trim(),
+        priority,
+        dateRecommended,
+      });
       onDone();
       toast.success("Added to the backlog");
     } catch (cause: unknown) {
@@ -64,7 +71,12 @@ function AddForm({ candidate, onDone }: { candidate: Reviewable; onDone: () => v
         <DialogDescription>{candidateFacts(candidate)}</DialogDescription>
       </DialogHeader>
 
-      <RecommenderInput value={recommender} onChange={setRecommender} />
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="min-w-48 flex-1">
+          <RecommenderInput value={recommender} onChange={setRecommender} />
+        </div>
+        <DateRecommendedInput value={dateRecommended} onChange={setDateRecommended} />
+      </div>
       <Toggle
         label="Priority"
         description="Listed first in the Backlog"

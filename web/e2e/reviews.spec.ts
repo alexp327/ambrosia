@@ -199,6 +199,9 @@ const expectRatingsOrdered = async (page: Page, compare: (a: number, b: number) 
     .toBe(true);
 
 /** Picks a sort key, then a direction, in the sort control's sheet or popover. */
+/** "Sat · 3 Jan 2026", as a liner note dates a day. */
+const linerNoteDay = /^\w{3} · \d{1,2} \w{3} \d{4}$/;
+
 const pickSort = async (page: Page, key: string, direction: string) => {
   await page.getByRole("button", { name: /^Sort: / }).click();
   await chipEditor(page).getByRole("radio", { name: key }).click();
@@ -758,7 +761,7 @@ test("the Backlog narrows by a chip and a search, sorts, and keeps it all in the
   await expect(row).toBeVisible();
 });
 
-test("a Backlog entry added as a priority leads the Backlog, and is reviewed from its page with its Recommender carried over", async ({ page }) => {
+test("a Backlog entry added as a priority with a Date Recommended leads the Backlog, and is reviewed from its page with its Recommender carried over", async ({ page }) => {
   // Typed rather than picked, so it's a name that only the Backlog knows.
   const recommender = "The record shop clerk";
   await page.goto("/search");
@@ -767,6 +770,13 @@ test("a Backlog entry added as a priority leads the Backlog, and is reviewed fro
   const modal = page.getByRole("dialog");
   await modal.getByLabel("Recommended by").fill(recommender);
   await modal.getByRole("switch", { name: "Priority" }).click();
+  // Blank until picked: the app never records a day it wasn't given.
+  const dateRecommended = modal.getByRole("button", { name: /^Date recommended / });
+  await expect(dateRecommended).toHaveText("None");
+  await dateRecommended.click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(dateRecommended).toHaveText(linerNoteDay);
+  const recommendedOn = await dateRecommended.innerText();
   await modal.getByRole("button", { name: "Add" }).click();
   await expect(modal).toBeHidden();
 
@@ -780,7 +790,12 @@ test("a Backlog entry added as a priority leads the Backlog, and is reviewed fro
   const first = page.getByRole("row").nth(1);
   await expect(first).toContainText(unreviewed.title);
   await expect(first.getByText("Priority", { exact: true })).toBeVisible();
-  await first.click();
+  // Sorted by it, the row says when it was recommended.
+  await pickSort(page, "Date recommended", "Newest first");
+  await expect(page).toHaveURL(/\?sort=-recommended$/);
+  const recommendedRow = page.getByRole("row").filter({ hasText: unreviewed.title });
+  await expect(recommendedRow).toContainText(recommendedOn);
+  await recommendedRow.click();
   await expect(page).toHaveURL(/\/backlog\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: unreviewed.title })).toBeVisible();
   await expect(page.getByRole("main")).toContainText(recommender);
@@ -797,6 +812,16 @@ test("a Backlog entry added as a priority leads the Backlog, and is reviewed fro
   await expect(chip).toBeHidden();
   await priority.click();
   await expect(chip).toBeVisible();
+
+  // Cleared and set again where it's read.
+  const onPage = page.getByRole("main").getByRole("button", { name: /^Date recommended / });
+  await expect(onPage).toHaveText(recommendedOn);
+  await onPage.click();
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(onPage).toHaveText("None");
+  await onPage.click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(onPage).toHaveText(recommendedOn);
 
   await page.getByRole("button", { name: "Review it" }).click();
   await expect(page.getByLabel("Recommended by")).toHaveValue(recommender);

@@ -80,17 +80,23 @@ export async function fetchBacklog(query: string, signal?: AbortSignal): Promise
 /**
  * The picked candidate travels with the entry, as it does with a Review, so
  * backlogging something never waits on the catalogue. An empty Recommender is
- * sent as none.
+ * sent as none, and so is an empty Date Recommended.
  */
 export async function addToBacklog(
   project: PickedCandidate,
   recommender: string,
   priority: boolean,
+  dateRecommended: string,
 ): Promise<BacklogEntry> {
   return await request<BacklogEntry>("/api/backlog", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ project, recommender: recommender === "" ? null : recommender, priority }),
+    body: JSON.stringify({
+      project,
+      recommender: recommender === "" ? null : recommender,
+      priority,
+      dateRecommended: dateRecommended === "" ? null : dateRecommended,
+    }),
   });
 }
 
@@ -99,10 +105,10 @@ export async function fetchBacklogEntry(projectId: string, signal?: AbortSignal)
   return await request<BacklogEntry>(`/api/backlog/${projectId}`, { signal });
 }
 
-/** Only what's given changes. An empty Recommender clears it. */
+/** Only what's given changes. An empty Recommender or Date Recommended clears it. */
 export async function updateBacklogEntry(
   projectId: string,
-  edit: { recommender?: string; priority?: boolean },
+  edit: { recommender?: string; priority?: boolean; dateRecommended?: string },
 ): Promise<BacklogEntry> {
   return await request<BacklogEntry>(`/api/backlog/${projectId}`, {
     method: "PATCH",

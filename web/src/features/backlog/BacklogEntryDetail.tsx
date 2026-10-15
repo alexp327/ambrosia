@@ -1,7 +1,8 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "../../components/DatePicker";
 import { RecommenderInput } from "../../components/RecommenderInput";
 import { Toggle } from "../../components/Toggle";
 import type { BacklogEntry } from "../../lib/api";
@@ -16,8 +17,8 @@ import { roll, rollParameter } from "./random";
 import { useTakeOffBacklog } from "./useTakeOffBacklog";
 
 /**
- * One Project in the Backlog, with what's known about it — who recommended it,
- * how long it has waited, whether it's a priority, and what the reviewer
+ * One Project in the Backlog, with what's known about it — who recommended it
+ * and when, how long it has waited, whether it's a priority, and what the reviewer
  * thought last time if they've reviewed it — and the three things to do next: review it, revise the Review
  * already written, or take it out of the Backlog.
  *
@@ -72,6 +73,7 @@ export function BacklogEntryDetail() {
       <dl className="m-0 flex flex-col gap-3">
         <Field label="Added">{addedOn(entry.dateAdded)}</Field>
         <Recommender entry={entry} />
+        <DateRecommended entry={entry} />
         <Priority entry={entry} />
         {review !== null && (
           <>
@@ -169,6 +171,49 @@ function Recommender({ entry }: { entry: BacklogEntry }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Set, corrected or cleared where it's read, often once the reviewer
+ * remembers. Each pick is saved at once, as Priority is: a date picked from a
+ * calendar has no draft worth a Save button.
+ */
+function DateRecommended({ entry }: { entry: BacklogEntry }) {
+  const id = useId();
+  const update = useUpdateBacklogEntry(entry.project.id);
+  const [error, setError] = useState<string | null>(null);
+
+  async function pick(dateRecommended: string) {
+    setError(null);
+    try {
+      await update.mutateAsync({ dateRecommended });
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  return (
+    <div>
+      <dt id={`${id}-label`} className="text-xs tracking-wider text-muted-foreground uppercase">
+        Date recommended
+      </dt>
+      <dd className="m-0 mt-0.5 flex flex-col gap-2">
+        <DatePicker
+          id={id}
+          label="Date recommended"
+          value={entry.dateRecommended ?? ""}
+          onChange={(date) => void pick(date)}
+          optional
+        />
+        {error !== null && (
+          <Alert variant="destructive">
+            <AlertTitle>Not saved</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+      </dd>
+    </div>
   );
 }
 

@@ -1,6 +1,7 @@
 import type { BacklogEntry } from "../../lib/api";
 import * as list from "../../listing/view";
 import { none } from "../../listing/view";
+import { linerNoteDate } from "../../lib/date";
 import { releaseDate } from "../reviews/format";
 
 /**
@@ -12,14 +13,24 @@ import { releaseDate } from "../reviews/format";
  *
  * A Type is the one a row shows ("Mixtape"). An empty Recommender is "none".
  * Reviewed is whether there is a Review of the Project: a Redux Review rather
- * than a first listen.
+ * than a first listen. An entry with no Date Recommended is in no range of
+ * them, and sorts as the oldest.
  *
  * The Backlog opens priority first, then longest-waiting, and its sort control
  * says so rather than hiding it. Every other sort is exactly that sort: only
  * this one puts priority anywhere in particular.
  */
 
-export type SortKey = "priority" | "added" | "artist" | "title" | "type" | "released" | "genre" | "recommender";
+export type SortKey =
+  | "priority"
+  | "added"
+  | "artist"
+  | "title"
+  | "type"
+  | "released"
+  | "genre"
+  | "recommender"
+  | "recommended";
 
 export type Sort = list.Sort<SortKey>;
 
@@ -36,6 +47,7 @@ export const backlogList: list.Vocabulary<SortKey, BacklogEntry> = {
     added: { kind: "dates", label: "Date added" },
     reviewed: { kind: "flag", label: "Reviewed" },
     priority: { kind: "flag", label: "Priority" },
+    recommended: { kind: "dates", label: "Date recommended" },
   },
   sorts: [
     // Within each end, the longest-waiting first, as the API orders it.
@@ -76,6 +88,15 @@ export const backlogList: list.Vocabulary<SortKey, BacklogEntry> = {
       ascending: "A to Z",
       startsAscending: true,
       detail: (entry) => (entry.recommender === none ? "No recommender" : entry.recommender),
+    },
+    {
+      key: "recommended",
+      label: "Date recommended",
+      descending: "Newest first",
+      ascending: "Oldest first",
+      // The row never shows it otherwise, so the order would be unreadable.
+      detail: ({ dateRecommended }) =>
+        dateRecommended === null ? "No date recommended" : linerNoteDate(dateRecommended),
     },
   ],
   defaultSort: { key: "priority", descending: true },

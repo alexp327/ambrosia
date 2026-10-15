@@ -21,17 +21,22 @@ import { useIsDesktop } from "../lib/useIsDesktop";
  *
  * The trigger is named by the field's label and then the date, so a screen
  * reader hears both, and is only as wide as the date it shows.
+ *
+ * `optional` where no date is an answer, like a Date Recommended nobody
+ * remembers: an empty value shows as "None", and the picker can clear it.
  */
 export function DatePicker({
   id,
   label,
   value,
   onChange,
+  optional = false,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
+  optional?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const desktop = useIsDesktop();
@@ -50,11 +55,13 @@ export function DatePicker({
       className="self-start text-base font-normal"
     >
       <CalendarIcon aria-hidden="true" className="text-muted-foreground" />
-      <span id={`${id}-value`}>{linerNoteDate(value)}</span>
+      <span id={`${id}-value`} className={value === "" ? "text-muted-foreground" : undefined}>
+        {value === "" ? "None" : linerNoteDate(value)}
+      </span>
     </Button>
   );
 
-  const picker = <Picker value={value} onPick={pick} />;
+  const picker = <Picker value={value} onPick={pick} optional={optional} />;
 
   if (desktop) {
     return (
@@ -81,16 +88,25 @@ export function DatePicker({
 }
 
 /** Cells are tap-sized in the sheet; the popover has a pointer to aim with. */
-function Picker({ value, onPick }: { value: string; onPick: (value: string) => void }) {
-  const selected = fromIsoDate(value);
+function Picker({
+  value,
+  onPick,
+  optional,
+}: {
+  value: string;
+  onPick: (value: string) => void;
+  optional: boolean;
+}) {
   const today = fromIsoDate(localToday());
+  // With nothing picked yet, the calendar opens on this month.
+  const selected = value === "" ? undefined : fromIsoDate(value);
   return (
     <div className="mx-auto flex flex-col items-stretch gap-2 pb-4 md:pb-3">
       <Calendar
         mode="single"
         required
         selected={selected}
-        defaultMonth={selected}
+        defaultMonth={selected ?? today}
         onSelect={(date) => onPick(toIsoDate(date))}
         disabled={{ after: today }}
         className="bg-transparent [--cell-size:--spacing(11)] md:[--cell-size:--spacing(9)]"
@@ -98,6 +114,11 @@ function Picker({ value, onPick }: { value: string; onPick: (value: string) => v
       <Button type="button" variant="ghost" className="mx-3" onClick={() => onPick(localToday())}>
         Today
       </Button>
+      {optional && value !== "" && (
+        <Button type="button" variant="ghost" className="mx-3" onClick={() => onPick("")}>
+          Clear
+        </Button>
+      )}
     </div>
   );
 }
