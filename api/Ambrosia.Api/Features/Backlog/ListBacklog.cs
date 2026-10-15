@@ -68,12 +68,6 @@ internal static class BacklogList
                 emptyAllowed: true,
                 "Exact recommenders, comma-separated, an empty one meaning none; a leading ! means \"is not\". \\ escapes a comma, ! or \\ in a value.",
                 value => $"'{value}' is not a recommender filter. Use values separated by commas, empty for none, with ! for \"is not\" and \\ before a comma, ! or \\ in a value."),
-            ListFilters.Days<BacklogEntry>(
-                "added",
-                e => e.DateAdded,
-                "A range of days added, YYYY-MM-DD in UTC, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31.",
-                value => $"'{value}' is not a date added filter. Use YYYY-MM-DD dates as 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31."),
-
             ListFilters.Dates<BacklogEntry>(
                 "recommended",
                 e => e.DateRecommended,
@@ -110,9 +104,9 @@ internal static class BacklogList
                 Then = [(e => e.DateAdded, false), (e => e.Id, false)],
             },
 
-            // Two added in the same instant still come in the same order every
-            // time; every other key falls back to the date added.
-            new ListSort<BacklogEntry>("added", e => e.DateAdded) { Then = [(e => e.Id, false)] },
+            // Every other key falls back to the date added, though the date
+            // added is no longer a sort of its own: Date Recommended is the
+            // date that means something to the reviewer.
             new ListSort<BacklogEntry>("artist", e => e.Project.Artist.ToLower()),
             new ListSort<BacklogEntry>("title", e => e.Project.Title.ToLower()),
             new ListSort<BacklogEntry>(

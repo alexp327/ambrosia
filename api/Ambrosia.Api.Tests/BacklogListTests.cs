@@ -83,9 +83,6 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
     [InlineData("recommender=Mom", new[] { "Dummy" })]
     [InlineData("recommender=", new[] { "My Iron Lung" })]
     [InlineData("recommender=!Mom,", new[] { "Acid Rap", "Illmatic" })]
-    [InlineData("added=2026-02-01..2026-03-01", new[] { "My Iron Lung", "Illmatic" })]
-    [InlineData("added=..2026-01-31", new[] { "Dummy" })]
-    [InlineData("added=2026-03-02..", new[] { "Acid Rap" })]
     [InlineData("reviewed=yes", new[] { "My Iron Lung", "Illmatic" })]
     [InlineData("reviewed=no", new[] { "Acid Rap", "Dummy" })]
     [InlineData("type=Album&reviewed=no", new[] { "Dummy" })]
@@ -126,8 +123,6 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
     [Theory]
     [InlineData("sort=-priority", new[] { "My Iron Lung", "Acid Rap", "Dummy", "Illmatic" })]
     [InlineData("sort=priority", new[] { "Dummy", "Illmatic", "My Iron Lung", "Acid Rap" })]
-    [InlineData("sort=added", new[] { "Dummy", "My Iron Lung", "Illmatic", "Acid Rap" })]
-    [InlineData("sort=-added", new[] { "Acid Rap", "Illmatic", "My Iron Lung", "Dummy" })]
     [InlineData("sort=artist", new[] { "Acid Rap", "Illmatic", "Dummy", "My Iron Lung" })]
     [InlineData("sort=-artist", new[] { "My Iron Lung", "Dummy", "Illmatic", "Acid Rap" })]
     [InlineData("sort=title", new[] { "Acid Rap", "Dummy", "Illmatic", "My Iron Lung" })]
@@ -153,8 +148,7 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
     [InlineData("rating=9", "rating")]
     [InlineData("reviewed=maybe", "reviewed")]
     [InlineData("priority=maybe", "priority")]
-    [InlineData("added=2026-02-30..", "added")]
-    [InlineData("added=2026", "added")]
+    [InlineData("added=2026-01-01..", "added")]
     [InlineData("recommended=2026", "recommended")]
     [InlineData("recommended=2025-02-30..", "recommended")]
     [InlineData("genre=", "genre")]
@@ -162,6 +156,7 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
     [InlineData("q=%20", "q")]
     [InlineData("q=nas&q=mom", "q")]
     [InlineData("sort=rating", "sort")]
+    [InlineData("sort=added", "sort")]
     public async Task Reject_a_parameter_it_does_not_understand(string query, string parameter)
     {
         using var client = await BacklogAsync();

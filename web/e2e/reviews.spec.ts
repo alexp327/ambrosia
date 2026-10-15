@@ -801,11 +801,11 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
   );
   expect(at).toBeGreaterThanOrEqual(0);
   expect(isPriority.slice(0, at).every(Boolean)).toBe(true);
-  // Sorted by it, the row says when it was recommended.
+  // The row says when it was recommended, without the weekday, and sorts by it.
+  await expect(added).toContainText(recommendedOn.split(" · ")[1]);
   await pickSort(page, "Date recommended", "Newest first");
   await expect(page).toHaveURL(/\?sort=-recommended$/);
   const recommendedRow = page.getByRole("row").filter({ hasText: unreviewed.title });
-  await expect(recommendedRow).toContainText(recommendedOn);
   await recommendedRow.click();
   await expect(page).toHaveURL(/\/backlog\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: unreviewed.title })).toBeVisible();

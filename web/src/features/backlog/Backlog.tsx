@@ -5,10 +5,10 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FilterChips } from "../../listing/FilterChips";
 import { SortControl } from "../../listing/SortControl";
+import { shortDate } from "../../lib/date";
 import { activeChips } from "../../listing/view";
 import { CoverArt } from "../projects/CoverArt";
 import { releaseYear } from "../reviews/format";
-import { addedOn } from "./backlog";
 import { PriorityChip } from "./PriorityChip";
 import { useBacklog } from "./queries";
 import { roll } from "./random";
@@ -117,12 +117,12 @@ export function Backlog() {
                   <TableHead>Title</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead>Year</TableHead>
-                  <TableHead>Added</TableHead>
+                  <TableHead>Recommended</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {entries.map((entry) => {
-                  const { id, project, dateAdded, priority } = entry;
+                  const { id, project, dateRecommended, priority } = entry;
                   const detail = rowDetail(entry, view.sort);
                   return (
                     <TableRow
@@ -146,7 +146,7 @@ export function Backlog() {
                       </TableCell>
                       <TableCell>{project.type}</TableCell>
                       <TableCell className="tabular-nums">{releaseYear(project.firstReleaseDate)}</TableCell>
-                      <TableCell className="tabular-nums">{addedOn(dateAdded)}</TableCell>
+                      <TableCell className="tabular-nums">{dateRecommended !== null && shortDate(dateRecommended)}</TableCell>
                     </TableRow>
                   );
                 })}

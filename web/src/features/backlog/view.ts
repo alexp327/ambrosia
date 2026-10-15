@@ -1,7 +1,6 @@
 import type { BacklogEntry } from "../../lib/api";
 import * as list from "../../listing/view";
 import { none } from "../../listing/view";
-import { linerNoteDate } from "../../lib/date";
 import { releaseDate } from "../reviews/format";
 
 /**
@@ -14,7 +13,8 @@ import { releaseDate } from "../reviews/format";
  * A Type is the one a row shows ("Mixtape"). An empty Recommender is "none".
  * Reviewed is whether there is a Review of the Project: a Redux Review rather
  * than a first listen. An entry with no Date Recommended is in no range of
- * them, and sorts as the oldest.
+ * them, and sorts as the oldest. The date added is neither filtered nor sorted
+ * on: Date Recommended is the date a row shows.
  *
  * The Backlog opens priority first, then longest-waiting, and its sort control
  * says so rather than hiding it. Every other sort is exactly that sort: only
@@ -23,7 +23,6 @@ import { releaseDate } from "../reviews/format";
 
 export type SortKey =
   | "priority"
-  | "added"
   | "artist"
   | "title"
   | "type"
@@ -44,7 +43,6 @@ export const backlogList: list.Vocabulary<SortKey, BacklogEntry> = {
     released: { kind: "years", label: "Release year" },
     genre: { kind: "text", label: "Genre" },
     recommender: { kind: "text", label: "Recommender", emptyAllowed: true },
-    added: { kind: "dates", label: "Date added" },
     reviewed: { kind: "flag", label: "Reviewed" },
     priority: { kind: "flag", label: "Priority" },
     recommended: { kind: "dates", label: "Date recommended" },
@@ -58,8 +56,6 @@ export const backlogList: list.Vocabulary<SortKey, BacklogEntry> = {
       ascending: "Priority last",
       namedByDirection: true,
     },
-    // Starts at the longest-waiting, as the Backlog does within each priority.
-    { key: "added", label: "Date added", descending: "Newest first", ascending: "Oldest first", startsAscending: true },
     { key: "artist", label: "Artist", descending: "Z to A", ascending: "A to Z", startsAscending: true },
     { key: "title", label: "Title", descending: "Z to A", ascending: "A to Z", startsAscending: true },
     { key: "type", label: "Type", descending: "Z to A", ascending: "A to Z", startsAscending: true },
@@ -89,15 +85,8 @@ export const backlogList: list.Vocabulary<SortKey, BacklogEntry> = {
       startsAscending: true,
       detail: (entry) => (entry.recommender === none ? "No recommender" : entry.recommender),
     },
-    {
-      key: "recommended",
-      label: "Date recommended",
-      descending: "Newest first",
-      ascending: "Oldest first",
-      // The row never shows it otherwise, so the order would be unreadable.
-      detail: ({ dateRecommended }) =>
-        dateRecommended === null ? "No date recommended" : linerNoteDate(dateRecommended),
-    },
+    // The row shows the date already.
+    { key: "recommended", label: "Date recommended", descending: "Newest first", ascending: "Oldest first" },
   ],
   defaultSort: { key: "priority", descending: true },
   searchable: true,

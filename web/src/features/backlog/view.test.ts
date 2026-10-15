@@ -22,7 +22,7 @@ describe("readView", () => {
   it("reads each of the Backlog's fields", () => {
     expect(
       readView(
-        "artist=Nas&title=!lung&type=Album,EP&released=1990..1999&genre=hip hop&recommender=Mom,&added=2026-01-01..&reviewed=no&priority=yes&recommended=..2025-12-31",
+        "artist=Nas&title=!lung&type=Album,EP&released=1990..1999&genre=hip hop&recommender=Mom,&reviewed=no&priority=yes&recommended=..2025-12-31",
       ).chips,
     ).toEqual([
       { field: "artist", negated: false, values: ["Nas"] },
@@ -31,7 +31,6 @@ describe("readView", () => {
       { field: "released", from: 1990, to: 1999 },
       { field: "genre", negated: false, values: ["hip hop"] },
       { field: "recommender", negated: false, values: ["Mom", ""] },
-      { field: "added", from: "2026-01-01", to: null },
       { field: "reviewed", value: false },
       { field: "priority", value: true },
       { field: "recommended", from: null, to: "2025-12-31" },
@@ -45,7 +44,6 @@ describe("readView", () => {
   it("reads every sort", () => {
     for (const key of [
       "priority",
-      "added",
       "artist",
       "title",
       "type",
@@ -64,8 +62,7 @@ describe("readView", () => {
     "reviewed=maybe",
     "reviewed=",
     "priority=maybe",
-    "added=2026-02-30..",
-    "added=2026",
+    "added=2026-01-01..",
     "recommended=2026-02-30..",
     "recommended=2026",
     "genre=",
@@ -83,6 +80,7 @@ describe("readView", () => {
 
   it("falls back to the default for a sort the Backlog doesn't have", () => {
     expect(readView("sort=rating").sort).toEqual(defaultSort);
+    expect(readView("sort=added").sort).toEqual(defaultSort);
   });
 });
 
@@ -91,9 +89,8 @@ describe("writeView", () => {
     expect(writeView({ chips: [], sort: defaultSort })).toBe("");
   });
 
-  it("writes priority last, and oldest added, since neither is the default any more", () => {
+  it("writes priority last, since it isn't the default", () => {
     expect(writeView({ chips: [], sort: { key: "priority", descending: false } })).toBe("sort=priority");
-    expect(writeView({ chips: [], sort: { key: "added", descending: false } })).toBe("sort=added");
   });
 
   it("round-trips every field, the search and a sort", () => {
@@ -101,7 +98,7 @@ describe("writeView", () => {
       chips: [
         { field: "artist", negated: true, values: ["Tyler, The Creator", "Nas"] },
         { field: "genre", negated: false, values: ["hip hop"] },
-        { field: "added", from: null, to: "2026-03-31" },
+        { field: "recommended", from: null, to: "2026-03-31" },
         { field: "reviewed", value: true, off: true },
       ],
       q: "50% off, !",
@@ -118,19 +115,15 @@ describe("writeView", () => {
 
 describe("apiQuery", () => {
   it("sends the search and the chips that are on", () => {
-    const view = readView("~artist=Nas&reviewed=no&q=mom&sort=-added");
+    const view = readView("~artist=Nas&reviewed=no&q=mom&sort=-recommended");
 
-    expect(apiQuery(view)).toBe("reviewed=no&q=mom&sort=-added");
+    expect(apiQuery(view)).toBe("reviewed=no&q=mom&sort=-recommended");
   });
 });
 
 describe("sortBy", () => {
   it("starts priority at priority first", () => {
     expect(sortBy("priority")).toEqual({ key: "priority", descending: true });
-  });
-
-  it("starts date added at the longest-waiting, as the Backlog does", () => {
-    expect(sortBy("added")).toEqual({ key: "added", descending: false });
   });
 
   it("starts date recommended at the newest", () => {
@@ -141,18 +134,8 @@ describe("sortBy", () => {
 describe("rowDetail", () => {
   const entry = { recommender: "Mom", dateRecommended: "2026-01-03" } as BacklogEntry;
 
-  it("shows the date recommended when sorting by it, either way", () => {
-    expect(rowDetail(entry, { key: "recommended", descending: true })).toBe("Sat · 3 Jan 2026");
-    expect(rowDetail(entry, { key: "recommended", descending: false })).toBe("Sat · 3 Jan 2026");
-  });
-
-  it("says when there is no date recommended", () => {
-    expect(rowDetail({ ...entry, dateRecommended: null }, { key: "recommended", descending: true })).toBe(
-      "No date recommended",
-    );
-  });
-
-  it("adds nothing for date recommended under another sort", () => {
+  it("adds nothing for date recommended, which the row already shows", () => {
+    expect(rowDetail(entry, { key: "recommended", descending: true })).toBeUndefined();
     expect(rowDetail(entry, defaultSort)).toBeUndefined();
   });
 });
@@ -164,7 +147,7 @@ describe("sortLabel", () => {
   });
 
   it("names every other sort by its key", () => {
-    expect(sortLabel(backlogList, { key: "added", descending: true })).toBe("Date added");
+    expect(sortLabel(backlogList, { key: "recommended", descending: true })).toBe("Date recommended");
   });
 });
 
@@ -175,7 +158,6 @@ describe("chipLabel", () => {
     expect(chipLabel({ field: "genre", negated: true, values: ["hip hop", "jazz"] })).toBe(
       "Genre is not hip hop or jazz",
     );
-    expect(chipLabel({ field: "added", from: "2026-01-01", to: "2026-01-31" })).toMatch(/^Date added is /);
     expect(chipLabel({ field: "recommended", from: "2026-01-01", to: null })).toMatch(/^Date recommended is /);
   });
 });

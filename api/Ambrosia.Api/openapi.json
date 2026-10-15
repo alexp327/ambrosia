@@ -347,14 +347,6 @@
             }
           },
           {
-            "name": "added",
-            "in": "query",
-            "description": "A range of days added, YYYY-MM-DD in UTC, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "recommended",
             "in": "query",
             "description": "A range of days recommended, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. An entry with none is in no range.",
@@ -389,7 +381,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "One key, priority, added, artist, title, type, released, genre, recommender or recommended, ascending; a leading - means descending. Yes is higher than no. Defaults to -priority.",
+            "description": "One key, priority, artist, title, type, released, genre, recommender or recommended, ascending; a leading - means descending. Yes is higher than no. Defaults to -priority.",
             "schema": {
               "type": "string"
             }
