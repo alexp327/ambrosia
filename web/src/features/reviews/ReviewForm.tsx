@@ -5,8 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Slider } from "@/components/ui/slider";
 import { DatePicker } from "../../components/DatePicker";
-import { DateRecommendedInput } from "../../components/DateRecommendedInput";
-import { RecommenderInput } from "../../components/RecommenderInput";
+import { RecommendationInputs } from "../../components/RecommendationInputs";
 import { Toggle } from "../../components/Toggle";
 import { LevelBar, LevelWell } from "./LevelBar";
 import { RatingNumeral } from "./RatingNumeral";
@@ -85,16 +84,12 @@ export function ReviewForm({
         )}
       </Field>
 
-      {/* Side by side, as on Add to Backlog: who said to listen, and when. */}
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="min-w-48 flex-1">
-          <RecommenderInput value={values.recommender} onChange={(recommender) => set("recommender", recommender)} />
-        </div>
-        <DateRecommendedInput
-          value={values.dateRecommended}
-          onChange={(dateRecommended) => set("dateRecommended", dateRecommended)}
-        />
-      </div>
+      <RecommendationInputs
+        recommender={values.recommender}
+        dateRecommended={values.dateRecommended}
+        onRecommenderChange={(recommender) => set("recommender", recommender)}
+        onDateRecommendedChange={(dateRecommended) => set("dateRecommended", dateRecommended)}
+      />
 
       <Toggle
         label="I own a physical copy"

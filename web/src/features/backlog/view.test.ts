@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { BacklogEntry } from "../../lib/api";
+import { sortLabel } from "../../listing/view";
 import {
   apiQuery,
+  backlogList,
   chipLabel,
   defaultSort,
   readView,
   rowDetail,
   sortBy,
-  sortLabel,
   textOptions,
   writeView,
   type ListView,
@@ -158,12 +159,12 @@ describe("rowDetail", () => {
 
 describe("sortLabel", () => {
   it("says which end priority is at, since that is the whole of the sort", () => {
-    expect(sortLabel(defaultSort)).toBe("Priority first");
-    expect(sortLabel({ key: "priority", descending: false })).toBe("Priority last");
+    expect(sortLabel(backlogList, defaultSort)).toBe("Priority first");
+    expect(sortLabel(backlogList, { key: "priority", descending: false })).toBe("Priority last");
   });
 
   it("names every other sort by its key", () => {
-    expect(sortLabel({ key: "added", descending: true })).toBe("Date added");
+    expect(sortLabel(backlogList, { key: "added", descending: true })).toBe("Date added");
   });
 });
 

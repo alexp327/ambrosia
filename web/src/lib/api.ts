@@ -30,6 +30,12 @@ export type ReviewEdit = Partial<components["schemas"]["UpdateReviewRequest"]>;
 /** Everything a new Review needs, minus the Project the caller picked. */
 export type NewReview = Omit<components["schemas"]["CreateReview"], "project">;
 
+/** Everything a new Backlog Entry needs, minus the Project the caller picked. */
+export type NewBacklogEntry = Omit<components["schemas"]["AddToBacklog"], "project">;
+
+/** A partial update, as {@link ReviewEdit} is: a field left out is left alone. */
+export type BacklogEdit = Partial<components["schemas"]["UpdateBacklogEntryRequest"]>;
+
 /**
  * The API is same-origin: Caddy proxies /api to the API and everything else to
  * the nginx that serves this SPA, and `npm run dev` proxies the same path.
@@ -79,24 +85,13 @@ export async function fetchBacklog(query: string, signal?: AbortSignal): Promise
 
 /**
  * The picked candidate travels with the entry, as it does with a Review, so
- * backlogging something never waits on the catalogue. An empty Recommender is
- * sent as none, and so is an empty Date Recommended.
+ * backlogging something never waits on the catalogue.
  */
-export async function addToBacklog(
-  project: PickedCandidate,
-  recommender: string,
-  priority: boolean,
-  dateRecommended: string,
-): Promise<BacklogEntry> {
+export async function addToBacklog(project: PickedCandidate, entry: NewBacklogEntry): Promise<BacklogEntry> {
   return await request<BacklogEntry>("/api/backlog", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      project,
-      recommender: recommender === "" ? null : recommender,
-      priority,
-      dateRecommended: dateRecommended === "" ? null : dateRecommended,
-    }),
+    body: JSON.stringify({ project, ...entry }),
   });
 }
 
@@ -108,7 +103,7 @@ export async function fetchBacklogEntry(projectId: string, signal?: AbortSignal)
 /** Only what's given changes. An empty Recommender or Date Recommended clears it. */
 export async function updateBacklogEntry(
   projectId: string,
-  edit: { recommender?: string; priority?: boolean; dateRecommended?: string },
+  edit: BacklogEdit,
 ): Promise<BacklogEntry> {
   return await request<BacklogEntry>(`/api/backlog/${projectId}`, {
     method: "PATCH",

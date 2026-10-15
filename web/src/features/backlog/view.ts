@@ -115,8 +115,6 @@ export const chipLabel = (chip: list.Chip) => list.chipLabel(backlogList, chip);
 
 export const sortBy = (key: SortKey) => list.sortBy(backlogList, key);
 
-export const sortLabel = (sort: Sort) => list.sortLabel(backlogList, sort);
-
 export const rowDetail = (entry: BacklogEntry, sort: Sort) => list.rowDetail(backlogList, entry, sort);
 
 /**

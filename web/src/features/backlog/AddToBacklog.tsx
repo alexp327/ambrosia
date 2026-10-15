@@ -10,8 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DateRecommendedInput } from "../../components/DateRecommendedInput";
-import { RecommenderInput } from "../../components/RecommenderInput";
+import { RecommendationInputs } from "../../components/RecommendationInputs";
 import { Toggle } from "../../components/Toggle";
 import { candidateFacts, pickedCandidate, type Reviewable } from "../projects/candidate";
 import { useAddToBacklog } from "./queries";
@@ -51,11 +50,15 @@ function AddForm({ candidate, onDone }: { candidate: Reviewable; onDone: () => v
     event.preventDefault();
     setError(null);
     try {
+      const trimmed = recommender.trim();
       await add.mutateAsync({
         project: pickedCandidate(candidate),
-        recommender: recommender.trim(),
-        priority,
-        dateRecommended,
+        // Left empty, each is sent as none.
+        entry: {
+          recommender: trimmed === "" ? null : trimmed,
+          priority,
+          dateRecommended: dateRecommended === "" ? null : dateRecommended,
+        },
       });
       onDone();
       toast.success("Added to the backlog");
@@ -71,12 +74,12 @@ function AddForm({ candidate, onDone }: { candidate: Reviewable; onDone: () => v
         <DialogDescription>{candidateFacts(candidate)}</DialogDescription>
       </DialogHeader>
 
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="min-w-48 flex-1">
-          <RecommenderInput value={recommender} onChange={setRecommender} />
-        </div>
-        <DateRecommendedInput value={dateRecommended} onChange={setDateRecommended} />
-      </div>
+      <RecommendationInputs
+        recommender={recommender}
+        dateRecommended={dateRecommended}
+        onRecommenderChange={setRecommender}
+        onDateRecommendedChange={setDateRecommended}
+      />
       <Toggle
         label="Priority"
         description="Listed first in the Backlog"

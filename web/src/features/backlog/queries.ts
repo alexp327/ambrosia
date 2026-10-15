@@ -5,6 +5,8 @@ import {
   fetchBacklogEntry,
   removeFromBacklog,
   updateBacklogEntry,
+  type BacklogEdit,
+  type NewBacklogEntry,
   type PickedCandidate,
 } from "../../lib/api";
 import { reviewKeys } from "../reviews/queries";
@@ -53,17 +55,8 @@ export function useAddToBacklog() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({
-      project,
-      recommender,
-      priority,
-      dateRecommended,
-    }: {
-      project: PickedCandidate;
-      recommender: string;
-      priority: boolean;
-      dateRecommended: string;
-    }) => addToBacklog(project, recommender, priority, dateRecommended),
+    mutationFn: ({ project, entry }: { project: PickedCandidate; entry: NewBacklogEntry }) =>
+      addToBacklog(project, entry),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: backlogKeys.all }),
@@ -77,8 +70,7 @@ export function useUpdateBacklogEntry(projectId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (edit: { recommender?: string; priority?: boolean; dateRecommended?: string }) =>
-      updateBacklogEntry(projectId, edit),
+    mutationFn: (edit: BacklogEdit) => updateBacklogEntry(projectId, edit),
     onSuccess: async (updated) => {
       queryClient.setQueryData(backlogKeys.entry(projectId), updated);
       await Promise.all([

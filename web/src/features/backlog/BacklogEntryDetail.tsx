@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "../../components/DatePicker";
 import { RecommenderInput } from "../../components/RecommenderInput";
 import { Toggle } from "../../components/Toggle";
-import type { BacklogEntry } from "../../lib/api";
+import type { BacklogEdit, BacklogEntry } from "../../lib/api";
 import { shortDate } from "../../lib/date";
 import { RecordInSleeve } from "../projects/RecordInSleeve";
 import { releaseYear } from "../reviews/format";
@@ -111,10 +111,9 @@ export function BacklogEntryDetail() {
  * wrote, and often only remembered later.
  */
 function Recommender({ entry }: { entry: BacklogEntry }) {
-  const update = useUpdateBacklogEntry(entry.project.id);
+  const { save: saveEdit, error, clearError, isPending } = useSaveEdit(entry.project.id);
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(entry.recommender);
-  const [error, setError] = useState<string | null>(null);
 
   if (!editing) {
     return (
@@ -131,7 +130,7 @@ function Recommender({ entry }: { entry: BacklogEntry }) {
             className="h-auto px-0"
             onClick={() => {
               setValue(entry.recommender);
-              setError(null);
+              clearError();
               setEditing(true);
             }}
           >
@@ -144,29 +143,18 @@ function Recommender({ entry }: { entry: BacklogEntry }) {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    setError(null);
-    try {
-      await update.mutateAsync({ recommender: value.trim() });
-      setEditing(false);
-    } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    }
+    if (await saveEdit({ recommender: value.trim() })) setEditing(false);
   }
 
   return (
     <form className="flex flex-col gap-3" onSubmit={save}>
       <RecommenderInput value={value} onChange={setValue} />
-      {error !== null && (
-        <Alert variant="destructive">
-          <AlertTitle>Not saved</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      <NotSaved error={error} />
       <div className="flex gap-3">
-        <Button type="submit" disabled={update.isPending}>
-          {update.isPending ? "Saving…" : "Save"}
+        <Button type="submit" disabled={isPending}>
+          {isPending ? "Saving…" : "Save"}
         </Button>
-        <Button type="button" variant="ghost" onClick={() => setEditing(false)} disabled={update.isPending}>
+        <Button type="button" variant="ghost" onClick={() => setEditing(false)} disabled={isPending}>
           Cancel
         </Button>
       </div>
@@ -181,17 +169,7 @@ function Recommender({ entry }: { entry: BacklogEntry }) {
  */
 function DateRecommended({ entry }: { entry: BacklogEntry }) {
   const id = useId();
-  const update = useUpdateBacklogEntry(entry.project.id);
-  const [error, setError] = useState<string | null>(null);
-
-  async function pick(dateRecommended: string) {
-    setError(null);
-    try {
-      await update.mutateAsync({ dateRecommended });
-    } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    }
-  }
+  const { save, error } = useSaveEdit(entry.project.id);
 
   return (
     <div>
@@ -203,15 +181,10 @@ function DateRecommended({ entry }: { entry: BacklogEntry }) {
           id={id}
           label="Date recommended"
           value={entry.dateRecommended ?? ""}
-          onChange={(date) => void pick(date)}
+          onChange={(dateRecommended) => void save({ dateRecommended })}
           optional
         />
-        {error !== null && (
-          <Alert variant="destructive">
-            <AlertTitle>Not saved</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        <NotSaved error={error} />
       </dd>
     </div>
   );
@@ -222,17 +195,7 @@ function DateRecommended({ entry }: { entry: BacklogEntry }) {
  * at once: a switch has no draft worth a Save button.
  */
 function Priority({ entry }: { entry: BacklogEntry }) {
-  const update = useUpdateBacklogEntry(entry.project.id);
-  const [error, setError] = useState<string | null>(null);
-
-  async function flip(priority: boolean) {
-    setError(null);
-    try {
-      await update.mutateAsync({ priority });
-    } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    }
-  }
+  const { save, error } = useSaveEdit(entry.project.id);
 
   return (
     <div>
@@ -240,15 +203,44 @@ function Priority({ entry }: { entry: BacklogEntry }) {
         label="Priority"
         description="Listed first in the Backlog"
         checked={entry.priority}
-        onCheckedChange={(checked) => void flip(checked)}
+        onCheckedChange={(priority) => void save({ priority })}
       />
-      {error !== null && (
-        <Alert variant="destructive">
-          <AlertTitle>Not saved</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      <NotSaved error={error} />
     </div>
+  );
+}
+
+/**
+ * One edit to the entry, saved at once, keeping what went wrong for
+ * {@link NotSaved} to show beside the control that made it. Resolves to
+ * whether it was saved, so a form knows to close.
+ */
+function useSaveEdit(projectId: string) {
+  const update = useUpdateBacklogEntry(projectId);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(edit: BacklogEdit): Promise<boolean> {
+    setError(null);
+    try {
+      await update.mutateAsync(edit);
+      return true;
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+      return false;
+    }
+  }
+
+  return { save, error, clearError: () => setError(null), isPending: update.isPending };
+}
+
+function NotSaved({ error }: { error: string | null }) {
+  if (error === null) return null;
+
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>Not saved</AlertTitle>
+      <AlertDescription>{error}</AlertDescription>
+    </Alert>
   );
 }
 
