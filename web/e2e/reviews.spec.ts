@@ -791,10 +791,10 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
   await backlogTab(page).click();
   const rows = page.getByRole("row");
   const added = rows.filter({ hasText: unreviewed.title });
-  await expect(added.getByText("Priority", { exact: true })).toBeVisible();
+  await expect(added.getByRole("img", { name: "Priority" })).toBeVisible();
   const entries = (await rows.all()).slice(1);
   const isPriority = await Promise.all(
-    entries.map(async (row) => (await row.getByText("Priority", { exact: true }).count()) > 0),
+    entries.map(async (row) => (await row.getByRole("img", { name: "Priority" }).count()) > 0),
   );
   const at = (await Promise.all(entries.map((row) => row.innerText()))).findIndex((text) =>
     text.includes(unreviewed.title),
@@ -813,8 +813,7 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
   await expect(backlogTab(page)).toHaveAttribute("aria-current", "page");
 
   // Unmarked and marked again where it's read.
-  // In the header, by the title: the switch below is labelled Priority too.
-  const chip = page.getByRole("main").locator("header").getByText("Priority", { exact: true });
+  const chip = page.getByRole("main").getByRole("img", { name: "Priority" });
   const priority = page.getByRole("switch", { name: "Priority" });
   await expect(chip).toBeVisible();
   await expect(priority).toBeChecked();
