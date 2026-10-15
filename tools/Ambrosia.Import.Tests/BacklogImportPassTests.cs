@@ -48,6 +48,8 @@ public sealed class BacklogImportPassTests
         var json = JsonDocument.Parse(Assert.Single(api.Posts).Body).RootElement;
         Assert.Equal(JsonValueKind.Null, json.GetProperty("dateRecommended").ValueKind);
         Assert.False(json.GetProperty("priority").GetBoolean());
+        // A blank recommender is none, not an empty name.
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("recommender").ValueKind);
     }
 
     [Theory]

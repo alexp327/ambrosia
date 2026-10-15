@@ -193,7 +193,7 @@ public sealed class ImportPass(HttpClient api, IProjectCatalog catalog, TextWrit
     private static object Body(BacklogRow row, PickedCandidate project, DateOnly? dateRecommended) => new
     {
         project,
-        recommender = row.Recommender,
+        recommender = row.Recommender.Length == 0 ? null : row.Recommender,
         priority = row.Priority,
         dateRecommended = dateRecommended?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
     };
