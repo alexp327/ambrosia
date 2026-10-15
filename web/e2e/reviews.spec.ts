@@ -786,11 +786,21 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
   await expect(page.getByRole("button", { name: /^Date recommended / })).toHaveText(recommendedOn);
   await page.getByRole("button", { name: "← Pick something else" }).click();
 
-  // The only priority, so first of everything earlier journeys left, with its chip.
+  // With its chip, and ahead of every entry that isn't a priority — whatever
+  // else the database holds, priority or not.
   await backlogTab(page).click();
-  const first = page.getByRole("row").nth(1);
-  await expect(first).toContainText(unreviewed.title);
-  await expect(first.getByText("Priority", { exact: true })).toBeVisible();
+  const rows = page.getByRole("row");
+  const added = rows.filter({ hasText: unreviewed.title });
+  await expect(added.getByText("Priority", { exact: true })).toBeVisible();
+  const entries = (await rows.all()).slice(1);
+  const isPriority = await Promise.all(
+    entries.map(async (row) => (await row.getByText("Priority", { exact: true }).count()) > 0),
+  );
+  const at = (await Promise.all(entries.map((row) => row.innerText()))).findIndex((text) =>
+    text.includes(unreviewed.title),
+  );
+  expect(at).toBeGreaterThanOrEqual(0);
+  expect(isPriority.slice(0, at).every(Boolean)).toBe(true);
   // Sorted by it, the row says when it was recommended.
   await pickSort(page, "Date recommended", "Newest first");
   await expect(page).toHaveURL(/\?sort=-recommended$/);
