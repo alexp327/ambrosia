@@ -347,6 +347,14 @@
             }
           },
           {
+            "name": "recommended",
+            "in": "query",
+            "description": "A range of days recommended, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. An entry with none is in no range.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "reviewed",
             "in": "query",
             "description": "yes or no: whether the reviewer has a Review of the Project, so a Redux Review or a first listen.",
@@ -373,7 +381,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "One key, priority, added, artist, title, type, released, genre or recommender, ascending; a leading - means descending. Yes is higher than no. Defaults to -priority.",
+            "description": "One key, priority, added, artist, title, type, released, genre, recommender or recommended, ascending; a leading - means descending. Yes is higher than no. Defaults to -priority.",
             "schema": {
               "type": "string"
             }
@@ -538,6 +546,12 @@
           "priority": {
             "type": "boolean",
             "default": false
+          },
+          "dateRecommended": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -548,6 +562,7 @@
           "dateAdded",
           "recommender",
           "priority",
+          "dateRecommended",
           "review"
         ],
         "type": "object",
@@ -568,6 +583,13 @@
           },
           "priority": {
             "type": "boolean"
+          },
+          "dateRecommended": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           },
           "review": {
             "oneOf": [
@@ -927,6 +949,12 @@
             "type": [
               "null",
               "boolean"
+            ]
+          },
+          "dateRecommended": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }

@@ -156,6 +156,36 @@ public sealed class MigrationTests(PostgresFixture postgres)
         Assert.Equal(1, await RowCountAsync(connectionString, "backlog_entries WHERE NOT priority AND recommender = 'Mom'"));
     }
 
+    /// <summary>No Date Recommended is invented for an entry that never had one.</summary>
+    [Fact]
+    public async Task Leave_existing_Backlog_Entries_with_no_date_recommended()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        await using (var db = new AmbrosiaDbContext(
+            new DbContextOptionsBuilder<AmbrosiaDbContext>().UseNpgsql(connectionString).Options))
+        {
+            await db.Database.MigrateAsync("20261015145203_AddBacklogPriority");
+        }
+
+        var project = Guid.NewGuid();
+        await ExecuteAsync(
+            connectionString,
+            $$"""
+            INSERT INTO projects (id, musicbrainz_id, artist, title, primary_type, secondary_types, first_release_date, genres)
+            VALUES ('{{project}}', '{{Guid.NewGuid()}}', 'Nas', 'Illmatic', 'Album', '{}', '1994', '{}');
+            INSERT INTO backlog_entries (id, user_id, project_id, date_added, recommender, priority)
+            VALUES ('{{Guid.NewGuid()}}', '{{Guid.NewGuid()}}', '{{project}}', '2026-01-01T12:00:00Z', 'Mom', true);
+            """);
+
+        Assert.Equal(0, await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance));
+
+        Assert.Equal(
+            1,
+            await RowCountAsync(
+                connectionString,
+                "backlog_entries WHERE date_recommended IS NULL AND priority AND recommender = 'Mom'"));
+    }
+
     private static async Task<bool> ColumnExistsAsync(string connectionString, string table, string column)
     {
         await using var connection = new NpgsqlConnection(connectionString);

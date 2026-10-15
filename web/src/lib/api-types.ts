@@ -109,6 +109,7 @@ export interface components {
             recommender: null | string;
             /** @default false */
             priority: boolean;
+            dateRecommended?: null | string;
         };
         BacklogEntryResponse: {
             /** Format: uuid */
@@ -118,6 +119,8 @@ export interface components {
             dateAdded: string;
             recommender: string;
             priority: boolean;
+            /** Format: date */
+            dateRecommended: null | string;
             review: null | components["schemas"]["BacklogReviewSummary"];
         };
         BacklogReviewSummary: {
@@ -199,6 +202,7 @@ export interface components {
         UpdateBacklogEntryRequest: {
             recommender?: null | string;
             priority?: null | boolean;
+            dateRecommended?: null | string;
         };
         UpdateReviewRequest: {
             /** Format: int32 */
@@ -411,13 +415,15 @@ export interface operations {
                 recommender?: string;
                 /** @description A range of days added, YYYY-MM-DD in UTC, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. */
                 added?: string;
+                /** @description A range of days recommended, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. An entry with none is in no range. */
+                recommended?: string;
                 /** @description yes or no: whether the reviewer has a Review of the Project, so a Redux Review or a first listen. */
                 reviewed?: string;
                 /** @description yes or no: whether the entry is a priority. */
                 priority?: string;
                 /** @description Free text found in the artist, title or recommender, ignoring case. */
                 q?: string;
-                /** @description One key, priority, added, artist, title, type, released, genre or recommender, ascending; a leading - means descending. Yes is higher than no. Defaults to -priority. */
+                /** @description One key, priority, added, artist, title, type, released, genre, recommender or recommended, ascending; a leading - means descending. Yes is higher than no. Defaults to -priority. */
                 sort?: string;
             };
             header?: never;

@@ -13,10 +13,10 @@ namespace Ambrosia.Api.Tests;
 /// reviewed. ADR-0005.
 ///
 /// <list type="table">
-/// <item>Dummy: Portishead, Album, 1994-08-22, trip hop. Added 1 January, by Mom. Not reviewed.</item>
-/// <item>My Iron Lung: Radiohead, EP, no date, no genres. Added 1 February, by nobody. Reviewed. Priority.</item>
-/// <item>Illmatic: Nas, Album, 1994-04-15, hip hop. Added 1 March, by bob. Reviewed.</item>
-/// <item>Acid Rap: Chance the Rapper, Mixtape, 2013-04-30, hip hop. Added 1 April, by A friend. Not reviewed. Priority.</item>
+/// <item>Dummy: Portishead, Album, 1994-08-22, trip hop. Added 1 January, by Mom on 25 December 2025. Not reviewed.</item>
+/// <item>My Iron Lung: Radiohead, EP, no date, no genres. Added 1 February, by nobody on no day. Reviewed. Priority.</item>
+/// <item>Illmatic: Nas, Album, 1994-04-15, hip hop. Added 1 March, by bob on 20 February 2026. Reviewed.</item>
+/// <item>Acid Rap: Chance the Rapper, Mixtape, 2013-04-30, hip hop. Added 1 April, by A friend on 1 November 2025. Not reviewed. Priority.</item>
 /// </list>
 /// </summary>
 [Collection(PostgresCollection.Name)]
@@ -91,6 +91,9 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
     [InlineData("type=Album&reviewed=no", new[] { "Dummy" })]
     [InlineData("priority=yes", new[] { "My Iron Lung", "Acid Rap" })]
     [InlineData("priority=no", new[] { "Dummy", "Illmatic" })]
+    [InlineData("recommended=2025-12-25..", new[] { "Dummy", "Illmatic" })]
+    [InlineData("recommended=..2025-12-25", new[] { "Acid Rap", "Dummy" })]
+    [InlineData("recommended=2025-11-01..2025-11-01", new[] { "Acid Rap" })]
     public async Task Narrow_the_backlog(string query, string[] titles)
     {
         using var client = await BacklogAsync();
@@ -137,6 +140,8 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
     [InlineData("sort=-genre", new[] { "Dummy", "Illmatic", "Acid Rap", "My Iron Lung" })]
     [InlineData("sort=recommender", new[] { "My Iron Lung", "Acid Rap", "Illmatic", "Dummy" })]
     [InlineData("sort=-recommender", new[] { "Dummy", "Illmatic", "Acid Rap", "My Iron Lung" })]
+    [InlineData("sort=recommended", new[] { "My Iron Lung", "Acid Rap", "Dummy", "Illmatic" })]
+    [InlineData("sort=-recommended", new[] { "Illmatic", "Dummy", "Acid Rap", "My Iron Lung" })]
     public async Task Sort_the_backlog(string query, string[] titles)
     {
         using var client = await BacklogAsync();
@@ -150,6 +155,8 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
     [InlineData("priority=maybe", "priority")]
     [InlineData("added=2026-02-30..", "added")]
     [InlineData("added=2026", "added")]
+    [InlineData("recommended=2026", "recommended")]
+    [InlineData("recommended=2025-02-30..", "recommended")]
     [InlineData("genre=", "genre")]
     [InlineData("q=", "q")]
     [InlineData("q=%20", "q")]
@@ -183,18 +190,19 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
         var clock = new FixedClock(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var client = Client(_connectionString, AmbrosiaApiFactory.DefaultUserId, clock);
 
-        (ProjectCandidate Candidate, string? Recommender, int Month, bool Priority)[] added =
+        (ProjectCandidate Candidate, string? Recommender, int Month, bool Priority, string? Recommended)[] added =
         [
-            (Dummy, "Mom", 1, false),
-            (MyIronLung, null, 2, true),
-            (Illmatic, "bob", 3, false),
-            (AcidRap, "A friend", 4, true),
+            (Dummy, "Mom", 1, false, "2025-12-25"),
+            (MyIronLung, null, 2, true, null),
+            (Illmatic, "bob", 3, false, "2026-02-20"),
+            (AcidRap, "A friend", 4, true, "2025-11-01"),
         ];
 
-        foreach (var (candidate, recommender, month, priority) in added)
+        foreach (var (candidate, recommender, month, priority, recommended) in added)
         {
             clock.Now = new DateTimeOffset(2026, month, 1, 12, 0, 0, TimeSpan.Zero);
-            (await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(candidate, recommender, priority)))
+            (await client.PostAsJsonAsync(
+                    "/api/backlog", NewBacklogEntry.Of(candidate, recommender, priority, recommended)))
                 .EnsureSuccessStatusCode();
         }
 

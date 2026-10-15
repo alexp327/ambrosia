@@ -33,6 +33,10 @@ namespace Ambrosia.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_added");
 
+                    b.Property<DateOnly?>("DateRecommended")
+                        .HasColumnType("date")
+                        .HasColumnName("date_recommended");
+
                     b.Property<bool>("Priority")
                         .HasColumnType("boolean")
                         .HasColumnName("priority");

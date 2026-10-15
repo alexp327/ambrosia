@@ -16,10 +16,14 @@ namespace Ambrosia.Api.Features.Backlog;
 /// identity is configuration, read in the handler.
 ///
 /// Priority is optional and not priority when left out: a Project is added
-/// as a fresh decision.
+/// as a fresh decision. Date Recommended is optional too, as YYYY-MM-DD, and
+/// none when left out or empty: the server never guesses one.
 /// </summary>
-public sealed record AddToBacklog(PickedCandidate Project, string? Recommender, bool Priority = false)
-    : ICommand<BacklogEntryResponse>;
+public sealed record AddToBacklog(
+    PickedCandidate Project,
+    string? Recommender,
+    bool Priority = false,
+    string? DateRecommended = null) : ICommand<BacklogEntryResponse>;
 
 /// <summary>
 /// Shape only. Whether the Project is already in the Backlog needs the
@@ -27,8 +31,10 @@ public sealed record AddToBacklog(PickedCandidate Project, string? Recommender, 
 /// </summary>
 public sealed class AddToBacklogValidator : AbstractValidator<AddToBacklog>
 {
-    public AddToBacklogValidator()
+    public AddToBacklogValidator(TimeProvider time)
     {
+        RuleFor(request => request.DateRecommended).MustBeADateRecommended(time);
+
         // The column is bounded, so an absurd value is a message rather than a 500.
         RuleFor(request => request.Recommender).MaximumLength(200);
 
@@ -114,6 +120,7 @@ public sealed class AddToBacklogHandler(
             time.GetUtcNow(),
             request.Recommender,
             request.Priority,
+            DateRecommendedRule.Parse(request.DateRecommended),
             projectIsNew: stored is null);
 
         // The single write this command performs, inserting the Project with it

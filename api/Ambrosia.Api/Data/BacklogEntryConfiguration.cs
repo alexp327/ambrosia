@@ -17,6 +17,7 @@ public sealed class BacklogEntryConfiguration : IEntityTypeConfiguration<Backlog
         entity.Property(e => e.Recommender).HasColumnName("recommender").HasMaxLength(200);
         // The migration that adds it leaves existing entries not priority.
         entity.Property(e => e.Priority).HasColumnName("priority");
+        entity.Property(e => e.DateRecommended).HasColumnName("date_recommended");
 
         entity.HasOne(e => e.Project)
             .WithMany(p => p.BacklogEntries)
