@@ -21,6 +21,9 @@ export type PickedCandidate = components["schemas"]["PickedCandidate"];
 /** One Project in the Backlog, with when it went in and who recommended it. */
 export type BacklogEntry = components["schemas"]["BacklogEntryResponse"];
 
+/** What the Backlog's Artist, Type, Genre and Recommender chips offer, across the whole Backlog. */
+export type BacklogPickerValues = components["schemas"]["BacklogPickerValuesResponse"];
+
 /**
  * A partial update: a field left out is a field left alone, which is why every
  * property of the published request is optional here.
@@ -84,6 +87,18 @@ export async function fetchBacklog(query: string, signal?: AbortSignal): Promise
 }
 
 /**
+ * One entry, picked at random on the server from the whole Backlog the query
+ * narrows to, less any `except`. Null when nothing is left to pick: the API's
+ * not-found, which Random and Roll again report rather than fail on.
+ */
+export async function pickFromBacklog(query: string, signal?: AbortSignal): Promise<BacklogEntry | null> {
+  const response = await fetch(query === "" ? "/api/backlog/random" : `/api/backlog/random?${query}`, { signal });
+  if (response.status === 404) return null;
+  if (!response.ok) throw await failure(response);
+  return (await response.json()) as BacklogEntry;
+}
+
+/**
  * The picked candidate travels with the entry, as it does with a Review, so
  * backlogging something never waits on the catalogue.
  */
@@ -96,6 +111,10 @@ export async function addToBacklog(project: PickedCandidate, entry: NewBacklogEn
 }
 
 /** One entry, by its Project: a Project is in the Backlog at most once. */
+export async function fetchBacklogPickerValues(signal?: AbortSignal): Promise<BacklogPickerValues> {
+  return await request<BacklogPickerValues>("/api/backlog/picker-values", { signal });
+}
+
 export async function fetchBacklogEntry(projectId: string, signal?: AbortSignal): Promise<BacklogEntry> {
   return await request<BacklogEntry>(`/api/backlog/${projectId}`, { signal });
 }

@@ -12,8 +12,7 @@ namespace Ambrosia.Api.Features.Backlog;
 /// the query string asks for, in the database (ADR-0011). Unpaged: one
 /// person's Backlog is a screenful or two, not a dataset. With no parameters
 /// it is every entry, priority first and the longest-waiting first within
-/// each; the Backlog page's chips and Random use it, and neither depends on
-/// its order.
+/// each, which is what the Backlog page's total counts.
 ///
 /// The parameters arrive raw, exactly as the query string had them, and mean
 /// whatever <see cref="BacklogList.Vocabulary"/> says they mean.
