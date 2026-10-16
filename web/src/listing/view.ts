@@ -241,7 +241,8 @@ export function writeView<K extends string, Row>(vocabulary: Vocabulary<K, Row>,
   const { page, size } = view;
 
   return [
-    ...writeNarrowingAndSort(vocabulary, view),
+    ...writeNarrowing(vocabulary, view),
+    ...writeSort(vocabulary, view.sort),
     ...(page !== undefined && page !== 1 ? [`${pageParameter}=${page}`] : []),
     ...(size !== undefined && size !== defaultPageSize ? [`${sizeParameter}=${size}`] : []),
   ].join("&");
@@ -255,7 +256,8 @@ export function writeView<K extends string, Row>(vocabulary: Vocabulary<K, Row>,
  */
 export function apiQuery<K extends string, Row>(vocabulary: Vocabulary<K, Row>, view: ListView<K>): string {
   return [
-    ...writeNarrowingAndSort(vocabulary, { ...view, chips: activeChips(view) }),
+    ...writeNarrowing(vocabulary, { ...view, chips: activeChips(view) }),
+    ...writeSort(vocabulary, view.sort),
     `${pageParameter}=${view.page ?? 1}`,
     `${sizeParameter}=${view.size ?? defaultPageSize}`,
   ].join("&");
@@ -267,26 +269,28 @@ export function apiQuery<K extends string, Row>(vocabulary: Vocabulary<K, Row>, 
  * at random.
  */
 export function filterQuery<K extends string, Row>(vocabulary: Vocabulary<K, Row>, view: ListView<K>): string {
-  return writeNarrowingAndSort(vocabulary, {
-    chips: activeChips(view),
-    sort: vocabulary.defaultSort,
-    ...(view.q !== undefined && { q: view.q }),
-  }).join("&");
+  return writeNarrowing(vocabulary, { chips: activeChips(view), q: view.q }).join("&");
 }
 
-function writeNarrowingAndSort<K extends string, Row>(vocabulary: Vocabulary<K, Row>, view: ListView<K>): string[] {
-  const { sort } = view;
-  const { defaultSort } = vocabulary;
-  const isDefault = sort.key === defaultSort.key && sort.descending === defaultSort.descending;
-
+/** The chips, on and off, and the search: what narrows the list. */
+function writeNarrowing<K extends string, Row>(
+  vocabulary: Vocabulary<K, Row>,
+  { chips, q }: Pick<ListView<K>, "chips" | "q">,
+): string[] {
   return [
-    ...view.chips.map(
+    ...chips.map(
       (chip) =>
         `${chip.off ? "~" : ""}${chip.field}=${encodeURIComponent(writeChip(vocabulary, chip)).replaceAll("%2C", ",")}`,
     ),
-    ...(vocabulary.searchable && isSearch(view.q) ? [`${searchParameter}=${encodeURIComponent(view.q)}`] : []),
-    ...(isDefault ? [] : [`sort=${sort.descending ? "-" : ""}${sort.key}`]),
+    ...(vocabulary.searchable && isSearch(q) ? [`${searchParameter}=${encodeURIComponent(q)}`] : []),
   ];
+}
+
+/** The sort, left out where it is the list's default. */
+function writeSort<K extends string, Row>(vocabulary: Vocabulary<K, Row>, sort: Sort<K>): string[] {
+  const { defaultSort } = vocabulary;
+  const isDefault = sort.key === defaultSort.key && sort.descending === defaultSort.descending;
+  return isDefault ? [] : [`sort=${sort.descending ? "-" : ""}${sort.key}`];
 }
 
 /** The chips switched on: the ones that narrow the list. */

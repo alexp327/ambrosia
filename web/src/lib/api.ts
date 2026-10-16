@@ -24,6 +24,9 @@ export type PickedCandidate = components["schemas"]["PickedCandidate"];
 /** One Project in the Backlog, with when it went in and who recommended it. */
 export type BacklogEntry = components["schemas"]["BacklogEntryResponse"];
 
+/** What a search result, or a first Review, carries of a Project's Backlog Entry. */
+export type CandidateBacklogEntry = components["schemas"]["CandidateBacklogEntry"];
+
 /** One page of the Backlog, and how many entries match across every page. */
 export type BacklogPage = components["schemas"]["ListPageOfBacklogEntryResponse"];
 
@@ -98,10 +101,10 @@ export async function fetchBacklog(query: string, signal?: AbortSignal): Promise
  * not-found, which Random and Roll again report rather than fail on.
  */
 export async function pickFromBacklog(query: string, signal?: AbortSignal): Promise<BacklogEntry | null> {
-  const response = await fetch(query === "" ? "/api/backlog/random" : `/api/backlog/random?${query}`, { signal });
-  if (response.status === 404) return null;
-  if (!response.ok) throw await failure(response);
-  return (await response.json()) as BacklogEntry;
+  return await requestOrNull<BacklogEntry>(
+    query === "" ? "/api/backlog/random" : `/api/backlog/random?${query}`,
+    { signal },
+  );
 }
 
 /**
@@ -116,11 +119,11 @@ export async function addToBacklog(project: PickedCandidate, entry: NewBacklogEn
   });
 }
 
-/** One entry, by its Project: a Project is in the Backlog at most once. */
 export async function fetchBacklogPickerValues(signal?: AbortSignal): Promise<BacklogPickerValues> {
   return await request<BacklogPickerValues>("/api/backlog/picker-values", { signal });
 }
 
+/** One entry, by its Project: a Project is in the Backlog at most once. */
 export async function fetchBacklogEntry(projectId: string, signal?: AbortSignal): Promise<BacklogEntry> {
   return await request<BacklogEntry>(`/api/backlog/${projectId}`, { signal });
 }
@@ -157,7 +160,17 @@ export async function deleteReview(id: string): Promise<void> {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return await read<T>(await fetch(path, init));
+}
+
+/** As {@link request}, for a read whose not-found is an answer, null, rather than a failure. */
+async function requestOrNull<T>(path: string, init?: RequestInit): Promise<T | null> {
   const response = await fetch(path, init);
+  if (response.status === 404) return null;
+  return await read<T>(response);
+}
+
+async function read<T>(response: Response): Promise<T> {
   if (!response.ok) throw await failure(response);
   return (await response.json()) as T;
 }

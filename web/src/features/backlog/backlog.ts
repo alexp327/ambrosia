@@ -1,4 +1,4 @@
-import type { BacklogEntry } from "../../lib/api";
+import type { CandidateBacklogEntry } from "../../lib/api";
 import { shortDate, toIsoDate } from "../../lib/date";
 
 /**
@@ -13,7 +13,7 @@ import { shortDate, toIsoDate } from "../../lib/date";
  * from the Backlog.
  */
 export function carriedFromBacklog(
-  entry: Pick<BacklogEntry, "recommender" | "dateRecommended"> | null,
+  entry: CandidateBacklogEntry | null,
 ): { recommender: string; dateRecommended: string } {
   return { recommender: entry?.recommender ?? "", dateRecommended: entry?.dateRecommended ?? "" };
 }

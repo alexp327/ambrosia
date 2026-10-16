@@ -35,6 +35,8 @@ public sealed class PickFromBacklogValidator : AbstractValidator<PickFromBacklog
     {
         RuleFor(request => request.Parameters).Custom((parameters, context) =>
         {
+            var request = context.InstanceToValidate;
+
             if (parameters.TryGetValue(PickFromBacklog.ExceptParameter, out var except)
                 && (except.Length != 1 || !Guid.TryParse(except[0], out _)))
             {
@@ -46,7 +48,7 @@ public sealed class PickFromBacklogValidator : AbstractValidator<PickFromBacklog
             }
 
             BacklogList.Vocabulary.ValidateFilters(
-                parameters.Where(parameter => parameter.Key != PickFromBacklog.ExceptParameter).ToDictionary(),
+                request.Filters,
                 (name, message) => context.AddFailure(name, message));
         });
     }

@@ -33,7 +33,7 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
 
     /// <summary>Priority first, and within each, the longest-waiting first.</summary>
     [Fact]
-    public async Task With_no_parameters_every_entry_comes_priority_first_then_oldest_added()
+    public async Task By_default_every_entry_comes_priority_first_then_oldest_added()
     {
         using var client = await BacklogAsync();
 

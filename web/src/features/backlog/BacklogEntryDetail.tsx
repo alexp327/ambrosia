@@ -263,7 +263,7 @@ function RollAgain({ projectId, query }: { projectId: string; query: string }) {
       type="button"
       variant="outline"
       disabled={isPending}
-      onClick={() => void roll(rollQuery(readView(query)), projectId)}
+      onClick={() => roll(rollQuery(readView(query)), projectId)}
     >
       Roll again
     </Button>

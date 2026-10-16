@@ -54,6 +54,9 @@ public static class BacklogEndpoints
             })
             .WithName("PickFromBacklog")
             .Produces<BacklogEntryResponse>()
+            // Declared, unlike other errors, because it is an answer rather
+            // than a failure: the browser reads it as "nothing to pick".
+            .Produces(StatusCodes.Status404NotFound)
             .WithListFilters(
                 BacklogList.Vocabulary,
                 (PickFromBacklog.ExceptParameter, "A Project id never to pick: the entry already on screen."));

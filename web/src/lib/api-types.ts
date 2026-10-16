@@ -596,6 +596,13 @@ export interface operations {
                     "application/json": components["schemas"]["BacklogEntryResponse"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     GetBacklogEntry: {
