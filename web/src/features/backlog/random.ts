@@ -1,4 +1,5 @@
-import { apiQuery, defaultSort, type ListView } from "./view";
+import { filterQuery } from "../../listing/view";
+import { backlogList, type ListView } from "./view";
 
 /**
  * Where an entry reached through Random keeps the Backlog query it was picked
@@ -15,7 +16,7 @@ export const rollParameter = "roll";
  * address that carried more still rolls.
  */
 export function rollQuery(view: ListView): string {
-  return apiQuery({ chips: view.chips, sort: defaultSort, ...(view.q !== undefined && { q: view.q }) });
+  return filterQuery(backlogList, view);
 }
 
 /**

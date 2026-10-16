@@ -24,10 +24,10 @@ public static class ReviewEndpoints
                     new ListReviews(ListParameters.From(http.Query)),
                     cancellationToken);
 
-                return result.ToHttp(reviews => Results.Ok(reviews));
+                return result.ToHttp(page => Results.Ok(page));
             })
             .WithName("ListReviews")
-            .Produces<IReadOnlyList<ReviewResponse>>()
+            .Produces<ListPage<ReviewResponse>>()
             .WithListParameters(ReviewList.Vocabulary);
 
         app.MapGet("/api/reviews/picker-values", async (

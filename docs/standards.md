@@ -18,7 +18,7 @@ Ambrosia.Api/
 ├── Models/               entities and pure domain derivations, no EF Core
 ├── Abstractions/         repository and outbound interfaces, Result, Error
 ├── Repositories/         concrete repositories, shared across slices
-├── Listing/              filter and sort machinery every list shares; a list
+├── Listing/              filter, sort and paging machinery every list shares; a list
 │                         declares its own fields in its use-case file
 ├── Catalog/              the outbound services, and the only files that know
 │                         MusicBrainz exists
@@ -153,7 +153,7 @@ if it is stale — a contract that is not diffable is a contract that drifts.
 web/src/
 ├── features/<feature>/   components, hooks and pure helpers for one feature
 ├── chrome/               the header, bottom bar and footer every screen shares
-├── listing/              filter chips, sort and URL view every list shares; a
+├── listing/              filter chips, sort, pager and URL view every list shares; a
 │                         list declares its own fields in its feature
 ├── components/           controls more than one feature uses
 ├── components/ui/        shadcn components, added by its CLI and then owned

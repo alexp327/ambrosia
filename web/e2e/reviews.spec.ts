@@ -40,8 +40,8 @@ const rate = async (page: Page, rating: number) => {
   await expect(slider).toHaveAttribute("aria-valuenow", String(rating));
 };
 
-/** The Reviews on the screen, once the list has loaded. */
-const rows = (page: Page) => page.getByRole("main").getByRole("listitem");
+/** The Reviews on the screen, once the list has loaded: not the pager's pages. */
+const rows = (page: Page) => page.getByRole("list", { name: "Reviews" }).getByRole("listitem");
 
 /**
  * Marks a Review for redux from its own screen, which is adding its Project to
@@ -113,7 +113,7 @@ test("a Rating chip narrows the list, and the view survives reload and back", as
   await expect(page).toHaveURL(new RegExp(`\\?rating=${rating}$`));
   await expect(page.getByRole("button", { name: `Rating is ${rating}`, exact: true })).toBeVisible();
   await onlyThat();
-  await expect(page.getByText(/^\d+ of \d+ Reviews$/)).toBeVisible();
+  await expect(page.getByText(/^\d+ Reviews?$/)).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("button", { name: `Rating is ${rating}`, exact: true })).toBeVisible();
@@ -136,7 +136,7 @@ test("a Rating chip narrows the list, and the view survives reload and back", as
 
   await page.getByRole("button", { name: `Remove Rating is ≤ ${rating}` }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText(/ of \d+ Reviews$/)).toBeHidden();
+  await expect(page.getByText(/^\d+ Reviews?$/)).toBeHidden();
 });
 
 test("a filter nothing matches says so, and Clear filters brings everything back", async ({ page }) => {
@@ -146,7 +146,7 @@ test("a filter nothing matches says so, and Clear filters brings everything back
   await addRatingChip(page, { compare: "At least", ratings: [1], negated: true });
   // Written the way it reads, not percent-encoded, so a bookmark is legible.
   await expect(page).toHaveURL(/\?rating=!1\.\.$/);
-  await expect(page.getByText(/^0 of \d+ Reviews$/)).toBeVisible();
+  await expect(page.getByText(/^0 Reviews$/)).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
 
   await page.getByRole("main").getByRole("button", { name: "Clear filters" }).last().click();
@@ -166,7 +166,7 @@ test("a chip switched off stays put but stops filtering, through reload", async 
   await expect(page).toHaveURL(new RegExp(`\\?~rating=!${rating}$`));
   await expect(toggle).not.toBeChecked();
   await expect(rowFor(page, illmatic.title)).toBeVisible();
-  await expect(page.getByText(/ of \d+ Reviews$/)).toBeHidden();
+  await expect(page.getByText(/^\d+ Reviews?$/)).toBeHidden();
 
   await page.reload();
   await expect(toggle).not.toBeChecked();
@@ -972,4 +972,88 @@ test("Random opens an entry from the filtered Backlog, and Roll again picks anot
     await page.getByRole("button", { name: "Remove from Backlog" }).click();
     await expect(page).toHaveURL(/\/backlog$/);
   }
+});
+
+test("the Reviews list pages through every match, and keeps the page size it was given", async ({ page }) => {
+  // Thirty Reviews only this search finds, by a Recommender nobody else has,
+  // so the list spans two pages at 25 whatever else the database holds.
+  // Written through the API the browser uses, and taken out again at the end,
+  // or at the start of the next run if this one failed partway.
+  const recommender = "The paging friend";
+  const leftOver = await page.request.get(
+    `/api/reviews?q=${encodeURIComponent(recommender)}&page=1&size=500`,
+  );
+  for (const { id } of ((await leftOver.json()) as { items: { id: string }[] }).items) {
+    expect((await page.request.delete(`/api/reviews/${id}`)).ok()).toBe(true);
+  }
+  const ids: string[] = [];
+  for (let i = 1; i <= 30; i++) {
+    const response = await page.request.post("/api/reviews", {
+      data: {
+        project: {
+          musicBrainzId: crypto.randomUUID(),
+          artist: "The Pagers",
+          title: `Side ${String(i).padStart(2, "0")}`,
+          primaryType: "Album",
+          secondaryTypes: [],
+          firstReleaseDate: "2020",
+          genres: [],
+        },
+        rating: 5,
+        notes: "",
+        highlights: "",
+        recommender,
+        dateReviewed: "2026-01-01",
+        ownedPhysically: false,
+      },
+    });
+    expect(response.ok()).toBe(true);
+    ids.push(((await response.json()) as { id: string }).id);
+  }
+  const search = `q=${encodeURIComponent(recommender)}`;
+  const range = (text: string) => page.getByText(text, { exact: true });
+  const pager = page.getByRole("navigation", { name: "pagination" });
+
+  // At the default 100 everything fits, so there are no pages to pick, but
+  // the size can still be changed.
+  await page.goto(`/?${search}`);
+  await expect(page.getByText(/^30 Reviews$/)).toBeVisible();
+  await expect(rows(page)).toHaveCount(30);
+  await expect(range("1–30 of 30")).toBeVisible();
+  await expect(pager).toBeHidden();
+
+  await page.getByRole("combobox", { name: "Rows per page" }).click();
+  await page.getByRole("option", { name: "25 per page" }).click();
+  await expect(page).toHaveURL(new RegExp(`\\?${search}&size=25$`));
+  await expect(rows(page)).toHaveCount(25);
+  await expect(range("1–25 of 30")).toBeVisible();
+
+  await pager.getByRole("link", { name: "Page 2" }).click();
+  await expect(page).toHaveURL(new RegExp(`\\?${search}&page=2&size=25$`));
+  await expect(rows(page)).toHaveCount(5);
+  await expect(range("26–30 of 30")).toBeVisible();
+  await expect(page.getByText(/^30 Reviews$/)).toBeVisible();
+
+  await pager.getByRole("link", { name: "Go to previous page" }).click();
+  await expect(page).toHaveURL(new RegExp(`\\?${search}&size=25$`));
+  await expect(rows(page)).toHaveCount(25);
+
+  // The size survives a reload, and is remembered without the URL saying so.
+  await page.reload();
+  await expect(rows(page)).toHaveCount(25);
+  await page.goto(`/?${search}`);
+  await expect(rows(page)).toHaveCount(25);
+  await expect(range("1–25 of 30")).toBeVisible();
+
+  // A bookmark past the end shows the last page.
+  await page.goto(`/?${search}&page=9&size=25`);
+  await expect(page).toHaveURL(new RegExp(`\\?${search}&page=2&size=25$`));
+  await expect(rows(page)).toHaveCount(5);
+
+  // A new search starts back at page 1, at the same size.
+  await page.getByRole("searchbox", { name: "Search Reviews" }).fill("The Pagers");
+  await expect(page).toHaveURL(/\?q=The%20Pagers&size=25$/);
+  await expect(rows(page)).toHaveCount(25);
+
+  for (const id of ids) expect((await page.request.delete(`/api/reviews/${id}`)).ok()).toBe(true);
 });

@@ -1,4 +1,5 @@
 import { fromIsoDate, shortDate, toIsoDate } from "../lib/date";
+import { defaultPageSize, readPage, readPageSize, type PageSize } from "./paging";
 
 /**
  * A list's view — its filter chips and its sort — read from and written to
@@ -32,6 +33,10 @@ import { fromIsoDate, shortDate, toIsoDate } from "../lib/date";
  * (`~rating=9`), so a reload keeps it, but it is never sent to the API. The
  * sort is one key, ascending, or descending with a leading `-`
  * (`sort=-rating`); the list's default is left out of the URL.
+ *
+ * A paged list adds `page`, from 1, and `size`, 25, 100 or 500. The URL leaves
+ * out page 1 and size 100, but the API is always sent both (ADR-0015). A page
+ * or size that doesn't parse is dropped, as a stale chip is.
  */
 
 export type ScaleCondition =
@@ -100,20 +105,36 @@ export type SortOption<K extends string, Row> = {
 /**
  * Everything one list's URL may say. `fields` are in the order "+ Filter"
  * offers them and `sorts` in the order the sort control does. `searchable`
- * where the list takes free text as `q`.
+ * where the list takes free text as `q`. `paged` where the API reads the list
+ * a page at a time (ADR-0015), naming where the list remembers its page size.
  */
 export type Vocabulary<K extends string = string, Row = never> = {
   fields: Readonly<Record<string, Field>>;
   sorts: readonly SortOption<K, Row>[];
   defaultSort: Sort<K>;
   searchable?: boolean;
+  paged?: { rememberedSize: string };
 };
 
-/** `q` is absent rather than blank when there is no search. */
-export type ListView<K extends string = string> = { chips: Chip[]; sort: Sort<K>; q?: string };
+/**
+ * `q` is absent rather than blank when there is no search. `page` and `size`
+ * are absent where the URL doesn't say: page 1, and whatever size the list
+ * resolves to (see {@link pageSize}).
+ */
+export type ListView<K extends string = string> = {
+  chips: Chip[];
+  sort: Sort<K>;
+  q?: string;
+  page?: number;
+  size?: PageSize;
+};
 
 /** The search parameter, as the URL and the API both spell it. */
 const searchParameter = "q";
+
+const pageParameter = "page";
+
+const sizeParameter = "size";
 
 /** A blank value, as the URL and the API write it. */
 export const none = "";
@@ -172,12 +193,36 @@ export function readView<K extends string, Row>(
 
   const sort = params.get("sort");
   const q = vocabulary.searchable ? params.get(searchParameter) : null;
+  const page = vocabulary.paged ? readPage(params.get(pageParameter)) : undefined;
+  const size = vocabulary.paged ? readPageSize(params.get(sizeParameter)) : undefined;
 
   return {
     chips,
     sort: (sort !== null && readSort(vocabulary, sort)) || vocabulary.defaultSort,
     ...(q !== null && isSearch(q) && { q }),
+    ...(page !== undefined && { page }),
+    ...(size !== undefined && { size }),
   };
+}
+
+/**
+ * The view with the filters, search, sort or size changed, back at page 1:
+ * the page it was on means nothing in the new list.
+ */
+export function changeView<K extends string>(
+  view: ListView<K>,
+  change: Partial<Pick<ListView<K>, "chips" | "q" | "sort" | "size">>,
+): ListView<K> {
+  const { page: _, ...rest } = { ...view, ...change };
+  return rest;
+}
+
+/**
+ * The page size the list shows: the URL's, else the size the list remembers
+ * picking (as stored, so unchecked), else 100.
+ */
+export function pageSize(view: ListView, remembered: string | null): PageSize {
+  return view.size ?? readPageSize(remembered) ?? defaultPageSize;
 }
 
 /** The API's own rule: a search of nothing but space is malformed. */
@@ -193,6 +238,44 @@ function isSearch(q: string | undefined): q is string {
  * `URLSearchParams`, which would escape them.
  */
 export function writeView<K extends string, Row>(vocabulary: Vocabulary<K, Row>, view: ListView<K>): string {
+  const { page, size } = view;
+
+  return [
+    ...writeNarrowingAndSort(vocabulary, view),
+    ...(vocabulary.paged && page !== undefined && page !== 1 ? [`${pageParameter}=${page}`] : []),
+    ...(vocabulary.paged && size !== undefined && size !== defaultPageSize ? [`${sizeParameter}=${size}`] : []),
+  ].join("&");
+}
+
+/**
+ * What the list asks the API for: the URL's query without the chips switched
+ * off, and, for a paged list, always a page and a size, which the URL may
+ * leave out. Read back from the URL, so already parsed; the size is the one
+ * the list resolved (see {@link pageSize}) where the URL has none.
+ */
+export function apiQuery<K extends string, Row>(vocabulary: Vocabulary<K, Row>, view: ListView<K>): string {
+  return [
+    ...writeNarrowingAndSort(vocabulary, { ...view, chips: activeChips(view) }),
+    ...(vocabulary.paged
+      ? [`${pageParameter}=${view.page ?? 1}`, `${sizeParameter}=${view.size ?? defaultPageSize}`]
+      : []),
+  ].join("&");
+}
+
+/**
+ * The chips switched on and the search, and nothing else: no sort and no
+ * page, for a use of the list where an order means nothing, such as a pick
+ * at random.
+ */
+export function filterQuery<K extends string, Row>(vocabulary: Vocabulary<K, Row>, view: ListView<K>): string {
+  return writeNarrowingAndSort(vocabulary, {
+    chips: activeChips(view),
+    sort: vocabulary.defaultSort,
+    ...(view.q !== undefined && { q: view.q }),
+  }).join("&");
+}
+
+function writeNarrowingAndSort<K extends string, Row>(vocabulary: Vocabulary<K, Row>, view: ListView<K>): string[] {
   const { sort } = view;
   const { defaultSort } = vocabulary;
   const isDefault = sort.key === defaultSort.key && sort.descending === defaultSort.descending;
@@ -204,15 +287,7 @@ export function writeView<K extends string, Row>(vocabulary: Vocabulary<K, Row>,
     ),
     ...(vocabulary.searchable && isSearch(view.q) ? [`${searchParameter}=${encodeURIComponent(view.q)}`] : []),
     ...(isDefault ? [] : [`sort=${sort.descending ? "-" : ""}${sort.key}`]),
-  ].join("&");
-}
-
-/**
- * What the list asks the API for: the URL's query without the chips switched
- * off. Read back from the URL, so already parsed.
- */
-export function apiQuery<K extends string, Row>(vocabulary: Vocabulary<K, Row>, view: ListView<K>): string {
-  return writeView(vocabulary, { ...view, chips: activeChips(view) });
+  ];
 }
 
 /** The chips switched on: the ones that narrow the list. */

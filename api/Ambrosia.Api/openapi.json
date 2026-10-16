@@ -140,6 +140,30 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "The page to read, from 1 to 4294967. Required. A page past the end has no items, and the real total.",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "How many rows a page holds: 25, 100 or 500. Required.",
+            "required": true,
+            "schema": {
+              "enum": [
+                25,
+                100,
+                500
+              ],
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -148,10 +172,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ReviewResponse"
-                  }
+                  "$ref": "#/components/schemas/ListPageOfReviewResponse"
                 }
               }
             }
@@ -866,6 +887,25 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ListPageOfReviewResponse": {
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewResponse"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
