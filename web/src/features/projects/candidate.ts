@@ -1,4 +1,4 @@
-import type { BacklogEntry, ProjectCandidate, PickedCandidate } from "../../lib/api";
+import type { BacklogEntry, CandidateBacklogEntry, ProjectCandidate, PickedCandidate } from "../../lib/api";
 import { releaseYear } from "../reviews/format";
 
 /**
@@ -17,7 +17,7 @@ export type Reviewable = Omit<ProjectCandidate, "existingReviewId" | "backlogEnt
  */
 export function withBacklogEntry(
   candidates: readonly ProjectCandidate[],
-  entry: Pick<BacklogEntry, "recommender" | "dateRecommended"> & {
+  entry: CandidateBacklogEntry & {
     project: Pick<BacklogEntry["project"], "musicBrainzId">;
   },
 ): ProjectCandidate[] {

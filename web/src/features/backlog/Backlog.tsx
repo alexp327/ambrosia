@@ -1,12 +1,12 @@
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FilterChips } from "../../listing/FilterChips";
 import { ListPager } from "../../listing/ListPager";
-import { rememberedSize } from "../../listing/rememberedSize";
 import { SortControl } from "../../listing/SortControl";
+import { useListing } from "../../listing/useListing";
 import { shortDate } from "../../lib/date";
 import { activeChips } from "../../listing/view";
 import { CoverArt } from "../projects/CoverArt";
@@ -15,7 +15,7 @@ import { PriorityChip } from "./PriorityChip";
 import { useBacklog, useBacklogPickerValues } from "./queries";
 import { rollQuery } from "./random";
 import { useRoll } from "./useRoll";
-import { apiQuery, backlogList, changeView, pageSize, readView, rowDetail, writeView, type ListView } from "./view";
+import { backlogList, changeView, rowDetail } from "./view";
 
 /**
  * The values the Artist, Type, Genre and Recommender chips offer, keyed by
@@ -43,15 +43,8 @@ const filterable = { ...backlogList, useTextOptions };
  * keyboard or a screen reader finds.
  */
 export function Backlog() {
-  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const view = readView(searchParams);
-  const size = pageSize(view, rememberedSize(backlogList));
-  const { data: page, error, isPlaceholderData } = useBacklog(apiQuery({ ...view, size }));
-
-  // A new history entry per change, so back steps through the views. Typing
-  // in the search replaces it instead, so back isn't a letter at a time.
-  const go = (next: ListView, replace = false) => navigate({ search: writeView(next) }, { replace });
+  const { view, page, error, showView, pager } = useListing(backlogList, useBacklog);
   const narrowed = activeChips(view).length > 0 || view.q !== undefined;
 
   // From everything the filters and search leave, not only the rows on
@@ -82,20 +75,20 @@ export function Backlog() {
             className="mb-3"
             type="search"
             value={view.q ?? ""}
-            onChange={(event) => go(changeView(view, { q: event.target.value }), true)}
+            onChange={(event) => showView(changeView(view, { q: event.target.value }), true)}
             placeholder="Search artist, title or recommender"
             aria-label="Search the Backlog"
           />
           {/* The sort on a line of its own, so a long row of chips scrolls without it. */}
           <div className="mb-3 flex flex-col gap-2">
-            <FilterChips list={filterable} chips={view.chips} onChange={(chips) => go(changeView(view, { chips }))} />
+            <FilterChips list={filterable} chips={view.chips} onChange={(chips) => showView(changeView(view, { chips }))} />
             <div className="flex items-center justify-between gap-3">
-              <SortControl list={backlogList} sort={view.sort} onChange={(sort) => go(changeView(view, { sort }))} />
+              <SortControl list={backlogList} sort={view.sort} onChange={(sort) => showView(changeView(view, { sort }))} />
               <Button
                 type="button"
                 variant="outline"
                 disabled={total === 0 || rolling}
-                onClick={() => void roll(rollQuery(view))}
+                onClick={() => roll(rollQuery(view))}
               >
                 Random
               </Button>
@@ -112,7 +105,7 @@ export function Backlog() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => go(changeView(view, { chips: [], q: undefined }))}
+                onClick={() => showView(changeView(view, { chips: [], q: undefined }))}
               >
                 Clear filters
               </Button>
@@ -165,14 +158,7 @@ export function Backlog() {
             </Table>
           )}
           {total > 0 && (
-            <ListPager
-              list={backlogList}
-              view={view}
-              size={size}
-              total={total}
-              settled={!isPlaceholderData}
-              onChange={go}
-            />
+            <ListPager {...pager} total={total} />
           )}
         </>
       )}

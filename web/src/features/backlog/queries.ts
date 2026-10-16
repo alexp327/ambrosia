@@ -27,25 +27,18 @@ export const backlogKeys = {
   list: (query: string) => [...backlogKeys.lists(), query] as const,
   entry: (projectId: string) => [...backlogKeys.all, "entry", projectId] as const,
   pickerValues: () => [...backlogKeys.all, "picker-values"] as const,
-  /** One pick at random; never served from the cache, or every roll would land in the same place. */
-  pick: (query: string) => [...backlogKeys.all, "pick", query] as const,
 };
 
 /**
- * A pick at random from the Backlog `query` narrows to (see `pickQuery`), read
- * when Random or Roll again is pressed rather than on render. Always fetched
- * and never kept: a cached pick isn't random.
+ * A pick at random from the Backlog `query` narrows to (see `pickQuery`), made
+ * when Random or Roll again is pressed rather than on render. A mutation
+ * rather than a query, though it writes nothing: each press must ask afresh,
+ * and a pick kept in the cache isn't random. Null when nothing is left to pick.
  */
 export function usePickFromBacklog() {
-  const queryClient = useQueryClient();
-
-  return (query: string) =>
-    queryClient.fetchQuery({
-      queryKey: backlogKeys.pick(query),
-      queryFn: ({ signal }) => pickFromBacklog(query, signal),
-      staleTime: 0,
-      gcTime: 0,
-    });
+  return useMutation({
+    mutationFn: (query: string) => pickFromBacklog(query),
+  });
 }
 
 /**

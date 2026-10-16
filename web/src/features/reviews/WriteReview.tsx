@@ -5,7 +5,7 @@ import { carriedFromBacklog } from "../backlog/backlog";
 import { useTakeOffBacklog } from "../backlog/useTakeOffBacklog";
 import { candidateFacts, pickedCandidate, type Reviewable } from "../projects/candidate";
 import { CoverArt } from "../projects/CoverArt";
-import type { BacklogEntry } from "../../lib/api";
+import type { CandidateBacklogEntry } from "../../lib/api";
 import { AlreadyReviewedError } from "../../lib/problem";
 import { useCreateReview } from "./queries";
 import { ReviewForm } from "./ReviewForm";
@@ -30,7 +30,7 @@ export function WriteReview({
 }: {
   candidate: Reviewable;
   /** The Project's Backlog Entry, or null when it isn't in the Backlog. */
-  backlogEntry: Pick<BacklogEntry, "recommender" | "dateRecommended"> | null;
+  backlogEntry: CandidateBacklogEntry | null;
   onBack: () => void;
 }) {
   const navigate = useNavigate();

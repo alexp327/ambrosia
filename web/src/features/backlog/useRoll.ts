@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { usePickFromBacklog } from "./queries";
@@ -13,25 +12,21 @@ import { pickQuery, rolledTo } from "./random";
 export function useRoll() {
   const pick = usePickFromBacklog();
   const navigate = useNavigate();
-  const [isPending, setPending] = useState(false);
 
-  async function roll(query: string, except?: string): Promise<void> {
-    setPending(true);
-    try {
-      const picked = await pick(pickQuery(query, except));
-      if (picked === null) {
-        toast.info(except === undefined ? "Nothing in the Backlog fits that." : "Nothing else in the Backlog fits that.");
-        return;
-      }
-      await navigate(rolledTo(picked.project.id, query));
-    } catch (cause: unknown) {
-      toast.error("Could not pick from the Backlog", {
-        description: cause instanceof Error ? cause.message : String(cause),
-      });
-    } finally {
-      setPending(false);
-    }
+  function roll(query: string, except?: string): void {
+    pick.mutate(pickQuery(query, except), {
+      onSuccess: (picked) => {
+        if (picked === null) {
+          toast.info(except === undefined ? "Nothing in the Backlog fits that." : "Nothing else in the Backlog fits that.");
+          return;
+        }
+        void navigate(rolledTo(picked.project.id, query));
+      },
+      onError: (cause) => {
+        toast.error("Could not pick from the Backlog", { description: cause.message });
+      },
+    });
   }
 
-  return { roll, isPending };
+  return { roll, isPending: pick.isPending };
 }

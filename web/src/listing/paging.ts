@@ -4,17 +4,25 @@
  * is the arithmetic over them and the list's total.
  */
 
-/** The only sizes the API takes, in the order the picker offers them. */
-export const pageSizes = [25, 100, 500] as const;
+import type { operations } from "../lib/api-types";
 
-export type PageSize = (typeof pageSizes)[number];
+/** The only sizes the API takes, as its OpenAPI document declares them. Every list takes the same. */
+export type PageSize = operations["ListReviews"]["parameters"]["query"]["size"];
+
+/**
+ * {@link PageSize} in the order the picker offers them. The generated type has
+ * no runtime value, so they are listed here; one the API drops stops this
+ * compiling, and one it adds is missing from the picker until listed.
+ */
+export const pageSizes: readonly PageSize[] = [25, 100, 500];
 
 /** What a list shows when neither the URL nor a remembered choice says. */
 export const defaultPageSize: PageSize = 100;
 
 /**
- * The furthest page the API reads, as its own rule has it: where a page starts
- * must fit the database's offset at the largest size.
+ * The furthest page the API reads, as its own rule has it (`ListVocabulary` in
+ * the API): where a page starts must fit the database's offset at the largest
+ * size. The OpenAPI document states it only in prose, so it is repeated here.
  */
 export const maxPage = Math.floor(2147483647 / 500);
 
