@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BacklogEntry } from "../../lib/api";
 import { sortLabel } from "../../listing/view";
+import { reviewList } from "../reviews/view";
 import {
   apiQuery,
   backlogList,
@@ -9,7 +10,6 @@ import {
   readView,
   rowDetail,
   sortBy,
-  textOptions,
   writeView,
   type ListView,
 } from "./view";
@@ -117,7 +117,15 @@ describe("apiQuery", () => {
   it("sends the search and the chips that are on", () => {
     const view = readView("~artist=Nas&reviewed=no&q=mom&sort=-recommended");
 
-    expect(apiQuery(view)).toBe("reviewed=no&q=mom&sort=-recommended");
+    expect(apiQuery(view)).toBe("reviewed=no&q=mom&sort=-recommended&page=1&size=100");
+  });
+});
+
+// How every list pages is tested through the Reviews list (ADR-0013); only
+// what the Backlog declares for itself is tested here.
+describe("paging", () => {
+  it("remembers its size apart from the Reviews list's", () => {
+    expect(backlogList.rememberedSize).not.toBe(reviewList.rememberedSize);
   });
 });
 
@@ -159,33 +167,5 @@ describe("chipLabel", () => {
       "Genre is not hip hop or jazz",
     );
     expect(chipLabel({ field: "recommended", from: "2026-01-01", to: null })).toMatch(/^Date recommended is /);
-  });
-});
-
-describe("textOptions", () => {
-  const entry = (
-    artist: string,
-    type: string | null,
-    genres: string[],
-    recommender: string,
-  ): Pick<BacklogEntry, "recommender"> & { project: Pick<BacklogEntry["project"], "artist" | "type" | "genres"> } => ({
-    recommender,
-    project: { artist, type, genres },
-  });
-
-  it("offers each value once, in the order the list sorts them, and no blank", () => {
-    expect(
-      textOptions([
-        entry("Nas", "Album", ["hip hop", "east coast hip hop"], "bob"),
-        entry("dvsn", null, [], ""),
-        entry("Nas", "EP", ["hip hop"], "Bob"),
-        entry("Burial", "Album", ["Dubstep"], "Mom"),
-      ]),
-    ).toEqual({
-      artist: ["Burial", "dvsn", "Nas"],
-      type: ["Album", "EP"],
-      genre: ["Dubstep", "east coast hip hop", "hip hop"],
-      recommender: ["Bob", "bob", "Mom"],
-    });
   });
 });

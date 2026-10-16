@@ -193,7 +193,7 @@ public sealed class BacklogTests(PostgresFixture postgres) : IDisposable
     }
 
     private static async Task<JsonElement[]> BacklogAsync(HttpClient client) =>
-        (await client.GetFromJsonAsync<JsonElement[]>("/api/backlog"))!;
+        await client.ListBacklogAsync();
 
     private static async Task<Guid> ProjectIdOf(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>())

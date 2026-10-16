@@ -2,10 +2,10 @@ import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { carriedFromBacklog } from "../backlog/backlog";
-import { useBacklog } from "../backlog/queries";
 import { useTakeOffBacklog } from "../backlog/useTakeOffBacklog";
 import { candidateFacts, pickedCandidate, type Reviewable } from "../projects/candidate";
 import { CoverArt } from "../projects/CoverArt";
+import type { CandidateBacklogEntry } from "../../lib/api";
 import { AlreadyReviewedError } from "../../lib/problem";
 import { useCreateReview } from "./queries";
 import { ReviewForm } from "./ReviewForm";
@@ -19,19 +19,23 @@ import { emptyReview } from "./values";
  *
  * Opened from Search or from a Backlog entry, it's the same form: either way,
  * a backlogged Project's Recommender and Date Recommended are carried into the
- * Review. Only here, in a first Review: revising one never reads the Backlog.
+ * Review, from the entry the opener already holds — the search result's, or
+ * the one it was opened from — so it never reads the Backlog. Only here, in a
+ * first Review: revising one never carries them.
  */
 export function WriteReview({
   candidate,
+  backlogEntry,
   onBack,
 }: {
   candidate: Reviewable;
+  /** The Project's Backlog Entry, or null when it isn't in the Backlog. */
+  backlogEntry: CandidateBacklogEntry | null;
   onBack: () => void;
 }) {
   const navigate = useNavigate();
   const create = useCreateReview();
   const { takeOff } = useTakeOffBacklog();
-  const { data: backlog, isPending } = useBacklog();
 
   // Leaving the Backlog is the reviewer's call, never a side effect of
   // reviewing: it may be kept for a redux listen. So it's offered, in a toast
@@ -43,11 +47,6 @@ export function WriteReview({
       cancel: { label: "Keep", onClick: () => undefined },
     });
   }
-
-  // The form takes its starting values once, so it waits for the Backlog
-  // rather than starting blank and missing what it carries. A Backlog that
-  // won't load costs the pre-fill, not the Review.
-  if (isPending) return <p className="m-0">Loading…</p>;
 
   return (
     <article>
@@ -68,7 +67,7 @@ export function WriteReview({
       <ReviewForm
         initial={{
           ...emptyReview(),
-          ...carriedFromBacklog(backlog ?? [], candidate.musicBrainzId),
+          ...carriedFromBacklog(backlogEntry),
         }}
         submitLabel="Save review"
         onSubmit={async (values) => {

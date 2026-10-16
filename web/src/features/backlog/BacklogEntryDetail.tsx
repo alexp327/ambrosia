@@ -12,8 +12,10 @@ import { releaseYear } from "../reviews/format";
 import { WriteReview } from "../reviews/WriteReview";
 import { addedOn } from "./backlog";
 import { PriorityChip } from "./PriorityChip";
-import { useBacklog, useBacklogEntry, useUpdateBacklogEntry } from "./queries";
-import { roll, rollParameter } from "./random";
+import { useBacklogEntry, useUpdateBacklogEntry } from "./queries";
+import { rollParameter, rollQuery } from "./random";
+import { useRoll } from "./useRoll";
+import { readView } from "./view";
 import { useTakeOffBacklog } from "./useTakeOffBacklog";
 
 /**
@@ -43,8 +45,11 @@ export function BacklogEntryDetail() {
   }
   if (entry === undefined) return <p className="m-0">Loading…</p>;
 
-  // The same form Search opens, so the Recommender is carried over the same way.
-  if (reviewing) return <WriteReview candidate={entry.project} onBack={() => setReviewing(false)} />;
+  // The same form Search opens, carrying this entry's Recommender and Date
+  // Recommended as Search carries a result's.
+  if (reviewing) {
+    return <WriteReview candidate={entry.project} backlogEntry={entry} onBack={() => setReviewing(false)} />;
+  }
 
   const { project, review } = entry;
 
@@ -246,22 +251,19 @@ function NotSaved({ error }: { error: string | null }) {
 
 /**
  * Another pick from the Backlog query this entry was picked from, never this
- * entry. Off once there's nothing else in it to pick.
+ * entry. The query is read back through the Backlog's view first, so an older
+ * roll address that carried a sort still rolls. When nothing else is left, a
+ * toast says so.
  */
 function RollAgain({ projectId, query }: { projectId: string; query: string }) {
-  const navigate = useNavigate();
-  const { data: entries } = useBacklog(query);
-  const somewhereElse = entries?.some(({ project }) => project.id !== projectId) ?? false;
+  const { roll, isPending } = useRoll();
 
   return (
     <Button
       type="button"
       variant="outline"
-      disabled={!somewhereElse}
-      onClick={() => {
-        const path = roll(entries, query, projectId);
-        if (path !== undefined) void navigate(path);
-      }}
+      disabled={isPending}
+      onClick={() => roll(rollQuery(readView(query)), projectId)}
     >
       Roll again
     </Button>

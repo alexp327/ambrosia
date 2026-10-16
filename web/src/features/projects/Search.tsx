@@ -1,12 +1,10 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ProjectCandidate } from "../../lib/api";
 import { AddToBacklog } from "../backlog/AddToBacklog";
-import { backloggedIds } from "../backlog/backlog";
-import { useBacklog } from "../backlog/queries";
 import { WriteReview } from "../reviews/WriteReview";
 import { candidateFacts } from "./candidate";
 import { CoverArt } from "./CoverArt";
@@ -24,7 +22,9 @@ export function Search() {
   const [backlogging, setBacklogging] = useState<ProjectCandidate | null>(null);
 
   if (reviewing !== null) {
-    return <WriteReview candidate={reviewing} onBack={() => setReviewing(null)} />;
+    return (
+      <WriteReview candidate={reviewing} backlogEntry={reviewing.backlogEntry} onBack={() => setReviewing(null)} />
+    );
   }
 
   function search(event: FormEvent) {
@@ -66,11 +66,9 @@ function Results({
   onReview: (candidate: ProjectCandidate) => void;
   onBacklog: (candidate: ProjectCandidate) => void;
 }) {
+  // Each result says whether it's in the Backlog, so marking costs no request
+  // of its own; adding one patches the result rather than searching again.
   const { data: candidates, error, isFetching } = useProjectSearch(query);
-  // Checked against the Backlog the client already holds, so marking results
-  // costs no request, and adding one marks it as soon as the Backlog refetches.
-  const { data: backlog } = useBacklog();
-  const backlogged = useMemo(() => backloggedIds(backlog ?? []), [backlog]);
 
   if (query === "") return <p className="m-0">Search for something you have been listening to.</p>;
   // The API answers a catalogue outage with a message that says it is transient,
@@ -115,7 +113,7 @@ function Results({
                 <Link to={`/reviews/${candidate.existingReviewId}`}>Review</Link>
               </Button>
             )}
-            {backlogged.has(candidate.musicBrainzId) ? (
+            {candidate.backlogEntry !== null ? (
               <span className="px-2 text-center text-sm text-muted-foreground">In Backlog</span>
             ) : (
               <Button type="button" variant="outline" onClick={() => onBacklog(candidate)}>

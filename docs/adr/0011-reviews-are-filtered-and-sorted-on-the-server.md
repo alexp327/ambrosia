@@ -3,6 +3,7 @@
 ## Status
 
 Accepted. Reverses the "filtered in the browser" note on `ListReviews`.
+Amended by ADR-0015: lists are always paged.
 
 ## Context
 
@@ -46,3 +47,11 @@ Reviews list. Both read a Review flag that no longer exists: marking for redux
 is a Backlog Entry, and the count beside the Reviews total is the Backlog's,
 read from the Backlog list. The Backlog list follows this decision too: one
 query vocabulary, applied on the server.
+
+## Amendment ([#146](https://github.com/alexp327/ambrosia/issues/146), ADR-0015)
+
+"With no parameters it still returns every Review" and "there is still no
+paging" no longer hold. Every list request names a page and a size, and the
+response is one page plus the total of every match. Nothing reads the whole
+list any more, the footer included: its stats line is gone. The one vocabulary
+stands, and `page` and `size` are part of it. ADR-0015 records why.

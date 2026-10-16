@@ -22,10 +22,10 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/reviews");
+        var response = await client.GetAsync($"/api/reviews?{ListPages.Whole}");
 
         response.EnsureSuccessStatusCode();
-        Assert.Equal("[]", await response.Content.ReadAsStringAsync());
+        Assert.Equal("""{"items":[],"total":0}""", await response.Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
         using var client = factory.CreateClient();
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var reviews = await client.ListReviewsAsync();
 
         Assert.Equal(FixtureData.Projects.Count, reviews!.Length);
 
@@ -57,7 +57,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
         using var client = factory.CreateClient();
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var reviews = await client.ListReviewsAsync();
 
         var dates = reviews!.Select(r => r.GetProperty("dateReviewed").GetString()).ToArray();
         Assert.Equal(dates.OrderByDescending(d => d).ToArray(), dates);
@@ -71,7 +71,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
         using var client = factory.CreateClient();
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var reviews = await client.ListReviewsAsync();
 
         var withoutArt = reviews!.Single(r =>
             r.GetProperty("project").GetProperty("title").GetString() == FixtureData.Projects[2].Title);
@@ -88,7 +88,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
         using var client = factory.CreateClient();
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var reviews = await client.ListReviewsAsync();
 
         var types = reviews!.ToDictionary(
             r => r.GetProperty("project").GetProperty("title").GetString()!,
@@ -110,9 +110,84 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
             connectionString, "7c9e4a11-0000-4000-8000-000000000abc");
         using var client = factory.CreateClient();
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var reviews = await client.ListReviewsAsync();
 
         Assert.Empty(reviews!);
+    }
+
+    // Thirty Reviews on one day, so only the final tiebreak orders them: a
+    // page boundary that fell inside a tie could repeat or skip a row.
+    [Fact]
+    public async Task Page_through_the_list_showing_every_review_exactly_once()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await SaveMany(client, 30);
+
+        var first = await PageOf(client, "page=1&size=25");
+        var second = await PageOf(client, "page=2&size=25");
+        var whole = await PageOf(client, "page=1&size=100");
+
+        Assert.Equal(25, first.Items.Length);
+        Assert.Equal(5, second.Items.Length);
+        Assert.Equal(30, first.Total);
+        Assert.Equal(30, second.Total);
+        Assert.Equal(TitlesOf(whole.Items), TitlesOf(first.Items).Concat(TitlesOf(second.Items)));
+        Assert.Equal(30, TitlesOf(whole.Items).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Count_every_match_of_the_filters_whatever_page_is_asked_for()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await SaveMany(client, 30);
+
+        // Ratings run 1 to 10 three times over, so 1..9 is 27 of the 30.
+        var page = await PageOf(client, "page=2&size=25&rating=1..9");
+
+        Assert.Equal(27, page.Total);
+        Assert.Equal(2, page.Items.Length);
+    }
+
+    [Fact]
+    public async Task Return_no_rows_but_the_real_total_for_a_page_past_the_end()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var page = await PageOf(client, "page=4&size=25");
+
+        Assert.Empty(page.Items);
+        Assert.Equal(FixtureData.Projects.Count, page.Total);
+    }
+
+    [Theory]
+    [InlineData("size=100", "page")]
+    [InlineData("page=1", "size")]
+    [InlineData("", "page")]
+    [InlineData("", "size")]
+    [InlineData("page=&size=100", "page")]
+    [InlineData("page=one&size=100", "page")]
+    [InlineData("page=0&size=100", "page")]
+    [InlineData("page=-1&size=100", "page")]
+    [InlineData("page=1.5&size=100", "page")]
+    [InlineData("page=99999999&size=100", "page")]
+    [InlineData("page=1&page=2&size=100", "page")]
+    [InlineData("page=1&size=50", "size")]
+    [InlineData("page=1&size=0", "size")]
+    [InlineData("page=1&size=all", "size")]
+    [InlineData("page=1&size=25&size=100", "size")]
+    public async Task Refuse_a_missing_or_invalid_page_or_size(string query, string parameter)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var response = await client.GetAsync($"/api/reviews?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(problem.GetProperty("errors").TryGetProperty(parameter, out _));
     }
 
     // The fixture Reviews are rated 9 (Illmatic), 6 (Acid Rap) and 4 (My Iron
@@ -133,7 +208,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
@@ -155,7 +230,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
 
-        var response = await client.GetAsync($"/api/reviews?{query}");
+        var response = await client.GetAsync($"/api/reviews?{ListPages.Whole}&{query}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -178,7 +253,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         (await client.PostAsJsonAsync("/api/reviews", NewReview.Of(FakeCatalog.Unreviewed, rating: 6)))
             .EnsureSuccessStatusCode();
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
@@ -195,7 +270,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
 
-        var response = await client.GetAsync($"/api/reviews?{query}");
+        var response = await client.GetAsync($"/api/reviews?{ListPages.Whole}&{query}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -211,7 +286,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
             .EnsureSuccessStatusCode();
 
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews?rating=9");
+        var reviews = await client.ListReviewsAsync("rating=9");
 
         Assert.Equal(["Illmatic"], TitlesOf(reviews!));
     }
@@ -231,7 +306,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
@@ -256,7 +331,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         await Save(client, Candidate("Tyler, The Creator", "IGOR"), dateReviewed: "2026-03-03");
         await Save(client, Candidate("!!!", "Myth Takes"), dateReviewed: "2026-03-04");
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
@@ -278,12 +353,41 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    // Part of an artist, a title or a Recommender, ignoring case, and across
+    // them, as the Backlog's search does. The fixtures are Nas's Illmatic
+    // ("new release"), Chance the Rapper's Acid Rap ("A friend") and
+    // Radiohead's My Iron Lung (none).
+    [Theory]
+    [InlineData("q=nas", new[] { "Illmatic" })]
+    [InlineData("q=IRON", new[] { "My Iron Lung" })]
+    [InlineData("q=Friend", new[] { "Acid Rap" })]
+    [InlineData("q=release", new[] { "Illmatic" })]
+    [InlineData("q=nas%20illmatic", new[] { "Illmatic" })]
+    [InlineData("q=%20lung%20", new[] { "My Iron Lung" })]
+    [InlineData("q=a", new[] { "Illmatic", "Acid Rap", "My Iron Lung" })]
+    [InlineData("q=a&rating=..6", new[] { "Acid Rap", "My Iron Lung" })]
+    [InlineData("q=a&artist=Radiohead", new[] { "My Iron Lung" })]
+    [InlineData("q=a&sort=reviewed", new[] { "My Iron Lung", "Acid Rap", "Illmatic" })]
+    [InlineData("q=50%25", new string[0])]
+    public async Task Search_the_list(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
 
     [Theory]
+    [InlineData("q=", "q")]
+    [InlineData("q=%20", "q")]
+    [InlineData("q=nas&q=iron", "q")]
     [InlineData("artist=", "artist")]
     [InlineData("artist=Nas,", "artist")]
     [InlineData("artist=!", "artist")]
@@ -297,7 +401,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
 
-        var response = await client.GetAsync($"/api/reviews?{query}");
+        var response = await client.GetAsync($"/api/reviews?{ListPages.Whole}&{query}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -322,7 +426,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         await Save(client, Candidate("Sufjan Stevens", "Carrie & Lowell", "2015"), "bob", "2026-03-04");
         await Save(client, Candidate("dvsn", "Morning After", "2016-10-28"), "zoe", "2026-03-05");
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
@@ -337,7 +441,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         await Save(client, Candidate("Radiohead", "My Iron Lung", null), dateReviewed: "2026-03-02");
         await Save(client, Candidate("Radiohead", "Pablo Honey", "1993"), dateReviewed: "2026-03-03");
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews?sort=-artist");
+        var reviews = await client.ListReviewsAsync("sort=-artist");
 
         Assert.Equal(["My Iron Lung", "Pablo Honey", "OK Computer"], TitlesOf(reviews!));
     }
@@ -364,7 +468,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
         await SaveTyped(client);
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
@@ -378,16 +482,16 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
         await SaveTyped(client);
 
-        var all = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var all = await client.ListReviewsAsync();
         var shown = all!.GroupBy(TypeOf).ToArray();
 
         foreach (var group in shown.Where(group => group.Key is not null))
         {
-            var matching = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?type={group.Key}");
+            var matching = await client.ListReviewsAsync($"type={group.Key}");
             Assert.Equal(TitlesOf([.. group]), TitlesOf(matching!));
         }
 
-        var sorted = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews?sort=type");
+        var sorted = await client.ListReviewsAsync("sort=type");
         Assert.Equal(
             shown.Select(group => group.Key).OrderBy(type => type?.ToLowerInvariant(), StringComparer.Ordinal),
             sorted!.Select(TypeOf).Distinct());
@@ -404,7 +508,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
 
-        var response = await client.GetAsync($"/api/reviews?{query}");
+        var response = await client.GetAsync($"/api/reviews?{ListPages.Whole}&{query}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -429,7 +533,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
         await SaveDated(client);
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
@@ -448,7 +552,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
         await SaveDated(client);
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
@@ -466,7 +570,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
         await SaveDated(client);
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
@@ -485,7 +589,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
         await SaveDated(client);
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
@@ -504,7 +608,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         await Save(client, Candidate("Various", "Unknown", null), dateReviewed: "2026-03-03");
         await Save(client, Candidate("Various", "Untitled", null), dateReviewed: "2026-03-04");
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
@@ -525,7 +629,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
         await SaveRecommended(client);
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
@@ -557,7 +661,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
 
-        var response = await client.GetAsync($"/api/reviews?{query}");
+        var response = await client.GetAsync($"/api/reviews?{ListPages.Whole}&{query}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -581,7 +685,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
         await SaveFlagged(client, Client(connectionString, SomeoneElse));
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
@@ -600,7 +704,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
         await SaveFlagged(client, Client(connectionString, SomeoneElse));
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+        var reviews = await client.ListReviewsAsync(query);
 
         Assert.Equal(titles, TitlesOf(reviews!));
     }
@@ -612,7 +716,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
         await SaveFlagged(client, Client(connectionString, SomeoneElse));
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var reviews = await client.ListReviewsAsync();
 
         Assert.Equal(
             [false, true, true, false],
@@ -637,7 +741,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
         using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
 
-        var response = await client.GetAsync($"/api/reviews?{query}");
+        var response = await client.GetAsync($"/api/reviews?{ListPages.Whole}&{query}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -721,6 +825,24 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
                 ownedPhysically: ownedPhysically,
                 dateRecommended: dateRecommended)))
         .EnsureSuccessStatusCode();
+
+    private static async Task SaveMany(HttpClient client, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            (await client.PostAsJsonAsync(
+                    "/api/reviews",
+                    NewReview.Of(Candidate("Various", $"Tape {i:00}"), rating: i % 10 + 1, dateReviewed: "2026-03-04")))
+                .EnsureSuccessStatusCode();
+        }
+    }
+
+    private static async Task<(JsonElement[] Items, int Total)> PageOf(HttpClient client, string query)
+    {
+        var page = await client.GetFromJsonAsync<JsonElement>($"/api/reviews?{query}");
+
+        return ([.. page.GetProperty("items").EnumerateArray()], page.GetProperty("total").GetInt32());
+    }
 
     private static string[] TitlesOf(JsonElement[] reviews) =>
         [.. reviews.Select(r => r.GetProperty("project").GetProperty("title").GetString()!)];

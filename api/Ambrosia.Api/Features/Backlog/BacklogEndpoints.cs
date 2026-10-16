@@ -23,11 +23,43 @@ public static class BacklogEndpoints
                     new ListBacklog(ListParameters.From(http.Query)),
                     cancellationToken);
 
-                return result.ToHttp(entries => Results.Ok(entries));
+                return result.ToHttp(page => Results.Ok(page));
             })
             .WithName("ListBacklog")
-            .Produces<IReadOnlyList<BacklogEntryResponse>>()
+            .Produces<ListPage<BacklogEntryResponse>>()
             .WithListParameters(BacklogList.Vocabulary);
+
+        app.MapGet("/api/backlog/picker-values", async (
+                IDispatcher dispatcher,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await dispatcher.SendAsync(new ListBacklogPickerValues(), cancellationToken);
+
+                return result.ToHttp(values => Results.Ok(values));
+            })
+            .WithName("ListBacklogPickerValues")
+            .Produces<BacklogPickerValuesResponse>();
+
+        // Not found when nothing is left to pick: Random and Roll again say so.
+        app.MapGet("/api/backlog/random", async (
+                HttpRequest http,
+                IDispatcher dispatcher,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await dispatcher.SendAsync(
+                    new PickFromBacklog(ListParameters.From(http.Query)),
+                    cancellationToken);
+
+                return result.ToHttp(entry => Results.Ok(entry));
+            })
+            .WithName("PickFromBacklog")
+            .Produces<BacklogEntryResponse>()
+            // Declared, unlike other errors, because it is an answer rather
+            // than a failure: the browser reads it as "nothing to pick".
+            .Produces(StatusCodes.Status404NotFound)
+            .WithListFilters(
+                BacklogList.Vocabulary,
+                (PickFromBacklog.ExceptParameter, "A Project id never to pick: the entry already on screen."));
 
         app.MapPost("/api/backlog", async (
                 AddToBacklog request,

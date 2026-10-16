@@ -74,7 +74,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
             (await client.GetFromJsonAsync<JsonElement>($"/api/reviews/{id}")).GetProperty("dateRecommended").GetString());
         Assert.Equal(
             "2026-02-14",
-            Assert.Single((await client.GetFromJsonAsync<JsonElement[]>("/api/reviews"))!)
+            Assert.Single((await client.ListReviewsAsync())!)
             .GetProperty("dateRecommended").GetString());
     }
 
@@ -107,7 +107,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
         var problem = await created.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(problem.GetProperty("errors").TryGetProperty("dateRecommended", out _));
-        Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>("/api/reviews"))!);
+        Assert.Empty((await client.ListReviewsAsync())!);
     }
 
     /// <summary>
@@ -133,7 +133,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         var review = await created.Content.ReadFromJsonAsync<JsonElement>();
         Assert.False(review.TryGetProperty("needsReduxReview", out _));
         Assert.False(review.GetProperty("inBacklog").GetBoolean());
-        Assert.Equal("[]", await client.GetStringAsync("/api/backlog"));
+        Assert.Empty(await client.ListBacklogAsync());
     }
 
     /// <summary>
@@ -263,7 +263,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
 
         await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var reviews = await client.ListReviewsAsync();
         Assert.Single(reviews!);
     }
 
@@ -294,11 +294,11 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        var theirs = await someoneElse.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var theirs = await someoneElse.ListReviewsAsync();
         Assert.Single(theirs!);
 
         using var mine = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
-        var ours = await mine.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var ours = await mine.ListReviewsAsync();
         Assert.Equal(FixtureData.ReviewsFor(UserId).Count, ours!.Length);
     }
 
@@ -319,7 +319,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
         // It landed on the configured user, not the one the client asked for.
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var reviews = await client.ListReviewsAsync();
         Assert.Single(reviews!);
     }
 
@@ -335,7 +335,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var reviews = await client.ListReviewsAsync();
         Assert.Empty(reviews!);
     }
 
@@ -358,7 +358,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var reviews = await client.ListReviewsAsync();
         Assert.Empty(reviews!);
     }
 

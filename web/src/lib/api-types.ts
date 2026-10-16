@@ -84,6 +84,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backlog/picker-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListBacklogPickerValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backlog/random": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PickFromBacklog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backlog/{projectId}": {
         parameters: {
             query?: never;
@@ -123,6 +155,12 @@ export interface components {
             dateRecommended: null | string;
             review: null | components["schemas"]["BacklogReviewSummary"];
         };
+        BacklogPickerValuesResponse: {
+            artists: string[];
+            types: string[];
+            genres: string[];
+            recommenders: string[];
+        };
         BacklogReviewSummary: {
             /** Format: uuid */
             id: string;
@@ -130,6 +168,11 @@ export interface components {
             rating: number;
             /** Format: date */
             dateReviewed: string;
+        };
+        CandidateBacklogEntry: {
+            recommender: string;
+            /** Format: date */
+            dateRecommended: null | string;
         };
         CreateReview: {
             project: components["schemas"]["PickedCandidate"];
@@ -142,6 +185,16 @@ export interface components {
             dateReviewed: string;
             ownedPhysically: boolean;
             dateRecommended?: null | string;
+        };
+        ListPageOfBacklogEntryResponse: {
+            items: components["schemas"]["BacklogEntryResponse"][];
+            /** Format: int32 */
+            total: number;
+        };
+        ListPageOfReviewResponse: {
+            items: components["schemas"]["ReviewResponse"][];
+            /** Format: int32 */
+            total: number;
         };
         PickedCandidate: {
             /** Format: uuid */
@@ -171,6 +224,7 @@ export interface components {
             coverArtUrl: null | string;
             /** Format: uuid */
             existingReviewId: null | string;
+            backlogEntry: null | components["schemas"]["CandidateBacklogEntry"];
         };
         ProjectResponse: {
             /** Format: uuid */
@@ -251,7 +305,7 @@ export interface operations {
     };
     ListReviews: {
         parameters: {
-            query?: {
+            query: {
                 /** @description Exact ratings (9,10) or a range (7.., ..6, 4..6); a leading ! means "is not". */
                 rating?: string;
                 /** @description Exact credited artists, comma-separated; a leading ! means "is not". \ escapes a comma, ! or \ in a name. */
@@ -272,8 +326,14 @@ export interface operations {
                 ownedPhysically?: string;
                 /** @description yes or no: whether the reviewer has the Project in their Backlog, marked for a Redux Review. */
                 inBacklog?: string;
+                /** @description Free text found in the artist, title or recommender, ignoring case. */
+                q?: string;
                 /** @description One key, reviewed, rating, artist, recommender, recommended, type, title, released, ownedPhysically or inBacklog, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed. */
                 sort?: string;
+                /** @description The page to read, from 1 to 4294967. Required. A page past the end has no items, and the real total. */
+                page: number;
+                /** @description How many rows a page holds: 25, 100 or 500. Required. */
+                size: 25 | 100 | 500;
             };
             header?: never;
             path?: never;
@@ -287,7 +347,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReviewResponse"][];
+                    "application/json": components["schemas"]["ListPageOfReviewResponse"];
                 };
             };
         };
@@ -406,7 +466,7 @@ export interface operations {
     };
     ListBacklog: {
         parameters: {
-            query?: {
+            query: {
                 /** @description Exact credited artists, comma-separated; a leading ! means "is not". \ escapes a comma, ! or \ in a name. */
                 artist?: string;
                 /** @description Part of the title, ignoring case; a leading ! means "is not". \ escapes a comma, ! or \ in it. */
@@ -429,6 +489,10 @@ export interface operations {
                 q?: string;
                 /** @description One key, priority, artist, title, type, released, genre, recommender or recommended, ascending; a leading - means descending. Yes is higher than no. Defaults to -priority. */
                 sort?: string;
+                /** @description The page to read, from 1 to 4294967. Required. A page past the end has no items, and the real total. */
+                page: number;
+                /** @description How many rows a page holds: 25, 100 or 500. Required. */
+                size: 25 | 100 | 500;
             };
             header?: never;
             path?: never;
@@ -442,7 +506,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BacklogEntryResponse"][];
+                    "application/json": components["schemas"]["ListPageOfBacklogEntryResponse"];
                 };
             };
         };
@@ -468,6 +532,76 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BacklogEntryResponse"];
                 };
+            };
+        };
+    };
+    ListBacklogPickerValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogPickerValuesResponse"];
+                };
+            };
+        };
+    };
+    PickFromBacklog: {
+        parameters: {
+            query?: {
+                /** @description Exact credited artists, comma-separated; a leading ! means "is not". \ escapes a comma, ! or \ in a name. */
+                artist?: string;
+                /** @description Part of the title, ignoring case; a leading ! means "is not". \ escapes a comma, ! or \ in it. */
+                title?: string;
+                /** @description Exact display types (Mixtape, not Mixtape/Street), comma-separated; a leading ! means "is not". \ escapes a comma, ! or \ in a type. */
+                type?: string;
+                /** @description A range of first-release years, each end included: 1990.., ..1999 or 1990..1999. */
+                released?: string;
+                /** @description Exact genres, comma-separated, matching a Project with any of them; a leading ! means "is not". \ escapes a comma, ! or \ in a genre. */
+                genre?: string;
+                /** @description Exact recommenders, comma-separated, an empty one meaning none; a leading ! means "is not". \ escapes a comma, ! or \ in a value. */
+                recommender?: string;
+                /** @description A range of days recommended, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. An entry with none is in no range. */
+                recommended?: string;
+                /** @description yes or no: whether the reviewer has a Review of the Project, so a Redux Review or a first listen. */
+                reviewed?: string;
+                /** @description yes or no: whether the entry is a priority. */
+                priority?: string;
+                /** @description Free text found in the artist, title or recommender, ignoring case. */
+                q?: string;
+                /** @description A Project id never to pick: the entry already on screen. */
+                except?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogEntryResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
 
 namespace Ambrosia.Api.Listing;
@@ -22,17 +23,63 @@ public static class ListParameters
     public static RouteHandlerBuilder WithListParameters<T>(this RouteHandlerBuilder route, ListVocabulary<T> vocabulary) =>
         route.AddOpenApiOperationTransformer((operation, _, _) =>
         {
-            operation.Parameters ??= [];
+            AddFilters(operation, vocabulary);
 
-            foreach (var filter in vocabulary.Filters)
+            operation.Parameters!.Add(Parameter(ListVocabulary<T>.SortParameter, vocabulary.SortDescription));
+
+            operation.Parameters.Add(new OpenApiParameter
             {
-                operation.Parameters.Add(Parameter(filter.Name, filter.Description));
-            }
-
-            operation.Parameters.Add(Parameter(ListVocabulary<T>.SortParameter, vocabulary.SortDescription));
+                Name = ListVocabulary<T>.PageParameter,
+                In = ParameterLocation.Query,
+                Description = ListVocabulary<T>.PageDescription,
+                Required = true,
+                Schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Minimum = "1" },
+            });
+            operation.Parameters.Add(new OpenApiParameter
+            {
+                Name = ListVocabulary<T>.SizeParameter,
+                In = ParameterLocation.Query,
+                Description = ListVocabulary<T>.SizeDescription,
+                Required = true,
+                Schema = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Integer,
+                    Enum = [.. ListVocabulary<T>.PageSizes.Select(size => (JsonNode)size)],
+                },
+            });
 
             return Task.CompletedTask;
         });
+
+    /// <summary>
+    /// As <see cref="WithListParameters{T}"/>, for a route that takes the
+    /// list's filters and no sort, plus any parameters of its own.
+    /// </summary>
+    public static RouteHandlerBuilder WithListFilters<T>(
+        this RouteHandlerBuilder route,
+        ListVocabulary<T> vocabulary,
+        params (string Name, string Description)[] own) =>
+        route.AddOpenApiOperationTransformer((operation, _, _) =>
+        {
+            AddFilters(operation, vocabulary);
+
+            foreach (var (name, description) in own)
+            {
+                operation.Parameters!.Add(Parameter(name, description));
+            }
+
+            return Task.CompletedTask;
+        });
+
+    private static void AddFilters<T>(OpenApiOperation operation, ListVocabulary<T> vocabulary)
+    {
+        operation.Parameters ??= [];
+
+        foreach (var filter in vocabulary.Filters)
+        {
+            operation.Parameters.Add(Parameter(filter.Name, filter.Description));
+        }
+    }
 
     private static OpenApiParameter Parameter(string name, string description) => new()
     {

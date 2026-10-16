@@ -1,40 +1,36 @@
+import { filterQuery } from "../../listing/view";
+import { backlogList, type ListView } from "./view";
+
 /**
  * Where an entry reached through Random keeps the Backlog query it was picked
  * from, so Roll again picks from the same filters. In the URL rather than
  * history state, so a reload keeps it like it keeps everything else (ADR-0011).
- * The API's query, so Roll again reads the list the Backlog page already
- * cached under it.
  */
 export const rollParameter = "roll";
 
 /**
- * Where Random and Roll again go: the page of an entry picked at random from
- * the list `query` fetched, carrying that query. Undefined while the list is
- * loading or when there's nothing in it to pick.
+ * What Random picks from: the view's filters and search, never its sort or
+ * page, which mean nothing to a pick and which the API refuses. Built from the
+ * filters and search alone rather than by stripping the rest, so nothing the
+ * view gains later rides along. Read through `readView` first, so a roll
+ * address that carried more still rolls.
  */
-export function roll(
-  entries: readonly { project: { id: string } }[] | undefined,
-  query: string,
-  except?: string,
-  random: () => number = Math.random,
-): string | undefined {
-  const picked = entries === undefined ? undefined : pickAtRandom(entries, except, random);
-  return picked === undefined
-    ? undefined
-    : `/backlog/${picked}?${new URLSearchParams({ [rollParameter]: query })}`;
+export function rollQuery(view: ListView): string {
+  return filterQuery(backlogList, view);
 }
 
 /**
- * The Project of one entry, chosen with equal odds, for Random and Roll again.
- * Roll again names the entry on screen as `except`, so it never lands where it
- * already is. Undefined when there's nothing left to choose from. The random
- * source is a parameter so a test can say where it lands.
+ * The API's query for one pick. The picking happens on the server, over the
+ * whole filtered Backlog, so an entry on another page has the same odds. Roll
+ * again names the entry on screen as `except`, so it never lands where it is.
  */
-export function pickAtRandom(
-  entries: readonly { project: { id: string } }[],
-  except?: string,
-  random: () => number = Math.random,
-): string | undefined {
-  const candidates = entries.filter(({ project }) => project.id !== except);
-  return candidates[Math.floor(random() * candidates.length)]?.project.id;
+export function pickQuery(query: string, except?: string): string {
+  if (except === undefined) return query;
+  const leaveOut = `except=${encodeURIComponent(except)}`;
+  return query === "" ? leaveOut : `${query}&${leaveOut}`;
+}
+
+/** The picked entry's page, carrying the query it was picked from. */
+export function rolledTo(projectId: string, query: string): string {
+  return `/backlog/${projectId}?${new URLSearchParams({ [rollParameter]: query })}`;
 }

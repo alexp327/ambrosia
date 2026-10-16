@@ -2,6 +2,7 @@ using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Models;
 using Ardalis.Specification;
+using static Ambrosia.Api.Listing.PickerValues;
 
 namespace Ambrosia.Api.Features.Reviews;
 
@@ -75,13 +76,4 @@ public sealed class ListPickerValuesHandler(
                 .Where(recommender => recommender.Length > 0)),
             InListOrder(found.Select(review => review.Project.DisplayType).OfType<string>()));
     }
-
-    /// <summary>Ties on case are broken ordinally, so the order is the same every time.</summary>
-    private static string[] InListOrder(IEnumerable<string> values) =>
-    [
-        .. values
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(value => value.ToLowerInvariant(), StringComparer.Ordinal)
-            .ThenBy(value => value, StringComparer.Ordinal),
-    ];
 }

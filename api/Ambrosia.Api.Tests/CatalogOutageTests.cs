@@ -23,7 +23,7 @@ public sealed class CatalogOutageTests(PostgresFixture postgres) : IDisposable
     {
         using var client = await ClientAsync();
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var reviews = await client.ListReviewsAsync();
 
         Assert.Equal(FixtureData.ReviewsFor(UserId).Count, reviews!.Length);
         // Served from this application's own row, which is what makes it work:

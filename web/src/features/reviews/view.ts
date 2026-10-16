@@ -13,7 +13,8 @@ import { releaseDate } from "./format";
  * A Type is the one a row shows ("Mixtape"). An empty Recommender is "none".
  * Date Recommended is named as on the Backlog, where it is the same field
  * (ADR-0013): a Review with none is in no range of them, and sorts as the
- * oldest.
+ * oldest. The search box writes `q`, over the artist, title and Recommender,
+ * as the Backlog's does.
  */
 
 export type RatingChip = list.ScaleChip;
@@ -104,6 +105,8 @@ export const reviewList: list.Vocabulary<SortKey, Review> = {
     { key: "inBacklog", label: "In Backlog", descending: "Yes first", ascending: "No first" },
   ],
   defaultSort: { key: "reviewed", descending: true },
+  searchable: true,
+  rememberedSize: "ambrosia.reviews.pageSize",
 };
 
 export const defaultSort = reviewList.defaultSort;
@@ -113,6 +116,10 @@ export const readView = (query: string | URLSearchParams) => list.readView(revie
 export const writeView = (view: ListView) => list.writeView(reviewList, view);
 
 export const apiQuery = (view: ListView) => list.apiQuery(reviewList, view);
+
+export const changeView = list.changeView<SortKey>;
+
+export const pageSize = list.pageSize;
 
 export const chipLabel = (chip: Chip) => list.chipLabel(reviewList, chip);
 

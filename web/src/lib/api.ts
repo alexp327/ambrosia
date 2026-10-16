@@ -9,6 +9,9 @@ import { failure } from "./problem";
 export type Project = components["schemas"]["ProjectResponse"];
 export type Review = components["schemas"]["ReviewResponse"];
 
+/** One page of the Reviews list, and how many Reviews match across every page. */
+export type ReviewPage = components["schemas"]["ListPageOfReviewResponse"];
+
 /** What the Artist and Recommender chips offer, across every Review. */
 export type PickerValues = components["schemas"]["PickerValuesResponse"];
 
@@ -20,6 +23,15 @@ export type PickedCandidate = components["schemas"]["PickedCandidate"];
 
 /** One Project in the Backlog, with when it went in and who recommended it. */
 export type BacklogEntry = components["schemas"]["BacklogEntryResponse"];
+
+/** What a search result, or a first Review, carries of a Project's Backlog Entry. */
+export type CandidateBacklogEntry = components["schemas"]["CandidateBacklogEntry"];
+
+/** One page of the Backlog, and how many entries match across every page. */
+export type BacklogPage = components["schemas"]["ListPageOfBacklogEntryResponse"];
+
+/** What the Backlog's Artist, Type, Genre and Recommender chips offer, across the whole Backlog. */
+export type BacklogPickerValues = components["schemas"]["BacklogPickerValuesResponse"];
 
 /**
  * A partial update: a field left out is a field left alone, which is why every
@@ -41,8 +53,8 @@ export type BacklogEdit = Partial<components["schemas"]["UpdateBacklogEntryReque
  * the nginx that serves this SPA, and `npm run dev` proxies the same path.
  * There is no base URL to configure.
  */
-export async function fetchReviews(query: string, signal?: AbortSignal): Promise<Review[]> {
-  return await request<Review[]>(query === "" ? "/api/reviews" : `/api/reviews?${query}`, { signal });
+export async function fetchReviews(query: string, signal?: AbortSignal): Promise<ReviewPage> {
+  return await request<ReviewPage>(`/api/reviews?${query}`, { signal });
 }
 
 export async function fetchPickerValues(signal?: AbortSignal): Promise<PickerValues> {
@@ -78,9 +90,21 @@ export async function createReview(project: PickedCandidate, review: NewReview):
   });
 }
 
-/** The Backlog as the query narrows and orders it; with none, every entry, priority first then longest-waiting. */
-export async function fetchBacklog(query: string, signal?: AbortSignal): Promise<BacklogEntry[]> {
-  return await request<BacklogEntry[]>(query === "" ? "/api/backlog" : `/api/backlog?${query}`, { signal });
+/** One page of the Backlog, as the query narrows, orders and pages it (ADR-0015). */
+export async function fetchBacklog(query: string, signal?: AbortSignal): Promise<BacklogPage> {
+  return await request<BacklogPage>(`/api/backlog?${query}`, { signal });
+}
+
+/**
+ * One entry, picked at random on the server from the whole Backlog the query
+ * narrows to, less any `except`. Null when nothing is left to pick: the API's
+ * not-found, which Random and Roll again report rather than fail on.
+ */
+export async function pickFromBacklog(query: string, signal?: AbortSignal): Promise<BacklogEntry | null> {
+  return await requestOrNull<BacklogEntry>(
+    query === "" ? "/api/backlog/random" : `/api/backlog/random?${query}`,
+    { signal },
+  );
 }
 
 /**
@@ -93,6 +117,10 @@ export async function addToBacklog(project: PickedCandidate, entry: NewBacklogEn
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ project, ...entry }),
   });
+}
+
+export async function fetchBacklogPickerValues(signal?: AbortSignal): Promise<BacklogPickerValues> {
+  return await request<BacklogPickerValues>("/api/backlog/picker-values", { signal });
 }
 
 /** One entry, by its Project: a Project is in the Backlog at most once. */
@@ -132,7 +160,17 @@ export async function deleteReview(id: string): Promise<void> {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return await read<T>(await fetch(path, init));
+}
+
+/** As {@link request}, for a read whose not-found is an answer, null, rather than a failure. */
+async function requestOrNull<T>(path: string, init?: RequestInit): Promise<T | null> {
   const response = await fetch(path, init);
+  if (response.status === 404) return null;
+  return await read<T>(response);
+}
+
+async function read<T>(response: Response): Promise<T> {
   if (!response.ok) throw await failure(response);
   return (await response.json()) as T;
 }

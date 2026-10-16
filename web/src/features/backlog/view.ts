@@ -90,6 +90,7 @@ export const backlogList: list.Vocabulary<SortKey, BacklogEntry> = {
   ],
   defaultSort: { key: "priority", descending: true },
   searchable: true,
+  rememberedSize: "ambrosia.backlog.pageSize",
 };
 
 export const defaultSort = backlogList.defaultSort;
@@ -100,33 +101,12 @@ export const writeView = (view: ListView) => list.writeView(backlogList, view);
 
 export const apiQuery = (view: ListView) => list.apiQuery(backlogList, view);
 
+export const changeView = list.changeView<SortKey>;
+
+export const pageSize = list.pageSize;
+
 export const chipLabel = (chip: list.Chip) => list.chipLabel(backlogList, chip);
 
 export const sortBy = (key: SortKey) => list.sortBy(backlogList, key);
 
 export const rowDetail = (entry: BacklogEntry, sort: Sort) => list.rowDetail(backlogList, entry, sort);
-
-/**
- * The values the Artist, Type, Genre and Recommender chips offer, keyed by
- * their fields: every one the Backlog holds, read off the whole Backlog the
- * client already has rather than the filtered list, so another chip never
- * hides one. In the order the API sorts them: ignoring case, ties broken
- * exactly. A blank Recommender is the picker's own "none", not a value.
- */
-export function textOptions(
-  entries: readonly (Pick<BacklogEntry, "recommender"> & {
-    project: Pick<BacklogEntry["project"], "artist" | "type" | "genres">;
-  })[],
-): Record<"artist" | "type" | "genre" | "recommender", string[]> {
-  return {
-    artist: inListOrder(entries.map(({ project }) => project.artist)),
-    type: inListOrder(entries.flatMap(({ project }) => (project.type === null ? [] : [project.type]))),
-    genre: inListOrder(entries.flatMap(({ project }) => project.genres)),
-    recommender: inListOrder(entries.map(({ recommender }) => recommender).filter((value) => value !== none)),
-  };
-}
-
-function inListOrder(values: readonly string[]): string[] {
-  const ordinal = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-  return [...new Set(values)].sort((a, b) => ordinal(a.toLowerCase(), b.toLowerCase()) || ordinal(a, b));
-}
