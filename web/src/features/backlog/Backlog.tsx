@@ -15,8 +15,7 @@ import { roll } from "./random";
 import { apiQuery, backlogList, readView, rowDetail, textOptions, writeView, type ListView } from "./view";
 
 /**
- * The values the text chips offer, off the whole Backlog. The footer holds
- * the same query, so it costs nothing extra.
+ * The values the text chips offer, off the whole Backlog.
  */
 function useTextOptions() {
   const { data, error } = useBacklog();

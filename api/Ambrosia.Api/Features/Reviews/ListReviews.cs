@@ -13,7 +13,7 @@ namespace Ambrosia.Api.Features.Reviews;
 /// The configured user's Reviews, narrowed and ordered by whatever the query
 /// string asks for, in the database rather than the browser (ADR-0011). Still
 /// unpaged: every match in one response. With no parameters it is every Review,
-/// newest first, which is what the footer relies on.
+/// newest first.
 ///
 /// The parameters arrive raw, exactly as the query string had them, and mean
 /// whatever <see cref="ReviewList.Vocabulary"/> says they mean.

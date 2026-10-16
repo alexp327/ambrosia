@@ -43,8 +43,11 @@ export function BacklogEntryDetail() {
   }
   if (entry === undefined) return <p className="m-0">Loading…</p>;
 
-  // The same form Search opens, so the Recommender is carried over the same way.
-  if (reviewing) return <WriteReview candidate={entry.project} onBack={() => setReviewing(false)} />;
+  // The same form Search opens, carrying this entry's Recommender and Date
+  // Recommended as Search carries a result's.
+  if (reviewing) {
+    return <WriteReview candidate={entry.project} backlogEntry={entry} onBack={() => setReviewing(false)} />;
+  }
 
   const { project, review } = entry;
 

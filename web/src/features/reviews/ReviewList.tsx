@@ -39,8 +39,7 @@ export function ReviewList() {
   const navigate = useNavigate();
   const view = readView(searchParams);
   const { data: reviews, error } = useReviews(apiQuery(view));
-  // Unfiltered, for the total. The footer makes the same request, so it costs
-  // nothing extra.
+  // Unfiltered, for the total.
   const { data: everything } = useReviews();
   const [filter, setFilter] = useState("");
 

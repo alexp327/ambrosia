@@ -119,6 +119,67 @@ public sealed class ProjectSearchTests(PostgresFixture postgres) : IDisposable
     }
 
     /// <summary>
+    /// Search marks a backlogged result, and a Review written from it starts
+    /// with what was noted when it was backlogged, without the browser reading
+    /// the whole Backlog to find out.
+    /// </summary>
+    [Fact]
+    public async Task Carry_the_backlog_entry_of_a_backlogged_project()
+    {
+        using var client = await ClientAsync();
+        var added = await client.PostAsJsonAsync(
+            "/api/backlog",
+            NewBacklogEntry.Of(FakeCatalog.Unreviewed, "A friend", dateRecommended: "2025-12-25"));
+        added.EnsureSuccessStatusCode();
+
+        var candidates = await client.GetFromJsonAsync<JsonElement[]>("/api/projects/search?query=Portishead");
+
+        var entry = Assert.Single(candidates!).GetProperty("backlogEntry");
+        Assert.Equal("A friend", entry.GetProperty("recommender").GetString());
+        Assert.Equal("2025-12-25", entry.GetProperty("dateRecommended").GetString());
+    }
+
+    [Fact]
+    public async Task Carry_no_backlog_entry_for_a_project_not_backlogged()
+    {
+        using var client = await ClientAsync(seedFixtures: true);
+
+        var candidates = await client.GetFromJsonAsync<JsonElement[]>(
+            $"/api/projects/search?query={Uri.EscapeDataString(FixtureData.Projects[0].Title)}");
+
+        var found = Assert.Single(candidates!);
+        Assert.Equal(JsonValueKind.Null, found.GetProperty("backlogEntry").ValueKind);
+    }
+
+    /// <summary>A release-group nobody has stored yet can be in nobody's Backlog.</summary>
+    [Fact]
+    public async Task Carry_no_backlog_entry_for_an_unknown_release_group()
+    {
+        using var client = await ClientAsync();
+
+        var candidates = await client.GetFromJsonAsync<JsonElement[]>("/api/projects/search?query=Portishead");
+
+        var found = Assert.Single(candidates!);
+        Assert.Equal(JsonValueKind.Null, found.GetProperty("backlogEntry").ValueKind);
+    }
+
+    [Fact]
+    public async Task Do_not_carry_a_backlog_entry_that_belongs_to_somebody_else()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var theirs = Client(connectionString, SomeoneElse);
+        var added = await theirs.PostAsJsonAsync(
+            "/api/backlog", NewBacklogEntry.Of(FakeCatalog.Unreviewed, "Their friend"));
+        added.EnsureSuccessStatusCode();
+        using var mine = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var candidates = await mine.GetFromJsonAsync<JsonElement[]>("/api/projects/search?query=Portishead");
+
+        var found = Assert.Single(candidates!);
+        Assert.Equal(JsonValueKind.Null, found.GetProperty("backlogEntry").ValueKind);
+    }
+
+    /// <summary>
     /// A search failing is somebody else's outage, and the status says so: the
     /// screen can tell the reviewer to try again rather than that the app broke.
     /// ADR-0002.

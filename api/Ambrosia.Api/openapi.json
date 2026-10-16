@@ -625,6 +625,25 @@
           }
         }
       },
+      "CandidateBacklogEntry": {
+        "required": [
+          "recommender",
+          "dateRecommended"
+        ],
+        "type": "object",
+        "properties": {
+          "recommender": {
+            "type": "string"
+          },
+          "dateRecommended": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "CreateReview": {
         "required": [
           "project",
@@ -770,7 +789,8 @@
           "firstReleaseDate",
           "genres",
           "coverArtUrl",
-          "existingReviewId"
+          "existingReviewId",
+          "backlogEntry"
         ],
         "type": "object",
         "properties": {
@@ -826,6 +846,16 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "backlogEntry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CandidateBacklogEntry"
+              }
+            ]
           }
         }
       },

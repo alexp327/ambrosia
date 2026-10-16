@@ -499,7 +499,8 @@ test("the footer credits its sources and its author", async ({ page }) => {
   const footer = page.getByRole("contentinfo");
   await expect(footer).toContainText("Data from MusicBrainz · Cover art from Cover Art Archive");
   await expect(footer).toContainText(/Cat\. No\. AMB-\S+ · \S+/);
-  await expect(footer).toContainText(/\d+ Reviews? · Average \d+\.\d · \d+ in the Backlog/);
+  // No stats: counting the lists would mean reading them whole on every screen.
+  await expect(footer).not.toContainText(/Reviews?|Average|in the Backlog/);
   await expect(footer).toContainText("Alex Perry");
   await expect(footer.getByRole("link", { name: "GitHub" })).toHaveAttribute(
     "href",
@@ -695,8 +696,14 @@ test("a search result added to the Backlog with a Recommender is on the Backlog 
   // One per project: nothing yet takes an entry out of the Backlog, so the
   // phone's run can't reuse what the desktop's added.
   const { title } = testInfo.project.name === "phone" ? myIronLung : acidRap;
-  await page.goto("/");
-  await searchTab(page).click();
+  await page.goto("/search");
+  // Neither Search nor the footer reads a whole list: results carry their own
+  // Backlog Entry.
+  const listReads: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() === "GET" && /^\/api\/(reviews|backlog)\/?$/.test(pathname)) listReads.push(pathname);
+  });
   await search(page, title);
 
   await resultFor(page, title).getByRole("button", { name: "Backlog" }).click();
@@ -706,15 +713,15 @@ test("a search result added to the Backlog with a Recommender is on the Backlog 
   await modal.getByRole("button", { name: "Add" }).click();
   await expect(modal).toBeHidden();
 
-  // Marked from the Backlog the screen holds, without searching again.
+  // Marked from the entry just added, without searching again.
   await expect(resultFor(page, title)).toContainText("In Backlog");
   await expect(resultFor(page, title).getByRole("button", { name: "Backlog" })).toBeHidden();
+  expect(listReads).toEqual([]);
 
   await backlogTab(page).click();
   await expect(page).toHaveURL(/\/backlog$/);
   const row = page.getByRole("row").filter({ hasText: title });
   await expect(row).toBeVisible();
-  await expect(page.getByRole("contentinfo")).toContainText(/\d+ in the Backlog/);
 });
 
 test("the Backlog narrows by a chip and a search, sorts, and keeps it all in the URL", async ({ page }, testInfo) => {

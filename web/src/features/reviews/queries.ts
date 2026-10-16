@@ -49,8 +49,7 @@ async function invalidateLists(queryClient: QueryClient) {
  * The query's own signal is passed through, so a request the reviewer navigates
  * away from is abandoned quietly rather than reporting at a screen they left.
  *
- * With no query, every Review: what the footer and the list's total
- * count. Changing the query keeps the last list on screen while the next one
+ * With no query, every Review: what the list's total counts. Changing the query keeps the last list on screen while the next one
  * loads, so narrowing it doesn't flash a loading state.
  */
 export function useReviews(query = "") {
