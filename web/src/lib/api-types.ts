@@ -186,6 +186,11 @@ export interface components {
             ownedPhysically: boolean;
             dateRecommended?: null | string;
         };
+        ListPageOfReviewResponse: {
+            items: components["schemas"]["ReviewResponse"][];
+            /** Format: int32 */
+            total: number;
+        };
         PickedCandidate: {
             /** Format: uuid */
             musicBrainzId: string;
@@ -295,7 +300,7 @@ export interface operations {
     };
     ListReviews: {
         parameters: {
-            query?: {
+            query: {
                 /** @description Exact ratings (9,10) or a range (7.., ..6, 4..6); a leading ! means "is not". */
                 rating?: string;
                 /** @description Exact credited artists, comma-separated; a leading ! means "is not". \ escapes a comma, ! or \ in a name. */
@@ -320,6 +325,10 @@ export interface operations {
                 q?: string;
                 /** @description One key, reviewed, rating, artist, recommender, recommended, type, title, released, ownedPhysically or inBacklog, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed. */
                 sort?: string;
+                /** @description The page to read, from 1 to 4294967. Required. A page past the end has no items, and the real total. */
+                page: number;
+                /** @description How many rows a page holds: 25, 100 or 500. Required. */
+                size: 25 | 100 | 500;
             };
             header?: never;
             path?: never;
@@ -333,7 +342,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReviewResponse"][];
+                    "application/json": components["schemas"]["ListPageOfReviewResponse"];
                 };
             };
         };

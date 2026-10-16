@@ -12,8 +12,9 @@ namespace Ambrosia.Api.Features.Reviews;
 /// <summary>
 /// The configured user's Reviews, narrowed, searched and ordered by whatever
 /// the query string asks for, in the database rather than the browser
-/// (ADR-0011). Still unpaged: every match in one response. With no parameters
-/// it is every Review, newest first.
+/// (ADR-0011), one page at a time: a page and a size are required, and the
+/// response counts every match beside the page's rows (ADR-0015). With only
+/// those it is every Review, newest first.
 ///
 /// The parameters arrive raw, exactly as the query string had them, and mean
 /// whatever <see cref="ReviewList.Vocabulary"/> says they mean.
@@ -22,7 +23,7 @@ namespace Ambrosia.Api.Features.Reviews;
 /// the handler, so there is no shape in which a client could supply one.
 /// </summary>
 public sealed record ListReviews(IReadOnlyDictionary<string, string[]> Parameters)
-    : IQuery<IReadOnlyList<ReviewResponse>>;
+    : IQuery<ListPage<ReviewResponse>>;
 
 /// <summary>
 /// Which Ratings a Review may have, or must not have. Ratings are whole numbers
@@ -212,6 +213,8 @@ internal static class ReviewList
         ],
         defaultSort: "-reviewed",
         tiebreak: (r => r.DateReviewed, true),
+        id: r => r.Id,
+        paged: true,
         sortNote: "Yes is higher than no.");
 }
 
@@ -258,16 +261,18 @@ internal sealed class BacklogEntriesOfReviewed : Specification<BacklogEntry>
 public sealed class ListReviewsHandler(
     IReviewRepository reviews,
     IBacklogRepository backlog,
-    AmbrosiaOptions options) : IHandler<ListReviews, IReadOnlyList<ReviewResponse>>
+    AmbrosiaOptions options) : IHandler<ListReviews, ListPage<ReviewResponse>>
 {
-    public async Task<Result<IReadOnlyList<ReviewResponse>>> HandleAsync(
+    public async Task<Result<ListPage<ReviewResponse>>> HandleAsync(
         ListReviews request,
         CancellationToken cancellationToken)
     {
         // The validator has already refused anything that does not parse.
-        var found = await reviews.ListAsync(
-            new ReviewsForUser(options.UserId, ReviewList.Vocabulary.Read(request.Parameters)),
-            cancellationToken);
+        var toList = new ReviewsForUser(options.UserId, ReviewList.Vocabulary.Read(request.Parameters));
+
+        // The count ignores the page, so it is every match.
+        var total = await reviews.CountAsync(toList, cancellationToken);
+        var found = await reviews.ListAsync(toList, cancellationToken);
 
         var backlogged = (await backlog.ListAsync(
                 new BacklogEntriesOfReviewed([.. found.Select(r => r.ProjectId)], options.UserId),
@@ -275,8 +280,8 @@ public sealed class ListReviewsHandler(
             .Select(entry => entry.ProjectId)
             .ToHashSet();
 
-        return found
-            .Select(review => ReviewResponse.From(review, backlogged.Contains(review.ProjectId)))
-            .ToArray();
+        return new ListPage<ReviewResponse>(
+            [.. found.Select(review => ReviewResponse.From(review, backlogged.Contains(review.ProjectId)))],
+            total);
     }
 }

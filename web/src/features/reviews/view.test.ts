@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Review } from "../../lib/api";
+import { lastPage, pageLinks, rangeLabel } from "../../listing/paging";
 import {
   apiQuery,
+  changeView,
   chipLabel,
   defaultSort,
+  pageSize,
   readView,
   rowDetail,
   sortBy,
@@ -335,27 +338,31 @@ describe("writeView", () => {
 });
 
 describe("apiQuery", () => {
+  const firstPage = "page=1&size=100";
+
   it("is the URL's own query, less what couldn't be parsed", () => {
-    expect(apiQuery(readView("genre=rap&rating=9,10"))).toBe("rating=9,10");
+    expect(apiQuery(readView("genre=rap&rating=9,10"))).toBe(`rating=9,10&${firstPage}`);
   });
 
   it("carries the sort, and drops one it couldn't parse", () => {
-    expect(apiQuery(readView("sort=-rating"))).toBe("sort=-rating");
-    expect(apiQuery(readView("rating=9&sort=genre"))).toBe("rating=9");
+    expect(apiQuery(readView("sort=-rating"))).toBe(`sort=-rating&${firstPage}`);
+    expect(apiQuery(readView("rating=9&sort=genre"))).toBe(`rating=9&${firstPage}`);
   });
 
   it("sends the search with the chips that are on", () => {
-    expect(apiQuery(readView("~artist=Nas&rating=9&q=friend&sort=-rating"))).toBe("rating=9&q=friend&sort=-rating");
+    expect(apiQuery(readView("~artist=Nas&rating=9&q=friend&sort=-rating"))).toBe(
+      `rating=9&q=friend&sort=-rating&${firstPage}`,
+    );
   });
 
   it("drops a search of nothing but space", () => {
-    expect(apiQuery(readView("q=%20%20"))).toBe("");
+    expect(apiQuery(readView("q=%20%20"))).toBe(firstPage);
   });
 
   it("leaves out chips switched off", () => {
-    expect(apiQuery(readView("~rating=9,10"))).toBe("");
+    expect(apiQuery(readView("~rating=9,10"))).toBe(firstPage);
     expect(apiQuery(readView("~artist=Nas&rating=9&~recommender=Mom&sort=-rating"))).toBe(
-      "rating=9&sort=-rating",
+      `rating=9&sort=-rating&${firstPage}`,
     );
   });
 });
@@ -475,5 +482,68 @@ describe("rowDetail", () => {
     expect(rowDetail(dated("1994-09"), byRelease)).toBe("Sep 1994");
     expect(rowDetail(dated("1994"), byRelease)).toBeUndefined();
     expect(rowDetail(dated(null), byRelease)).toBe("No release date");
+  });
+});
+
+describe("paging", () => {
+  it("reads the page and size from the URL", () => {
+    expect(readView("page=3&size=25")).toEqual({ chips: [], sort: defaultSort, page: 3, size: 25 });
+  });
+
+  it("drops a page or size it couldn't parse, as it does a stale chip", () => {
+    for (const query of ["page=0", "page=-1", "page=x", "page=1.5", "page=", "page=99999999", "size=50", "size=all"]) {
+      expect(readView(query)).toEqual({ chips: [], sort: defaultSort });
+    }
+  });
+
+  it("leaves page 1 and size 100 out of the URL", () => {
+    expect(writeView({ chips: [], sort: defaultSort, page: 1, size: 100 })).toBe("");
+  });
+
+  it("writes any other page and size, and reads them back", () => {
+    const view: ListView = { chips: [exactly(9)], sort: sortBy("rating"), q: "nas", page: 3, size: 25 };
+    expect(writeView(view)).toBe("rating=9&q=nas&sort=-rating&page=3&size=25");
+    expect(readView(writeView(view))).toEqual(view);
+  });
+
+  it("always sends a page and size to the API, whatever the URL leaves out", () => {
+    expect(apiQuery(readView(""))).toBe("page=1&size=100");
+    expect(apiQuery(readView("rating=9&page=2&size=500"))).toBe("rating=9&page=2&size=500");
+    expect(apiQuery({ ...readView("page=4"), size: 25 })).toBe("page=4&size=25");
+  });
+
+  it("goes back to page 1 when the filters, search, sort or size change", () => {
+    const onPage3 = readView("page=3&size=25");
+    expect(changeView(onPage3, { chips: [exactly(9)] })).toEqual({ chips: [exactly(9)], sort: defaultSort, size: 25 });
+    expect(changeView(onPage3, { q: "nas" }).page).toBeUndefined();
+    expect(changeView(onPage3, { sort: sortBy("rating") }).page).toBeUndefined();
+    expect(changeView(onPage3, { size: 500 })).toEqual({ chips: [], sort: defaultSort, size: 500 });
+  });
+
+  it("takes the size from the URL, then the remembered size, then 100", () => {
+    expect(pageSize(readView("size=25"), "500")).toBe(25);
+    expect(pageSize(readView(""), "500")).toBe(500);
+    expect(pageSize(readView(""), null)).toBe(100);
+    expect(pageSize(readView(""), "50")).toBe(100);
+  });
+
+  it("names the rows on screen and how many there are", () => {
+    expect(rangeLabel(2, 100, 342)).toBe("101–200 of 342");
+    expect(rangeLabel(4, 100, 342)).toBe("301–342 of 342");
+    expect(rangeLabel(1, 25, 1)).toBe("1 of 1");
+  });
+
+  it("finds the last page, which an empty list still has", () => {
+    expect(lastPage(342, 100)).toBe(4);
+    expect(lastPage(300, 100)).toBe(3);
+    expect(lastPage(0, 100)).toBe(1);
+  });
+
+  it("shortens a long run of pages with ellipses around the current one", () => {
+    expect(pageLinks(1, 3)).toEqual([1, 2, 3]);
+    expect(pageLinks(1, 10)).toEqual([1, 2, "…", 10]);
+    expect(pageLinks(5, 10)).toEqual([1, "…", 4, 5, 6, "…", 10]);
+    expect(pageLinks(10, 10)).toEqual([1, "…", 9, 10]);
+    expect(pageLinks(3, 10)).toEqual([1, 2, 3, 4, "…", 10]);
   });
 });

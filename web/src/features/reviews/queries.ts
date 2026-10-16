@@ -49,10 +49,11 @@ async function invalidateLists(queryClient: QueryClient) {
  * The query's own signal is passed through, so a request the reviewer navigates
  * away from is abandoned quietly rather than reporting at a screen they left.
  *
- * With no query, every Review: what the list's total counts. Changing the query keeps the last list on screen while the next one
- * loads, so narrowing it doesn't flash a loading state.
+ * One page, which the query always names (ADR-0015). Changing the query keeps
+ * the last page on screen while the next one loads, so narrowing or paging
+ * doesn't flash a loading state.
  */
-export function useReviews(query = "") {
+export function useReviews(query: string) {
   return useQuery({
     queryKey: reviewKeys.list(query),
     queryFn: ({ signal }) => fetchReviews(query, signal),

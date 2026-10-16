@@ -9,6 +9,9 @@ import { failure } from "./problem";
 export type Project = components["schemas"]["ProjectResponse"];
 export type Review = components["schemas"]["ReviewResponse"];
 
+/** One page of the Reviews list, and how many Reviews match across every page. */
+export type ReviewPage = components["schemas"]["ListPageOfReviewResponse"];
+
 /** What the Artist and Recommender chips offer, across every Review. */
 export type PickerValues = components["schemas"]["PickerValuesResponse"];
 
@@ -44,8 +47,8 @@ export type BacklogEdit = Partial<components["schemas"]["UpdateBacklogEntryReque
  * the nginx that serves this SPA, and `npm run dev` proxies the same path.
  * There is no base URL to configure.
  */
-export async function fetchReviews(query: string, signal?: AbortSignal): Promise<Review[]> {
-  return await request<Review[]>(query === "" ? "/api/reviews" : `/api/reviews?${query}`, { signal });
+export async function fetchReviews(query: string, signal?: AbortSignal): Promise<ReviewPage> {
+  return await request<ReviewPage>(`/api/reviews?${query}`, { signal });
 }
 
 export async function fetchPickerValues(signal?: AbortSignal): Promise<PickerValues> {

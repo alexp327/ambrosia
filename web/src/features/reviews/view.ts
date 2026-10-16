@@ -106,6 +106,7 @@ export const reviewList: list.Vocabulary<SortKey, Review> = {
   ],
   defaultSort: { key: "reviewed", descending: true },
   searchable: true,
+  paged: { rememberedSize: "ambrosia.reviews.pageSize" },
 };
 
 export const defaultSort = reviewList.defaultSort;
@@ -115,6 +116,10 @@ export const readView = (query: string | URLSearchParams) => list.readView(revie
 export const writeView = (view: ListView) => list.writeView(reviewList, view);
 
 export const apiQuery = (view: ListView) => list.apiQuery(reviewList, view);
+
+export const changeView = list.changeView<SortKey>;
+
+export const pageSize = list.pageSize;
 
 export const chipLabel = (chip: Chip) => list.chipLabel(reviewList, chip);
 

@@ -27,7 +27,7 @@ public sealed class ReviewDeletionTests(PostgresFixture postgres) : IDisposable
         var read = await client.GetAsync($"/api/reviews/{seeded[0].Id}");
         Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
 
-        var reviews = await client.GetFromJsonAsync<JsonElement[]>("/api/reviews");
+        var reviews = await client.ListReviewsAsync();
         Assert.Equal(seeded.Count - 1, reviews!.Length);
     }
 

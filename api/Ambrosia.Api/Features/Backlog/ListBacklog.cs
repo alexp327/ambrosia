@@ -101,7 +101,7 @@ internal static class BacklogList
             // other sort pins priority; this one is the only one that says so.
             new ListSort<BacklogEntry>("priority", e => e.Priority)
             {
-                Then = [(e => e.DateAdded, false), (e => e.Id, false)],
+                Then = [(e => e.DateAdded, false)],
             },
 
             // Every other key falls back to the date added, though the date
@@ -127,6 +127,10 @@ internal static class BacklogList
         ],
         defaultSort: "-priority",
         tiebreak: (e => e.DateAdded, false),
+        id: e => e.Id,
+
+        // Until #152 pages it too (ADR-0015).
+        paged: false,
         sortNote: "Yes is higher than no.");
 }
 
