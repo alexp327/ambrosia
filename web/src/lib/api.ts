@@ -21,6 +21,9 @@ export type PickedCandidate = components["schemas"]["PickedCandidate"];
 /** One Project in the Backlog, with when it went in and who recommended it. */
 export type BacklogEntry = components["schemas"]["BacklogEntryResponse"];
 
+/** What the Backlog's Artist, Type, Genre and Recommender chips offer, across the whole Backlog. */
+export type BacklogPickerValues = components["schemas"]["BacklogPickerValuesResponse"];
+
 /**
  * A partial update: a field left out is a field left alone, which is why every
  * property of the published request is optional here.
@@ -96,6 +99,10 @@ export async function addToBacklog(project: PickedCandidate, entry: NewBacklogEn
 }
 
 /** One entry, by its Project: a Project is in the Backlog at most once. */
+export async function fetchBacklogPickerValues(signal?: AbortSignal): Promise<BacklogPickerValues> {
+  return await request<BacklogPickerValues>("/api/backlog/picker-values", { signal });
+}
+
 export async function fetchBacklogEntry(projectId: string, signal?: AbortSignal): Promise<BacklogEntry> {
   return await request<BacklogEntry>(`/api/backlog/${projectId}`, { signal });
 }
