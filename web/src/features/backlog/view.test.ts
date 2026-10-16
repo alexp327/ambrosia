@@ -9,7 +9,6 @@ import {
   readView,
   rowDetail,
   sortBy,
-  textOptions,
   writeView,
   type ListView,
 } from "./view";
@@ -159,33 +158,5 @@ describe("chipLabel", () => {
       "Genre is not hip hop or jazz",
     );
     expect(chipLabel({ field: "recommended", from: "2026-01-01", to: null })).toMatch(/^Date recommended is /);
-  });
-});
-
-describe("textOptions", () => {
-  const entry = (
-    artist: string,
-    type: string | null,
-    genres: string[],
-    recommender: string,
-  ): Pick<BacklogEntry, "recommender"> & { project: Pick<BacklogEntry["project"], "artist" | "type" | "genres"> } => ({
-    recommender,
-    project: { artist, type, genres },
-  });
-
-  it("offers each value once, in the order the list sorts them, and no blank", () => {
-    expect(
-      textOptions([
-        entry("Nas", "Album", ["hip hop", "east coast hip hop"], "bob"),
-        entry("dvsn", null, [], ""),
-        entry("Nas", "EP", ["hip hop"], "Bob"),
-        entry("Burial", "Album", ["Dubstep"], "Mom"),
-      ]),
-    ).toEqual({
-      artist: ["Burial", "dvsn", "Nas"],
-      type: ["Album", "EP"],
-      genre: ["Dubstep", "east coast hip hop", "hip hop"],
-      recommender: ["Bob", "bob", "Mom"],
-    });
   });
 });

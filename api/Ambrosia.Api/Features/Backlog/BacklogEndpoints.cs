@@ -29,6 +29,17 @@ public static class BacklogEndpoints
             .Produces<IReadOnlyList<BacklogEntryResponse>>()
             .WithListParameters(BacklogList.Vocabulary);
 
+        app.MapGet("/api/backlog/picker-values", async (
+                IDispatcher dispatcher,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await dispatcher.SendAsync(new ListBacklogPickerValues(), cancellationToken);
+
+                return result.ToHttp(values => Results.Ok(values));
+            })
+            .WithName("ListBacklogPickerValues")
+            .Produces<BacklogPickerValuesResponse>();
+
         // Not found when nothing is left to pick: Random and Roll again say so.
         app.MapGet("/api/backlog/random", async (
                 HttpRequest http,

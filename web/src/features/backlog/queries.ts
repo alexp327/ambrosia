@@ -3,6 +3,7 @@ import {
   addToBacklog,
   fetchBacklog,
   fetchBacklogEntry,
+  fetchBacklogPickerValues,
   pickFromBacklog,
   removeFromBacklog,
   updateBacklogEntry,
@@ -22,6 +23,7 @@ export const backlogKeys = {
   lists: () => [...backlogKeys.all, "list"] as const,
   list: (query: string) => [...backlogKeys.lists(), query] as const,
   entry: (projectId: string) => [...backlogKeys.all, "entry", projectId] as const,
+  pickerValues: () => [...backlogKeys.all, "picker-values"] as const,
   /** One pick at random; never served from the cache, or every roll would land in the same place. */
   pick: (query: string) => [...backlogKeys.all, "pick", query] as const,
 };
@@ -45,9 +47,8 @@ export function usePickFromBacklog() {
 
 /**
  * With no query, the whole Backlog: what the footer counts, what Search checks
- * results against, what a new Review takes its Recommender from and what the
- * Backlog page's chips offer. One query, so none of those costs a fetch of its
- * own. With one, the Backlog page's view of it; changing the query keeps the
+ * results against and what a new Review takes its Recommender from. One query,
+ * so none of those costs a fetch of its own. With one, the Backlog page's view of it; changing the query keeps the
  * last list on screen while the next one loads, so narrowing it doesn't flash
  * a loading state.
  */
@@ -56,6 +57,17 @@ export function useBacklog(query = "") {
     queryKey: backlogKeys.list(query),
     queryFn: ({ signal }) => fetchBacklog(query, signal),
     placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * Every artist, type, genre and recommender in the Backlog, whatever the list
+ * is filtered to: what the Backlog page's chips offer.
+ */
+export function useBacklogPickerValues() {
+  return useQuery({
+    queryKey: backlogKeys.pickerValues(),
+    queryFn: ({ signal }) => fetchBacklogPickerValues(signal),
   });
 }
 
@@ -95,6 +107,7 @@ export function useUpdateBacklogEntry(projectId: string) {
       queryClient.setQueryData(backlogKeys.entry(projectId), updated);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: backlogKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: backlogKeys.pickerValues() }),
         queryClient.invalidateQueries({ queryKey: reviewKeys.pickerValues() }),
       ]);
     },
@@ -110,6 +123,7 @@ export function useRemoveFromBacklog() {
       queryClient.removeQueries({ queryKey: backlogKeys.entry(projectId) });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: backlogKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: backlogKeys.pickerValues() }),
         // The last entry with a Recommender may have gone with it, and every
         // Review says whether its Project is still in the Backlog.
         queryClient.invalidateQueries({ queryKey: reviewKeys.all }),

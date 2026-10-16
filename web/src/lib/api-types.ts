@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backlog/picker-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListBacklogPickerValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backlog/random": {
         parameters: {
             query?: never;
@@ -138,6 +154,12 @@ export interface components {
             /** Format: date */
             dateRecommended: null | string;
             review: null | components["schemas"]["BacklogReviewSummary"];
+        };
+        BacklogPickerValuesResponse: {
+            artists: string[];
+            types: string[];
+            genres: string[];
+            recommenders: string[];
         };
         BacklogReviewSummary: {
             /** Format: uuid */
@@ -483,6 +505,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BacklogEntryResponse"];
+                };
+            };
+        };
+    };
+    ListBacklogPickerValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogPickerValuesResponse"];
                 };
             };
         };

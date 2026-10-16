@@ -10,18 +10,21 @@ import { activeChips } from "../../listing/view";
 import { CoverArt } from "../projects/CoverArt";
 import { releaseYear } from "../reviews/format";
 import { PriorityChip } from "./PriorityChip";
-import { useBacklog } from "./queries";
+import { useBacklog, useBacklogPickerValues } from "./queries";
 import { rollQuery } from "./random";
 import { useRoll } from "./useRoll";
-import { apiQuery, backlogList, readView, rowDetail, textOptions, writeView, type ListView } from "./view";
+import { apiQuery, backlogList, readView, rowDetail, writeView, type ListView } from "./view";
 
 /**
- * The values the text chips offer, off the whole Backlog. The footer holds
- * the same query, so it costs nothing extra.
+ * The values the Artist, Type, Genre and Recommender chips offer, keyed by
+ * their fields, from the whole Backlog.
  */
 function useTextOptions() {
-  const { data, error } = useBacklog();
-  return { data: data && textOptions(data), error };
+  const { data, error } = useBacklogPickerValues();
+  return {
+    data: data && { artist: data.artists, type: data.types, genre: data.genres, recommender: data.recommenders },
+    error,
+  };
 }
 
 const filterable = { ...backlogList, useTextOptions };
