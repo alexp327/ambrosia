@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backlog/random": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PickFromBacklog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backlog/{projectId}": {
         parameters: {
             query?: never;
@@ -462,6 +478,49 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogEntryResponse"];
+                };
+            };
+        };
+    };
+    PickFromBacklog: {
+        parameters: {
+            query?: {
+                /** @description Exact credited artists, comma-separated; a leading ! means "is not". \ escapes a comma, ! or \ in a name. */
+                artist?: string;
+                /** @description Part of the title, ignoring case; a leading ! means "is not". \ escapes a comma, ! or \ in it. */
+                title?: string;
+                /** @description Exact display types (Mixtape, not Mixtape/Street), comma-separated; a leading ! means "is not". \ escapes a comma, ! or \ in a type. */
+                type?: string;
+                /** @description A range of first-release years, each end included: 1990.., ..1999 or 1990..1999. */
+                released?: string;
+                /** @description Exact genres, comma-separated, matching a Project with any of them; a leading ! means "is not". \ escapes a comma, ! or \ in a genre. */
+                genre?: string;
+                /** @description Exact recommenders, comma-separated, an empty one meaning none; a leading ! means "is not". \ escapes a comma, ! or \ in a value. */
+                recommender?: string;
+                /** @description A range of days recommended, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. An entry with none is in no range. */
+                recommended?: string;
+                /** @description yes or no: whether the reviewer has a Review of the Project, so a Redux Review or a first listen. */
+                reviewed?: string;
+                /** @description yes or no: whether the entry is a priority. */
+                priority?: string;
+                /** @description Free text found in the artist, title or recommender, ignoring case. */
+                q?: string;
+                /** @description A Project id never to pick: the entry already on screen. */
+                except?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

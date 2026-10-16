@@ -34,6 +34,31 @@ public static class ListParameters
             return Task.CompletedTask;
         });
 
+    /// <summary>
+    /// As <see cref="WithListParameters{T}"/>, for a route that takes the
+    /// list's filters and no sort, plus any parameters of its own.
+    /// </summary>
+    public static RouteHandlerBuilder WithListFilters<T>(
+        this RouteHandlerBuilder route,
+        ListVocabulary<T> vocabulary,
+        params (string Name, string Description)[] own) =>
+        route.AddOpenApiOperationTransformer((operation, _, _) =>
+        {
+            operation.Parameters ??= [];
+
+            foreach (var filter in vocabulary.Filters)
+            {
+                operation.Parameters.Add(Parameter(filter.Name, filter.Description));
+            }
+
+            foreach (var (name, description) in own)
+            {
+                operation.Parameters.Add(Parameter(name, description));
+            }
+
+            return Task.CompletedTask;
+        });
+
     private static OpenApiParameter Parameter(string name, string description) => new()
     {
         Name = name,

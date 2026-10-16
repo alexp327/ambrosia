@@ -3,6 +3,7 @@ import {
   addToBacklog,
   fetchBacklog,
   fetchBacklogEntry,
+  pickFromBacklog,
   removeFromBacklog,
   updateBacklogEntry,
   type BacklogEdit,
@@ -21,7 +22,26 @@ export const backlogKeys = {
   lists: () => [...backlogKeys.all, "list"] as const,
   list: (query: string) => [...backlogKeys.lists(), query] as const,
   entry: (projectId: string) => [...backlogKeys.all, "entry", projectId] as const,
+  /** One pick at random; never served from the cache, or every roll would land in the same place. */
+  pick: (query: string) => [...backlogKeys.all, "pick", query] as const,
 };
+
+/**
+ * A pick at random from the Backlog `query` narrows to (see `pickQuery`), read
+ * when Random or Roll again is pressed rather than on render. Always fetched
+ * and never kept: a cached pick isn't random.
+ */
+export function usePickFromBacklog() {
+  const queryClient = useQueryClient();
+
+  return (query: string) =>
+    queryClient.fetchQuery({
+      queryKey: backlogKeys.pick(query),
+      queryFn: ({ signal }) => pickFromBacklog(query, signal),
+      staleTime: 0,
+      gcTime: 0,
+    });
+}
 
 /**
  * With no query, the whole Backlog: what the footer counts, what Search checks

@@ -29,6 +29,24 @@ public static class BacklogEndpoints
             .Produces<IReadOnlyList<BacklogEntryResponse>>()
             .WithListParameters(BacklogList.Vocabulary);
 
+        // Not found when nothing is left to pick: Random and Roll again say so.
+        app.MapGet("/api/backlog/random", async (
+                HttpRequest http,
+                IDispatcher dispatcher,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await dispatcher.SendAsync(
+                    new PickFromBacklog(ListParameters.From(http.Query)),
+                    cancellationToken);
+
+                return result.ToHttp(entry => Results.Ok(entry));
+            })
+            .WithName("PickFromBacklog")
+            .Produces<BacklogEntryResponse>()
+            .WithListFilters(
+                BacklogList.Vocabulary,
+                (PickFromBacklog.ExceptParameter, "A Project id never to pick: the entry already on screen."));
+
         app.MapPost("/api/backlog", async (
                 AddToBacklog request,
                 IDispatcher dispatcher,

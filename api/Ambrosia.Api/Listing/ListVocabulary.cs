@@ -88,13 +88,29 @@ public sealed class ListVocabulary<T>
     public string SortDescription { get; }
 
     /// <summary>Every parameter that is wrong, each keyed by its own name.</summary>
-    public void Validate(IReadOnlyDictionary<string, string[]> parameters, Action<string, string> fail)
+    public void Validate(IReadOnlyDictionary<string, string[]> parameters, Action<string, string> fail) =>
+        Validate(parameters, fail, sortable: true);
+
+    /// <summary>
+    /// As <see cref="Validate(IReadOnlyDictionary{string, string[]}, Action{string, string})"/>,
+    /// for a use of the list that takes its filters and nothing else, such as a
+    /// pick at random, where an order would mean nothing: a sort is refused
+    /// like any parameter the list doesn't know.
+    /// </summary>
+    public void ValidateFilters(IReadOnlyDictionary<string, string[]> parameters, Action<string, string> fail) =>
+        Validate(parameters, fail, sortable: false);
+
+    private void Validate(IReadOnlyDictionary<string, string[]> parameters, Action<string, string> fail, bool sortable)
     {
         foreach (var (name, values) in parameters)
         {
-            if (name != SortParameter && !_filters.ContainsKey(name))
+            if (!_filters.ContainsKey(name) && !(sortable && name == SortParameter))
             {
-                fail(name, $"'{name}' is not something the list can be filtered or sorted by.");
+                fail(
+                    name,
+                    sortable
+                        ? $"'{name}' is not something the list can be filtered or sorted by."
+                        : $"'{name}' is not something the list can be filtered by.");
             }
             else if (values.Length != 1)
             {
@@ -140,6 +156,25 @@ public sealed class ListVocabulary<T>
             foreach (var (by, thenDescending) in sort.Then.Append(_tiebreak))
             {
                 ordered = thenDescending ? ordered.ThenByDescending(by) : ordered.ThenBy(by);
+            }
+        };
+    }
+
+    /// <summary>
+    /// The filters as one narrowing, in no order. Only for parameters
+    /// <see cref="ValidateFilters"/> has passed.
+    /// </summary>
+    public Action<ISpecificationBuilder<T>> Narrow(IReadOnlyDictionary<string, string[]> parameters)
+    {
+        var narrowings = parameters
+            .Select(parameter => _filters[parameter.Key].Parse(parameter.Value[0])!)
+            .ToArray();
+
+        return query =>
+        {
+            foreach (var narrow in narrowings)
+            {
+                narrow(query);
             }
         };
     }

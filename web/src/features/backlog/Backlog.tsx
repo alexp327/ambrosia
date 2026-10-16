@@ -11,7 +11,8 @@ import { CoverArt } from "../projects/CoverArt";
 import { releaseYear } from "../reviews/format";
 import { PriorityChip } from "./PriorityChip";
 import { useBacklog } from "./queries";
-import { roll } from "./random";
+import { rollQuery } from "./random";
+import { useRoll } from "./useRoll";
 import { apiQuery, backlogList, readView, rowDetail, textOptions, writeView, type ListView } from "./view";
 
 /**
@@ -48,12 +49,10 @@ export function Backlog() {
   const changeView = (next: ListView, replace = false) => navigate({ search: writeView(next) }, { replace });
   const narrowed = activeChips(view).length > 0 || view.q !== undefined;
 
-  // From what's shown, and onto its page rather than the Review form: the
-  // reviewer decides what to do with it once they see what it is.
-  const random = () => {
-    const path = roll(entries, apiQuery(view));
-    if (path !== undefined) void navigate(path);
-  };
+  // From everything the filters and search leave, not only the rows on
+  // screen, and onto its page rather than the Review form: the reviewer
+  // decides what to do with it once they see what it is.
+  const { roll, isPending: rolling } = useRoll();
 
   if (error !== null) {
     return (
@@ -85,7 +84,12 @@ export function Backlog() {
             <FilterChips list={filterable} chips={view.chips} onChange={(chips) => changeView({ ...view, chips })} />
             <div className="flex items-center justify-between gap-3">
               <SortControl list={backlogList} sort={view.sort} onChange={(sort) => changeView({ ...view, sort })} />
-              <Button type="button" variant="outline" disabled={entries.length === 0} onClick={random}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={entries.length === 0 || rolling}
+                onClick={() => void roll(rollQuery(view))}
+              >
                 Random
               </Button>
             </div>
