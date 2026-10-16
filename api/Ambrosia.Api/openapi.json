@@ -460,6 +460,116 @@
         }
       }
     },
+    "/api/backlog/random": {
+      "get": {
+        "tags": [
+          "Ambrosia.Api"
+        ],
+        "operationId": "PickFromBacklog",
+        "parameters": [
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Exact credited artists, comma-separated; a leading ! means \"is not\". \\ escapes a comma, ! or \\ in a name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Part of the title, ignoring case; a leading ! means \"is not\". \\ escapes a comma, ! or \\ in it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Exact display types (Mixtape, not Mixtape/Street), comma-separated; a leading ! means \"is not\". \\ escapes a comma, ! or \\ in a type.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "released",
+            "in": "query",
+            "description": "A range of first-release years, each end included: 1990.., ..1999 or 1990..1999.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "description": "Exact genres, comma-separated, matching a Project with any of them; a leading ! means \"is not\". \\ escapes a comma, ! or \\ in a genre.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recommender",
+            "in": "query",
+            "description": "Exact recommenders, comma-separated, an empty one meaning none; a leading ! means \"is not\". \\ escapes a comma, ! or \\ in a value.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recommended",
+            "in": "query",
+            "description": "A range of days recommended, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. An entry with none is in no range.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reviewed",
+            "in": "query",
+            "description": "yes or no: whether the reviewer has a Review of the Project, so a Redux Review or a first listen.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "description": "yes or no: whether the entry is a priority.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Free text found in the artist, title or recommender, ignoring case.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "except",
+            "in": "query",
+            "description": "A Project id never to pick: the entry already on screen.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogEntryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/backlog/{projectId}": {
       "get": {
         "tags": [

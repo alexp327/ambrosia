@@ -87,6 +87,18 @@ export async function fetchBacklog(query: string, signal?: AbortSignal): Promise
 }
 
 /**
+ * One entry, picked at random on the server from the whole Backlog the query
+ * narrows to, less any `except`. Null when nothing is left to pick: the API's
+ * not-found, which Random and Roll again report rather than fail on.
+ */
+export async function pickFromBacklog(query: string, signal?: AbortSignal): Promise<BacklogEntry | null> {
+  const response = await fetch(query === "" ? "/api/backlog/random" : `/api/backlog/random?${query}`, { signal });
+  if (response.status === 404) return null;
+  if (!response.ok) throw await failure(response);
+  return (await response.json()) as BacklogEntry;
+}
+
+/**
  * The picked candidate travels with the entry, as it does with a Review, so
  * backlogging something never waits on the catalogue.
  */
