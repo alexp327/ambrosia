@@ -102,6 +102,14 @@
             }
           },
           {
+            "name": "recommended",
+            "in": "query",
+            "description": "A range of days recommended, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. A Review with none is in no range.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "ownedPhysically",
             "in": "query",
             "description": "yes or no: whether the Project is owned in any physical format.",
@@ -120,7 +128,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "One key, reviewed, rating, artist, recommender, type, title, released, ownedPhysically or inBacklog, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed.",
+            "description": "One key, reviewed, rating, artist, recommender, recommended, type, title, released, ownedPhysically or inBacklog, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed.",
             "schema": {
               "type": "string"
             }
@@ -339,9 +347,9 @@
             }
           },
           {
-            "name": "added",
+            "name": "recommended",
             "in": "query",
-            "description": "A range of days added, YYYY-MM-DD in UTC, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31.",
+            "description": "A range of days recommended, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. An entry with none is in no range.",
             "schema": {
               "type": "string"
             }
@@ -350,6 +358,14 @@
             "name": "reviewed",
             "in": "query",
             "description": "yes or no: whether the reviewer has a Review of the Project, so a Redux Review or a first listen.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "description": "yes or no: whether the entry is a priority.",
             "schema": {
               "type": "string"
             }
@@ -365,7 +381,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "One key, added, artist, title, type, released, genre or recommender, ascending; a leading - means descending. Defaults to added.",
+            "description": "One key, priority, artist, title, type, released, genre, recommender or recommended, ascending; a leading - means descending. Yes is higher than no. Defaults to -priority.",
             "schema": {
               "type": "string"
             }
@@ -526,6 +542,16 @@
               "null",
               "string"
             ]
+          },
+          "priority": {
+            "type": "boolean",
+            "default": false
+          },
+          "dateRecommended": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -535,6 +561,8 @@
           "project",
           "dateAdded",
           "recommender",
+          "priority",
+          "dateRecommended",
           "review"
         ],
         "type": "object",
@@ -552,6 +580,16 @@
           },
           "recommender": {
             "type": "string"
+          },
+          "priority": {
+            "type": "boolean"
+          },
+          "dateRecommended": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           },
           "review": {
             "oneOf": [
@@ -630,6 +668,12 @@
           },
           "ownedPhysically": {
             "type": "boolean"
+          },
+          "dateRecommended": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -861,6 +905,7 @@
           "recommender",
           "dateReviewed",
           "ownedPhysically",
+          "dateRecommended",
           "inBacklog",
           "project"
         ],
@@ -890,6 +935,13 @@
           "ownedPhysically": {
             "type": "boolean"
           },
+          "dateRecommended": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
           "inBacklog": {
             "type": "boolean"
           },
@@ -899,13 +951,25 @@
         }
       },
       "UpdateBacklogEntryRequest": {
-        "required": [
-          "recommender"
-        ],
         "type": "object",
         "properties": {
           "recommender": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priority": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "dateRecommended": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -958,6 +1022,12 @@
             "type": [
               "null",
               "boolean"
+            ]
+          },
+          "dateRecommended": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }

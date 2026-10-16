@@ -107,6 +107,9 @@ export interface components {
         AddToBacklog: {
             project: components["schemas"]["PickedCandidate"];
             recommender: null | string;
+            /** @default false */
+            priority: boolean;
+            dateRecommended?: null | string;
         };
         BacklogEntryResponse: {
             /** Format: uuid */
@@ -115,6 +118,9 @@ export interface components {
             /** Format: date-time */
             dateAdded: string;
             recommender: string;
+            priority: boolean;
+            /** Format: date */
+            dateRecommended: null | string;
             review: null | components["schemas"]["BacklogReviewSummary"];
         };
         BacklogReviewSummary: {
@@ -135,6 +141,7 @@ export interface components {
             /** Format: date */
             dateReviewed: string;
             ownedPhysically: boolean;
+            dateRecommended?: null | string;
         };
         PickedCandidate: {
             /** Format: uuid */
@@ -190,11 +197,15 @@ export interface components {
             /** Format: date */
             dateReviewed: string;
             ownedPhysically: boolean;
+            /** Format: date */
+            dateRecommended: null | string;
             inBacklog: boolean;
             project: components["schemas"]["ProjectResponse"];
         };
         UpdateBacklogEntryRequest: {
-            recommender: string;
+            recommender?: null | string;
+            priority?: null | boolean;
+            dateRecommended?: null | string;
         };
         UpdateReviewRequest: {
             /** Format: int32 */
@@ -205,6 +216,7 @@ export interface components {
             /** Format: date */
             dateReviewed: null | string;
             ownedPhysically: null | boolean;
+            dateRecommended?: null | string;
         };
     };
     responses: never;
@@ -254,11 +266,13 @@ export interface operations {
                 released?: string;
                 /** @description A range of dates reviewed, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. */
                 reviewed?: string;
+                /** @description A range of days recommended, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. A Review with none is in no range. */
+                recommended?: string;
                 /** @description yes or no: whether the Project is owned in any physical format. */
                 ownedPhysically?: string;
                 /** @description yes or no: whether the reviewer has the Project in their Backlog, marked for a Redux Review. */
                 inBacklog?: string;
-                /** @description One key, reviewed, rating, artist, recommender, type, title, released, ownedPhysically or inBacklog, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed. */
+                /** @description One key, reviewed, rating, artist, recommender, recommended, type, title, released, ownedPhysically or inBacklog, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed. */
                 sort?: string;
             };
             header?: never;
@@ -405,13 +419,15 @@ export interface operations {
                 genre?: string;
                 /** @description Exact recommenders, comma-separated, an empty one meaning none; a leading ! means "is not". \ escapes a comma, ! or \ in a value. */
                 recommender?: string;
-                /** @description A range of days added, YYYY-MM-DD in UTC, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. */
-                added?: string;
+                /** @description A range of days recommended, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. An entry with none is in no range. */
+                recommended?: string;
                 /** @description yes or no: whether the reviewer has a Review of the Project, so a Redux Review or a first listen. */
                 reviewed?: string;
+                /** @description yes or no: whether the entry is a priority. */
+                priority?: string;
                 /** @description Free text found in the artist, title or recommender, ignoring case. */
                 q?: string;
-                /** @description One key, added, artist, title, type, released, genre or recommender, ascending; a leading - means descending. Defaults to added. */
+                /** @description One key, priority, artist, title, type, released, genre, recommender or recommended, ascending; a leading - means descending. Yes is higher than no. Defaults to -priority. */
                 sort?: string;
             };
             header?: never;

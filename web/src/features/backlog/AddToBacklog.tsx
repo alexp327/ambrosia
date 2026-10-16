@@ -10,15 +10,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { RecommenderInput } from "../../components/RecommenderInput";
+import { RecommendationInputs } from "../../components/RecommendationInputs";
+import { Toggle } from "../../components/Toggle";
 import { candidateFacts, pickedCandidate, type Reviewable } from "../projects/candidate";
 import { useAddToBacklog } from "./queries";
 
 /**
- * Puts a search result, or a reviewed Project, in the Backlog, asking only who
- * recommended it — the one thing known now that a later Review will want.
- * Leaving it blank adds the entry with no Recommender. A modal rather than a
- * popover, so on a phone it has the screen and the keyboard has room.
+ * Puts a search result, or a reviewed Project, in the Backlog, asking who
+ * recommended it and when — known now, and wanted by a later Review — and
+ * whether it's a priority. Left be, the entry has no Recommender, no Date
+ * Recommended and is not a priority. A modal rather than a popover, so on a
+ * phone it has the screen and the keyboard has room.
  */
 export function AddToBacklog({
   candidate,
@@ -40,13 +42,24 @@ export function AddToBacklog({
 function AddForm({ candidate, onDone }: { candidate: Reviewable; onDone: () => void }) {
   const add = useAddToBacklog();
   const [recommender, setRecommender] = useState("");
+  const [priority, setPriority] = useState(false);
+  const [dateRecommended, setDateRecommended] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError(null);
     try {
-      await add.mutateAsync({ project: pickedCandidate(candidate), recommender: recommender.trim() });
+      const trimmed = recommender.trim();
+      await add.mutateAsync({
+        project: pickedCandidate(candidate),
+        // Left empty, each is sent as none.
+        entry: {
+          recommender: trimmed === "" ? null : trimmed,
+          priority,
+          dateRecommended: dateRecommended === "" ? null : dateRecommended,
+        },
+      });
       onDone();
       toast.success("Added to the backlog");
     } catch (cause: unknown) {
@@ -61,7 +74,18 @@ function AddForm({ candidate, onDone }: { candidate: Reviewable; onDone: () => v
         <DialogDescription>{candidateFacts(candidate)}</DialogDescription>
       </DialogHeader>
 
-      <RecommenderInput value={recommender} onChange={setRecommender} />
+      <RecommendationInputs
+        recommender={recommender}
+        dateRecommended={dateRecommended}
+        onRecommenderChange={setRecommender}
+        onDateRecommendedChange={setDateRecommended}
+      />
+      <Toggle
+        label="Priority"
+        description="Listed first in the Backlog"
+        checked={priority}
+        onCheckedChange={setPriority}
+      />
 
       {error !== null && (
         <Alert variant="destructive">

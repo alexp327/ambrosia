@@ -1,4 +1,5 @@
 using Ambrosia.Api.Features.Projects;
+using Ambrosia.Api.Models;
 
 namespace Ambrosia.Import;
 
@@ -7,7 +8,7 @@ namespace Ambrosia.Import;
 /// the two strings that have to be turned into a Project — the artist and title
 /// they typed. Those two are all the matching rule ever sees.
 /// </summary>
-public sealed record SpreadsheetRow
+public sealed record SpreadsheetRow : IMatchableRow<SpreadsheetRow>
 {
     public required string Artist { get; init; }
 
@@ -55,4 +56,14 @@ public sealed record SpreadsheetRow
     /// identifier next to the candidate they recognise.
     /// </summary>
     public string Candidates { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Nothing to warn about at match time: an undated row is already
+    /// reported when the sheet is read, and skipped at import.
+    /// </summary>
+    public string? Problem(DateOnly today) => null;
+
+    public SpreadsheetRow Matched(ProjectCandidate candidate) => this.With(candidate);
+
+    public SpreadsheetRow Unmatched(string candidates) => this with { Candidates = candidates };
 }

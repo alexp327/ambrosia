@@ -261,6 +261,9 @@ No upload UI, no match-review screen, no re-import path.
 
 Expect ~20% to need manual attention. Budget an evening.
 
+The same two passes take the "Need to Listen to" sheet with `--kind backlog`,
+posting Backlog Entries with their Recommender, Priority and Date Recommended.
+
 ## Explicitly not in MVP
 
 Each of these was considered and cut. Do not add them without deciding to.

@@ -3,7 +3,7 @@ import { ArrowDownWideNarrowIcon, ArrowUpNarrowWideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ControlSheet } from "./ControlSheet";
-import { sortBy, sortKeyOf, type Sort, type Vocabulary } from "./view";
+import { sortBy, sortKeyOf, sortLabel, type Sort, type Vocabulary } from "./view";
 
 /**
  * The list's one sort: a key, then which end of it comes first. Unlike a
@@ -39,7 +39,7 @@ export function SortControl<K extends string, Row>({
           aria-label={`Sort: ${active.label}, ${direction.toLowerCase()}`}
         >
           <Icon aria-hidden="true" />
-          {active.label}
+          {sortLabel(list, sort)}
         </Button>
       }
     >

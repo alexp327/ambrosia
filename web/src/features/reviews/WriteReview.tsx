@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { backlogRecommender } from "../backlog/backlog";
+import { carriedFromBacklog } from "../backlog/backlog";
 import { useBacklog } from "../backlog/queries";
 import { useTakeOffBacklog } from "../backlog/useTakeOffBacklog";
 import { candidateFacts, pickedCandidate, type Reviewable } from "../projects/candidate";
@@ -18,7 +18,8 @@ import { emptyReview } from "./values";
  * ADR-0002.
  *
  * Opened from Search or from a Backlog entry, it's the same form: either way,
- * a backlogged Project's Recommender is carried into the Review.
+ * a backlogged Project's Recommender and Date Recommended are carried into the
+ * Review. Only here, in a first Review: revising one never reads the Backlog.
  */
 export function WriteReview({
   candidate,
@@ -44,7 +45,7 @@ export function WriteReview({
   }
 
   // The form takes its starting values once, so it waits for the Backlog
-  // rather than starting blank and missing the Recommender. A Backlog that
+  // rather than starting blank and missing what it carries. A Backlog that
   // won't load costs the pre-fill, not the Review.
   if (isPending) return <p className="m-0">Loading…</p>;
 
@@ -67,7 +68,7 @@ export function WriteReview({
       <ReviewForm
         initial={{
           ...emptyReview(),
-          recommender: backlogRecommender(backlog ?? [], candidate.musicBrainzId),
+          ...carriedFromBacklog(backlog ?? [], candidate.musicBrainzId),
         }}
         submitLabel="Save review"
         onSubmit={async (values) => {

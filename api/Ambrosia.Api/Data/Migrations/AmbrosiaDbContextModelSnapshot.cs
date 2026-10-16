@@ -33,6 +33,14 @@ namespace Ambrosia.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_added");
 
+                    b.Property<DateOnly?>("DateRecommended")
+                        .HasColumnType("date")
+                        .HasColumnName("date_recommended");
+
+                    b.Property<bool>("Priority")
+                        .HasColumnType("boolean")
+                        .HasColumnName("priority");
+
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid")
                         .HasColumnName("project_id");
@@ -117,6 +125,10 @@ namespace Ambrosia.Api.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<DateOnly?>("DateRecommended")
+                        .HasColumnType("date")
+                        .HasColumnName("date_recommended");
 
                     b.Property<DateOnly>("DateReviewed")
                         .HasColumnType("date")

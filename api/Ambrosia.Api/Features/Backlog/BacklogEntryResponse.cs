@@ -14,6 +14,8 @@ public sealed record BacklogEntryResponse(
     ProjectResponse Project,
     DateTimeOffset DateAdded,
     string Recommender,
+    bool Priority,
+    DateOnly? DateRecommended,
     BacklogReviewSummary? Review)
 {
     /// <summary>
@@ -27,6 +29,8 @@ public sealed record BacklogEntryResponse(
         ProjectResponse.From(project),
         entry.DateAdded,
         entry.Recommender,
+        entry.Priority,
+        entry.DateRecommended,
         review is null ? null : new BacklogReviewSummary(review.Id, review.Rating, review.DateReviewed));
 
     public static BacklogEntryResponse From(BacklogEntry entry, Review? review) =>

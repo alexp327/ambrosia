@@ -129,9 +129,13 @@ public static class ListFilters
             },
             malformed);
 
+    /// <summary>
+    /// A range of days, each end included. A row with no day, like an entry
+    /// with no Date Recommended, is in no range.
+    /// </summary>
     public static ListFilter<T> Dates<T>(
         string name,
-        Expression<Func<T, DateOnly>> field,
+        Expression<Func<T, DateOnly?>> field,
         string description,
         Func<string, string> malformed) =>
         new(

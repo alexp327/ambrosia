@@ -5,10 +5,11 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FilterChips } from "../../listing/FilterChips";
 import { SortControl } from "../../listing/SortControl";
+import { shortDate } from "../../lib/date";
 import { activeChips } from "../../listing/view";
 import { CoverArt } from "../projects/CoverArt";
 import { releaseYear } from "../reviews/format";
-import { addedOn } from "./backlog";
+import { PriorityChip } from "./PriorityChip";
 import { useBacklog } from "./queries";
 import { roll } from "./random";
 import { apiQuery, backlogList, readView, rowDetail, textOptions, writeView, type ListView } from "./view";
@@ -26,8 +27,8 @@ const filterable = { ...backlogList, useTextOptions };
 
 /**
  * What's waiting to be listened to, narrowed by the chips and the search in
- * the URL and ordered by its sort, longest-waiting first unless it says
- * otherwise. All of it is applied by the API (ADR-0011); the URL is the only
+ * the URL and ordered by its sort, priority first and then longest-waiting
+ * unless it says otherwise. All of it is applied by the API (ADR-0011); the URL is the only
  * copy, so reload, back and a bookmark all keep the view.
  *
  * A row opens its entry. The whole row takes a tap, which is what a thumb
@@ -116,12 +117,12 @@ export function Backlog() {
                   <TableHead>Title</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead>Year</TableHead>
-                  <TableHead>Added</TableHead>
+                  <TableHead>Recommended</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {entries.map((entry) => {
-                  const { id, project, dateAdded } = entry;
+                  const { id, project, dateRecommended, priority } = entry;
                   const detail = rowDetail(entry, view.sort);
                   return (
                     <TableRow
@@ -134,15 +135,18 @@ export function Backlog() {
                       </TableCell>
                       <TableCell>{project.artist}</TableCell>
                       <TableCell>
-                        <Link to={`/backlog/${project.id}`} className="font-display text-xl tracking-wide no-underline">
-                          {project.title}
-                        </Link>
+                        <div className="flex items-center gap-2">
+                          <Link to={`/backlog/${project.id}`} className="font-display text-xl tracking-wide no-underline">
+                            {project.title}
+                          </Link>
+                          {priority && <PriorityChip />}
+                        </div>
                         {/* What the sort is by, where the row doesn't already show it. */}
                         {detail !== undefined && <p className="m-0 text-sm text-muted-foreground">{detail}</p>}
                       </TableCell>
                       <TableCell>{project.type}</TableCell>
                       <TableCell className="tabular-nums">{releaseYear(project.firstReleaseDate)}</TableCell>
-                      <TableCell className="tabular-nums">{addedOn(dateAdded)}</TableCell>
+                      <TableCell className="tabular-nums">{dateRecommended !== null && shortDate(dateRecommended)}</TableCell>
                     </TableRow>
                   );
                 })}

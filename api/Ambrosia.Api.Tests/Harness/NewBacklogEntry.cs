@@ -9,9 +9,32 @@ namespace Ambrosia.Api.Tests.Harness;
 /// </summary>
 public static class NewBacklogEntry
 {
-    public static object Of(ProjectCandidate candidate, string? recommender = null) => new
+    /// <remarks>
+    /// Priority and Date Recommended are left out unless given, as a client
+    /// that never heard of them would.
+    /// </remarks>
+    public static object Of(
+        ProjectCandidate candidate,
+        string? recommender = null,
+        bool? priority = null,
+        string? dateRecommended = null)
     {
-        project = NewReview.Project(candidate),
-        recommender,
-    };
+        var body = new Dictionary<string, object?>
+        {
+            ["project"] = NewReview.Project(candidate),
+            ["recommender"] = recommender,
+        };
+
+        if (priority is not null)
+        {
+            body["priority"] = priority;
+        }
+
+        if (dateRecommended is not null)
+        {
+            body["dateRecommended"] = dateRecommended;
+        }
+
+        return body;
+    }
 }

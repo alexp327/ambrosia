@@ -11,8 +11,8 @@ namespace Ambrosia.Api.Features.Backlog;
 /// The configured user's Backlog, narrowed, searched and ordered by whatever
 /// the query string asks for, in the database (ADR-0011). Unpaged: one
 /// person's Backlog is a screenful or two, not a dataset. With no parameters
-/// it is every entry, the longest-waiting first, which is what the footer and
-/// Search rely on.
+/// it is every entry, priority first and the longest-waiting first within
+/// each; the footer and Search use it, and neither depends on its order.
 ///
 /// The parameters arrive raw, exactly as the query string had them, and mean
 /// whatever <see cref="BacklogList.Vocabulary"/> says they mean.
@@ -68,17 +68,21 @@ internal static class BacklogList
                 emptyAllowed: true,
                 "Exact recommenders, comma-separated, an empty one meaning none; a leading ! means \"is not\". \\ escapes a comma, ! or \\ in a value.",
                 value => $"'{value}' is not a recommender filter. Use values separated by commas, empty for none, with ! for \"is not\" and \\ before a comma, ! or \\ in a value."),
-            ListFilters.Days<BacklogEntry>(
-                "added",
-                e => e.DateAdded,
-                "A range of days added, YYYY-MM-DD in UTC, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31.",
-                value => $"'{value}' is not a date added filter. Use YYYY-MM-DD dates as 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31."),
+            ListFilters.Dates<BacklogEntry>(
+                "recommended",
+                e => e.DateRecommended,
+                "A range of days recommended, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. An entry with none is in no range.",
+                value => $"'{value}' is not a date recommended filter. Use YYYY-MM-DD dates as 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31."),
 
             // Only the reviewer's own Review counts: the Project is shared.
             ListFilters.YesNo<BacklogEntry>(
                 "reviewed",
                 e => e.Project.Reviews.Any(r => r.UserId == e.UserId),
                 "yes or no: whether the reviewer has a Review of the Project, so a Redux Review or a first listen."),
+            ListFilters.YesNo<BacklogEntry>(
+                "priority",
+                e => e.Priority,
+                "yes or no: whether the entry is a priority."),
 
             // What a reviewer remembers of an entry: who made it, what it is
             // called and who said to listen.
@@ -92,9 +96,17 @@ internal static class BacklogList
         // Reviews list's do.
         sorts:
         [
-            // Two added in the same instant still come in the same order every
-            // time; every other key falls back to the date added.
-            new ListSort<BacklogEntry>("added", e => e.DateAdded) { Then = [(e => e.Id, false)] },
+            // The Backlog's own order: what the reviewer most wants to hear,
+            // the longest-waiting first, whichever end priority is put at. No
+            // other sort pins priority; this one is the only one that says so.
+            new ListSort<BacklogEntry>("priority", e => e.Priority)
+            {
+                Then = [(e => e.DateAdded, false), (e => e.Id, false)],
+            },
+
+            // Every other key falls back to the date added, though the date
+            // added is no longer a sort of its own: Date Recommended is the
+            // date that means something to the reviewer.
             new ListSort<BacklogEntry>("artist", e => e.Project.Artist.ToLower()),
             new ListSort<BacklogEntry>("title", e => e.Project.Title.ToLower()),
             new ListSort<BacklogEntry>(
@@ -109,9 +121,13 @@ internal static class BacklogList
                 "genre",
                 e => e.Project.Genres.Count == 0 ? string.Empty : e.Project.Genres[0].ToLower()),
             new ListSort<BacklogEntry>("recommender", e => e.Recommender.ToLower()),
+
+            // No day is the lowest, as empty text is.
+            new ListSort<BacklogEntry>("recommended", e => e.DateRecommended ?? DateOnly.MinValue),
         ],
-        defaultSort: "added",
-        tiebreak: (e => e.DateAdded, false));
+        defaultSort: "-priority",
+        tiebreak: (e => e.DateAdded, false),
+        sortNote: "Yes is higher than no.");
 }
 
 public sealed class ListBacklogValidator : AbstractValidator<ListBacklog>

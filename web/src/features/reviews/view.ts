@@ -11,6 +11,9 @@ import { releaseDate } from "./format";
  * parameters (ADR-0011).
  *
  * A Type is the one a row shows ("Mixtape"). An empty Recommender is "none".
+ * Date Recommended is named as on the Backlog, where it is the same field
+ * (ADR-0013): a Review with none is in no range of them, and sorts as the
+ * oldest.
  */
 
 export type RatingChip = list.ScaleChip;
@@ -24,6 +27,7 @@ export type SortKey =
   | "rating"
   | "artist"
   | "recommender"
+  | "recommended"
   | "type"
   | "title"
   | "released"
@@ -47,6 +51,7 @@ export const reviewList: list.Vocabulary<SortKey, Review> = {
     ownedPhysically: { kind: "flag", label: "Owned physically" },
     inBacklog: { kind: "flag", label: "In Backlog" },
     recommender: { kind: "text", label: "Recommender", emptyAllowed: true },
+    recommended: { kind: "dates", label: "Date recommended" },
   },
   sorts: [
     {
@@ -65,6 +70,15 @@ export const reviewList: list.Vocabulary<SortKey, Review> = {
       ascending: "A to Z",
       startsAscending: true,
       detail: (review) => (review.recommender === none ? "No recommender" : review.recommender),
+    },
+    {
+      key: "recommended",
+      label: "Date recommended",
+      descending: "Newest first",
+      ascending: "Oldest first",
+      // The row never shows it otherwise, so the order would be unreadable.
+      detail: ({ dateRecommended }) =>
+        dateRecommended === null ? "No date recommended" : linerNoteDate(dateRecommended),
     },
     {
       key: "type",

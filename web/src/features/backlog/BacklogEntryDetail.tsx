@@ -1,22 +1,25 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "../../components/DatePicker";
 import { RecommenderInput } from "../../components/RecommenderInput";
-import type { BacklogEntry } from "../../lib/api";
+import { Toggle } from "../../components/Toggle";
+import type { BacklogEdit, BacklogEntry } from "../../lib/api";
 import { shortDate } from "../../lib/date";
 import { RecordInSleeve } from "../projects/RecordInSleeve";
 import { releaseYear } from "../reviews/format";
 import { WriteReview } from "../reviews/WriteReview";
 import { addedOn } from "./backlog";
+import { PriorityChip } from "./PriorityChip";
 import { useBacklog, useBacklogEntry, useUpdateBacklogEntry } from "./queries";
 import { roll, rollParameter } from "./random";
 import { useTakeOffBacklog } from "./useTakeOffBacklog";
 
 /**
- * One Project in the Backlog, with what's known about it — who recommended it,
- * how long it has waited, and what the reviewer thought last time if they've
- * reviewed it — and the three things to do next: review it, revise the Review
+ * One Project in the Backlog, with what's known about it — who recommended it
+ * and when, how long it has waited, whether it's a priority, and what the reviewer
+ * thought last time if they've reviewed it — and the three things to do next: review it, revise the Review
  * already written, or take it out of the Backlog.
  *
  * Addressed by its Project, so it keeps one address however often the Project
@@ -59,12 +62,19 @@ export function BacklogEntryDetail() {
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {entry.priority && (
+            <p className="m-0 mt-1">
+              <PriorityChip />
+            </p>
+          )}
         </div>
       </header>
 
       <dl className="m-0 flex flex-col gap-3">
         <Field label="Added">{addedOn(entry.dateAdded)}</Field>
         <Recommender entry={entry} />
+        <DateRecommended entry={entry} />
+        <Priority entry={entry} />
         {review !== null && (
           <>
             <Field label="Rated">
@@ -101,10 +111,9 @@ export function BacklogEntryDetail() {
  * wrote, and often only remembered later.
  */
 function Recommender({ entry }: { entry: BacklogEntry }) {
-  const update = useUpdateBacklogEntry(entry.project.id);
+  const { save: saveEdit, error, clearError, isPending } = useSaveEdit(entry.project.id);
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(entry.recommender);
-  const [error, setError] = useState<string | null>(null);
 
   if (!editing) {
     return (
@@ -121,7 +130,7 @@ function Recommender({ entry }: { entry: BacklogEntry }) {
             className="h-auto px-0"
             onClick={() => {
               setValue(entry.recommender);
-              setError(null);
+              clearError();
               setEditing(true);
             }}
           >
@@ -134,33 +143,104 @@ function Recommender({ entry }: { entry: BacklogEntry }) {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    setError(null);
-    try {
-      await update.mutateAsync(value.trim());
-      setEditing(false);
-    } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    }
+    if (await saveEdit({ recommender: value.trim() })) setEditing(false);
   }
 
   return (
     <form className="flex flex-col gap-3" onSubmit={save}>
       <RecommenderInput value={value} onChange={setValue} />
-      {error !== null && (
-        <Alert variant="destructive">
-          <AlertTitle>Not saved</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      <NotSaved error={error} />
       <div className="flex gap-3">
-        <Button type="submit" disabled={update.isPending}>
-          {update.isPending ? "Saving…" : "Save"}
+        <Button type="submit" disabled={isPending}>
+          {isPending ? "Saving…" : "Save"}
         </Button>
-        <Button type="button" variant="ghost" onClick={() => setEditing(false)} disabled={update.isPending}>
+        <Button type="button" variant="ghost" onClick={() => setEditing(false)} disabled={isPending}>
           Cancel
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Set, corrected or cleared where it's read, often once the reviewer
+ * remembers. Each pick is saved at once, as Priority is: a date picked from a
+ * calendar has no draft worth a Save button.
+ */
+function DateRecommended({ entry }: { entry: BacklogEntry }) {
+  const id = useId();
+  const { save, error } = useSaveEdit(entry.project.id);
+
+  return (
+    <div>
+      <dt id={`${id}-label`} className="text-xs tracking-wider text-muted-foreground uppercase">
+        Date recommended
+      </dt>
+      <dd className="m-0 mt-0.5 flex flex-col gap-2">
+        <DatePicker
+          id={id}
+          label="Date recommended"
+          value={entry.dateRecommended ?? ""}
+          onChange={(dateRecommended) => void save({ dateRecommended })}
+          optional
+        />
+        <NotSaved error={error} />
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * Marked and unmarked where it's read, as interests shift. Each flip is saved
+ * at once: a switch has no draft worth a Save button.
+ */
+function Priority({ entry }: { entry: BacklogEntry }) {
+  const { save, error } = useSaveEdit(entry.project.id);
+
+  return (
+    <div>
+      <Toggle
+        label="Priority"
+        description="Listed first in the Backlog"
+        checked={entry.priority}
+        onCheckedChange={(priority) => void save({ priority })}
+      />
+      <NotSaved error={error} />
+    </div>
+  );
+}
+
+/**
+ * One edit to the entry, saved at once, keeping what went wrong for
+ * {@link NotSaved} to show beside the control that made it. Resolves to
+ * whether it was saved, so a form knows to close.
+ */
+function useSaveEdit(projectId: string) {
+  const update = useUpdateBacklogEntry(projectId);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(edit: BacklogEdit): Promise<boolean> {
+    setError(null);
+    try {
+      await update.mutateAsync(edit);
+      return true;
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+      return false;
+    }
+  }
+
+  return { save, error, clearError: () => setError(null), isPending: update.isPending };
+}
+
+function NotSaved({ error }: { error: string | null }) {
+  if (error === null) return null;
+
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>Not saved</AlertTitle>
+      <AlertDescription>{error}</AlertDescription>
+    </Alert>
   );
 }
 

@@ -18,6 +18,9 @@ public sealed class BacklogEntryTests(PostgresFixture postgres) : IDisposable
 
     private static readonly ProjectCandidate Fresh = FakeCatalog.Unreviewed;
 
+    /// <summary>Late on 1 March in UTC, so 2 March is the first day in the future.</summary>
+    private static FixedClock Today => new(new DateTimeOffset(2026, 3, 1, 23, 0, 0, TimeSpan.Zero));
+
     private readonly List<AmbrosiaApiFactory> _factories = [];
 
     [Fact]
@@ -168,6 +171,244 @@ public sealed class BacklogEntryTests(PostgresFixture postgres) : IDisposable
             .GetProperty("recommender").GetString());
     }
 
+    [Fact]
+    public async Task An_entry_is_not_priority_unless_added_as_one()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+
+        var plain = await (await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh)))
+            .Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.False(plain.GetProperty("priority").GetBoolean());
+        var projectId = plain.GetProperty("project").GetProperty("id").GetGuid();
+        Assert.False(
+            (await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}")).GetProperty("priority").GetBoolean());
+    }
+
+    [Fact]
+    public async Task An_entry_is_added_as_priority()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+
+        var added = await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh, priority: true));
+
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        var body = await added.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("priority").GetBoolean());
+        var projectId = body.GetProperty("project").GetProperty("id").GetGuid();
+        var entry = await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}");
+        Assert.True(entry.GetProperty("priority").GetBoolean());
+        Assert.True(Assert.Single((await client.GetFromJsonAsync<JsonElement[]>("/api/backlog"))!)
+            .GetProperty("priority").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Priority_is_set_and_unset()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+        var projectId = await AddAsync(client, Fresh, "A friend");
+
+        var marked = await client.PatchAsJsonAsync($"/api/backlog/{projectId}", new { priority = true });
+
+        Assert.Equal(HttpStatusCode.OK, marked.StatusCode);
+        Assert.True((await marked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("priority").GetBoolean());
+        var entry = await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}");
+        Assert.True(entry.GetProperty("priority").GetBoolean());
+        // Left out, so left alone.
+        Assert.Equal("A friend", entry.GetProperty("recommender").GetString());
+
+        (await client.PatchAsJsonAsync($"/api/backlog/{projectId}", new { priority = false })).EnsureSuccessStatusCode();
+
+        Assert.False(
+            (await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}")).GetProperty("priority").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Editing_the_recommender_leaves_priority_alone()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+        var added = await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh, priority: true));
+        var projectId = await ProjectIdOf(added);
+
+        (await client.PatchAsJsonAsync($"/api/backlog/{projectId}", new { recommender = "My sister" }))
+            .EnsureSuccessStatusCode();
+
+        Assert.True(
+            (await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}")).GetProperty("priority").GetBoolean());
+    }
+
+    [Fact]
+    public async Task An_edit_with_nothing_in_it_is_rejected()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+        var projectId = await AddAsync(client, Fresh);
+
+        var edited = await client.PatchAsJsonAsync($"/api/backlog/{projectId}", new { });
+
+        Assert.Equal(HttpStatusCode.BadRequest, edited.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_entry_has_no_date_recommended_unless_added_with_one()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+        var projectId = await AddAsync(client, Fresh, "A friend");
+
+        var entry = await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}");
+
+        Assert.Equal(JsonValueKind.Null, entry.GetProperty("dateRecommended").ValueKind);
+    }
+
+    [Fact]
+    public async Task An_entry_is_added_with_a_date_recommended()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+
+        var added = await client.PostAsJsonAsync(
+            "/api/backlog", NewBacklogEntry.Of(Fresh, "A friend", dateRecommended: "2026-03-01"));
+
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        var body = await added.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("2026-03-01", body.GetProperty("dateRecommended").GetString());
+        var projectId = body.GetProperty("project").GetProperty("id").GetGuid();
+        Assert.Equal(
+            "2026-03-01",
+            (await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}"))
+            .GetProperty("dateRecommended").GetString());
+        Assert.Equal(
+            "2026-03-01",
+            Assert.Single((await client.GetFromJsonAsync<JsonElement[]>("/api/backlog"))!)
+            .GetProperty("dateRecommended").GetString());
+    }
+
+    /// <summary>Today is the latest a recommendation can have been made.</summary>
+    [Fact]
+    public async Task An_entry_is_added_with_today_as_its_date_recommended()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, time: Today);
+
+        var added = await client.PostAsJsonAsync(
+            "/api/backlog", NewBacklogEntry.Of(Fresh, dateRecommended: "2026-03-01"));
+
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("2026-03-02")]
+    [InlineData("2026-02-30")]
+    [InlineData("3/1/2026")]
+    [InlineData("2026")]
+    public async Task An_entry_with_a_future_or_malformed_date_recommended_is_not_added(string dateRecommended)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, time: Today);
+
+        var added = await client.PostAsJsonAsync(
+            "/api/backlog", NewBacklogEntry.Of(Fresh, dateRecommended: dateRecommended));
+
+        Assert.Equal(HttpStatusCode.BadRequest, added.StatusCode);
+        var problem = await added.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(problem.GetProperty("errors").TryGetProperty("dateRecommended", out _));
+        Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>("/api/backlog"))!);
+    }
+
+    [Fact]
+    public async Task The_date_recommended_is_set_corrected_and_cleared()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+        var projectId = await ProjectIdOf(await client.PostAsJsonAsync(
+            "/api/backlog", NewBacklogEntry.Of(Fresh, "A friend", priority: true)));
+
+        var set = await client.PatchAsJsonAsync($"/api/backlog/{projectId}", new { dateRecommended = "2026-02-01" });
+
+        Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        Assert.Equal(
+            "2026-02-01",
+            (await set.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("dateRecommended").GetString());
+        var entry = await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}");
+        Assert.Equal("2026-02-01", entry.GetProperty("dateRecommended").GetString());
+        // Left out, so left alone.
+        Assert.Equal("A friend", entry.GetProperty("recommender").GetString());
+        Assert.True(entry.GetProperty("priority").GetBoolean());
+
+        (await client.PatchAsJsonAsync($"/api/backlog/{projectId}", new { dateRecommended = "2026-01-15" }))
+            .EnsureSuccessStatusCode();
+        Assert.Equal(
+            "2026-01-15",
+            (await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}"))
+            .GetProperty("dateRecommended").GetString());
+
+        (await client.PatchAsJsonAsync($"/api/backlog/{projectId}", new { dateRecommended = "" }))
+            .EnsureSuccessStatusCode();
+        Assert.Equal(
+            JsonValueKind.Null,
+            (await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}"))
+            .GetProperty("dateRecommended").ValueKind);
+    }
+
+    [Fact]
+    public async Task Editing_the_recommender_leaves_the_date_recommended_alone()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+        var projectId = await ProjectIdOf(await client.PostAsJsonAsync(
+            "/api/backlog", NewBacklogEntry.Of(Fresh, dateRecommended: "2026-02-01")));
+
+        (await client.PatchAsJsonAsync($"/api/backlog/{projectId}", new { recommender = "My sister" }))
+            .EnsureSuccessStatusCode();
+
+        Assert.Equal(
+            "2026-02-01",
+            (await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}"))
+            .GetProperty("dateRecommended").GetString());
+    }
+
+    [Theory]
+    [InlineData("2026-03-02")]
+    [InlineData("2026-02-30")]
+    [InlineData("3/1/2026")]
+    public async Task An_edit_to_a_future_or_malformed_date_recommended_is_rejected(string dateRecommended)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, time: Today);
+        var projectId = await ProjectIdOf(await client.PostAsJsonAsync(
+            "/api/backlog", NewBacklogEntry.Of(Fresh, dateRecommended: "2026-02-01")));
+
+        var edited = await client.PatchAsJsonAsync($"/api/backlog/{projectId}", new { dateRecommended });
+
+        Assert.Equal(HttpStatusCode.BadRequest, edited.StatusCode);
+        var problem = await edited.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(problem.GetProperty("errors").TryGetProperty("dateRecommended", out _));
+        Assert.Equal(
+            "2026-02-01",
+            (await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}"))
+            .GetProperty("dateRecommended").GetString());
+    }
+
+    /// <summary>A fresh entry is a fresh decision.</summary>
+    [Fact]
+    public async Task Removing_and_adding_again_resets_priority()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString);
+        var projectId = await ProjectIdOf(
+            await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh, priority: true)));
+        (await client.DeleteAsync($"/api/backlog/{projectId}")).EnsureSuccessStatusCode();
+
+        var again = await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh));
+
+        Assert.False((await again.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("priority").GetBoolean());
+    }
+
     /// <summary>Clearing the Backlog never touches a judgment. ADR-0012.</summary>
     [Fact]
     public async Task Removing_an_entry_keeps_the_project_and_the_review()
@@ -232,9 +473,9 @@ public sealed class BacklogEntryTests(PostgresFixture postgres) : IDisposable
         (await response.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("project").GetProperty("id").GetGuid();
 
-    private HttpClient Client(string connectionString, string? userId = null)
+    private HttpClient Client(string connectionString, string? userId = null, TimeProvider? time = null)
     {
-        var factory = new AmbrosiaApiFactory(connectionString, userId ?? AmbrosiaApiFactory.DefaultUserId);
+        var factory = new AmbrosiaApiFactory(connectionString, userId ?? AmbrosiaApiFactory.DefaultUserId, time: time);
         _factories.Add(factory);
         return factory.CreateClient();
     }

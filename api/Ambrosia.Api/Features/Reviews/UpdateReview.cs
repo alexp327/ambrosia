@@ -1,6 +1,7 @@
 using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Models;
+using Ambrosia.Api.Validation;
 using Ardalis.Specification;
 using FluentValidation;
 
@@ -10,6 +11,9 @@ namespace Ambrosia.Api.Features.Reviews;
 /// A partial update: a field left out is a field left alone. Free text is
 /// cleared by sending an empty string rather than a null, which keeps "not
 /// supplied" and "cleared" apart without a wrapper type on every property.
+/// A Date Recommended is cleared the same way, so it arrives as text.
+///
+/// Nothing here reads the Backlog: revising a Review keeps what it recorded.
 /// </summary>
 public sealed record UpdateReview(
     Guid Id,
@@ -18,7 +22,8 @@ public sealed record UpdateReview(
     string? Highlights,
     string? Recommender,
     DateOnly? DateReviewed,
-    bool? OwnedPhysically) : ICommand<ReviewResponse>;
+    bool? OwnedPhysically,
+    string? DateRecommended = null) : ICommand<ReviewResponse>;
 
 /// <summary>
 /// The body as it arrives. The Review's id is in the route, so binding it here
@@ -30,16 +35,20 @@ public sealed record UpdateReviewRequest(
     string? Highlights,
     string? Recommender,
     DateOnly? DateReviewed,
-    bool? OwnedPhysically)
+    bool? OwnedPhysically,
+    string? DateRecommended = null)
 {
     public UpdateReview For(Guid id) => new(
-        id, Rating, Notes, Highlights, Recommender, DateReviewed, OwnedPhysically);
+        id, Rating, Notes, Highlights, Recommender, DateReviewed, OwnedPhysically, DateRecommended);
 }
 
 public sealed class UpdateReviewValidator : AbstractValidator<UpdateReview>
 {
-    public UpdateReviewValidator() =>
+    public UpdateReviewValidator(TimeProvider time)
+    {
         RuleFor(request => request.Recommender).MaximumLength(200);
+        RuleFor(request => request.DateRecommended).MustBeADateRecommended(time);
+    }
 }
 
 /// <summary>
@@ -99,6 +108,12 @@ public sealed class UpdateReviewHandler(
         if (!revised.IsSuccess)
         {
             return revised.Error;
+        }
+
+        if (request.DateRecommended is { } dateRecommended)
+        {
+            // Empty parses to none, which is how it is cleared.
+            review.ReviseDateRecommended(DateRecommendedRule.Parse(dateRecommended));
         }
 
         await reviews.UpdateAsync(review, cancellationToken);

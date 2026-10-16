@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using Ambrosia.Api.Abstractions;
@@ -16,8 +17,9 @@ namespace Ambrosia.Import;
 /// at most one Review per Project, so a row already imported comes back as a
 /// conflict, which is counted as "already present" rather than treated as a
 /// failure. A partial run is therefore resumable with no deduplication logic.
+/// The same holds for the Backlog: a Project is in it at most once.
 /// </summary>
-public sealed class ImportPass(HttpClient api, IProjectCatalog catalog, TextWriter log)
+public sealed class ImportPass(HttpClient api, IProjectCatalog catalog, TextWriter log, TimeProvider time)
 {
     public async Task<ImportReport> RunAsync(
         IReadOnlyList<SpreadsheetRow> rows,
@@ -37,7 +39,7 @@ public sealed class ImportPass(HttpClient api, IProjectCatalog catalog, TextWrit
                 continue;
             }
 
-            var project = await ProjectFor(row, cancellationToken);
+            var project = await ProjectFor(row.MusicBrainzId, row.Project, cancellationToken);
 
             if (project is null)
             {
@@ -48,27 +50,81 @@ public sealed class ImportPass(HttpClient api, IProjectCatalog catalog, TextWrit
                 continue;
             }
 
-            var response = await api.PostAsJsonAsync(
+            await PostAsync(
+                report, $"{number,4}. {row.Artist} — {row.Title}",
                 "/api/reviews", Body(row, project, dateReviewed), cancellationToken);
-
-            switch (response.StatusCode)
-            {
-                case HttpStatusCode.Created:
-                    report.Imported++;
-                    break;
-                case HttpStatusCode.Conflict:
-                    report.AlreadyPresent++;
-                    break;
-                default:
-                    report.Failed++;
-                    await log.WriteLineAsync(
-                        $"{number,4}. {row.Artist} — {row.Title}: {(int)response.StatusCode} "
-                        + await response.Content.ReadAsStringAsync(cancellationToken));
-                    break;
-            }
         }
 
         return report;
+    }
+
+    /// <summary>
+    /// Backlog mode: every row with an identifier becomes a Backlog Entry,
+    /// with its Recommender, Priority and Date Recommended. A Date Recommended
+    /// nobody can read, or one in the future, is reported and the row left
+    /// behind — never dropped to "none" and never sent to be refused.
+    /// </summary>
+    public async Task<ImportReport> RunAsync(
+        IReadOnlyList<BacklogRow> rows,
+        CancellationToken cancellationToken)
+    {
+        var report = new ImportReport();
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+
+        foreach (var (row, number) in rows.Select((row, index) => (row, index + 1)))
+        {
+            var label = $"{number,4}. {row.Artist} — {row.Title}";
+
+            if (row.DateRecommendedProblem(today, out var dateRecommended) is { } problem)
+            {
+                report.Skipped++;
+                await log.WriteLineAsync($"{label}: skipped, {problem}.");
+                continue;
+            }
+
+            var project = await ProjectFor(row.MusicBrainzId, row.Project, cancellationToken);
+
+            if (project is null)
+            {
+                report.Skipped++;
+                await log.WriteLineAsync($"{label}: skipped, no identifier.");
+                continue;
+            }
+
+            await PostAsync(report, label, "/api/backlog", Body(row, project, dateRecommended), cancellationToken);
+        }
+
+        return report;
+    }
+
+    /// <summary>
+    /// 201 is imported and 409 is already there, which is what a re-run
+    /// expects. Anything else is a failure, logged with what the API said.
+    /// </summary>
+    private async Task PostAsync(
+        ImportReport report,
+        string label,
+        string path,
+        object body,
+        CancellationToken cancellationToken)
+    {
+        var response = await api.PostAsJsonAsync(path, body, cancellationToken);
+
+        switch (response.StatusCode)
+        {
+            case HttpStatusCode.Created:
+                report.Imported++;
+                break;
+            case HttpStatusCode.Conflict:
+                report.AlreadyPresent++;
+                break;
+            default:
+                report.Failed++;
+                await log.WriteLineAsync(
+                    $"{label}: {(int)response.StatusCode} "
+                    + await response.Content.ReadAsStringAsync(cancellationToken));
+                break;
+        }
     }
 
     /// <summary>
@@ -76,14 +132,17 @@ public sealed class ImportPass(HttpClient api, IProjectCatalog catalog, TextWrit
     /// by hand — those carry an identifier and nothing else, because typing one
     /// in from the website is all the rescue path asks of them.
     /// </summary>
-    private async Task<PickedCandidate?> ProjectFor(SpreadsheetRow row, CancellationToken cancellationToken)
+    private async Task<PickedCandidate?> ProjectFor(
+        Guid? musicBrainzId,
+        PickedCandidate? matched,
+        CancellationToken cancellationToken)
     {
-        if (row.Project is { } known)
+        if (matched is { } known)
         {
             return known;
         }
 
-        if (row.MusicBrainzId is not { } id)
+        if (musicBrainzId is not { } id)
         {
             return null;
         }
@@ -117,6 +176,14 @@ public sealed class ImportPass(HttpClient api, IProjectCatalog catalog, TextWrit
         recommender = row.Recommender,
         dateReviewed = dateReviewed.ToString("yyyy-MM-dd"),
         ownedPhysically = row.OwnedPhysically,
+    };
+
+    private static object Body(BacklogRow row, PickedCandidate project, DateOnly? dateRecommended) => new
+    {
+        project,
+        recommender = row.Recommender.Length == 0 ? null : row.Recommender,
+        priority = row.Priority,
+        dateRecommended = dateRecommended?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
     };
 }
 

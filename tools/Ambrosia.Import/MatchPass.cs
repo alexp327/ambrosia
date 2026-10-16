@@ -10,24 +10,34 @@ namespace Ambrosia.Import;
 /// point of running it early is to learn the real match rate while the plan is
 /// still cheap to change.
 /// </summary>
-public sealed class MatchPass(IProjectCatalog catalog, TextWriter log)
+public sealed class MatchPass(IProjectCatalog catalog, TextWriter log, TimeProvider time)
 {
-    public async Task<MatchReport> RunAsync(
-        IReadOnlyList<SpreadsheetRow> rows,
+    public async Task<MatchReport<TRow>> RunAsync<TRow>(
+        IReadOnlyList<TRow> rows,
         CancellationToken cancellationToken)
+        where TRow : IMatchableRow<TRow>
     {
-        var matched = new List<SpreadsheetRow>();
-        var unmatched = new List<SpreadsheetRow>();
+        var matched = new List<TRow>();
+        var unmatched = new List<TRow>();
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 
         foreach (var (row, number) in rows.Select((row, index) => (row, index + 1)))
         {
+            // A warning, not a verdict: the row is still matched and written
+            // out, and the import is what leaves it behind if nobody fixes it.
+            if (row.Problem(today) is { } problem)
+            {
+                await log.WriteLineAsync(
+                    $"{number,4}. {row.Artist} — {row.Title}: warning, {problem}; the import will skip it unless it is fixed.");
+            }
+
             var found = await catalog.SearchAsync($"{row.Artist} {row.Title}", cancellationToken);
 
             if (!found.IsSuccess)
             {
                 // An outage is not a failed match: the row is reported so that
                 // re-running the pass picks it up, rather than dropped quietly.
-                unmatched.Add(row with { Candidates = "The catalogue could not be reached." });
+                unmatched.Add(row.Unmatched("The catalogue could not be reached."));
                 await log.WriteLineAsync($"{number,4}. {row.Artist} — {row.Title}: search failed.");
                 continue;
             }
@@ -36,15 +46,15 @@ public sealed class MatchPass(IProjectCatalog catalog, TextWriter log)
 
             if (match is null)
             {
-                unmatched.Add(row with { Candidates = Describe(found.Value) });
+                unmatched.Add(row.Unmatched(Describe(found.Value)));
                 await log.WriteLineAsync($"{number,4}. {row.Artist} — {row.Title}: no confident match.");
                 continue;
             }
 
-            matched.Add(row.With(match));
+            matched.Add(row.Matched(match));
         }
 
-        return new MatchReport(matched, unmatched);
+        return new MatchReport<TRow>(matched, unmatched);
     }
 
     /// <summary>
@@ -62,6 +72,6 @@ public sealed class MatchPass(IProjectCatalog catalog, TextWriter log)
                     + $"({candidate.FirstReleaseDate ?? "no date"}) {candidate.MusicBrainzId}"));
 }
 
-public sealed record MatchReport(
-    IReadOnlyList<SpreadsheetRow> Matched,
-    IReadOnlyList<SpreadsheetRow> Unmatched);
+public sealed record MatchReport<TRow>(
+    IReadOnlyList<TRow> Matched,
+    IReadOnlyList<TRow> Unmatched);

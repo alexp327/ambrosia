@@ -83,6 +83,9 @@ export type Sort<K extends string = string> = { key: K; descending: boolean };
  * doesn't already show, so the order makes sense; a key without one, or a row
  * it gives nothing for, already shows it. A key starts at its top end —
  * newest, highest, yes — except names, which start at A.
+ *
+ * `namedByDirection` where a direction says everything the key does ("Priority
+ * first"), so the sort control names the direction instead of the key.
  */
 export type SortOption<K extends string, Row> = {
   key: K;
@@ -90,6 +93,7 @@ export type SortOption<K extends string, Row> = {
   descending: string;
   ascending: string;
   startsAscending?: boolean;
+  namedByDirection?: boolean;
   detail?: (row: Row) => string | undefined;
 };
 
@@ -131,6 +135,13 @@ export function sortBy<K extends string, Row>(vocabulary: Vocabulary<K, Row>, ke
 
 export function sortKeyOf<K extends string, Row>(vocabulary: Vocabulary<K, Row>, sort: Sort<K>): SortOption<K, Row> {
   return vocabulary.sorts.find(({ key }) => key === sort.key)!;
+}
+
+/** How the sort control names the sort it is set to. */
+export function sortLabel<K extends string, Row>(vocabulary: Vocabulary<K, Row>, sort: Sort<K>): string {
+  const option = sortKeyOf(vocabulary, sort);
+  if (!option.namedByDirection) return option.label;
+  return sort.descending ? option.descending : option.ascending;
 }
 
 /** What a row shows for the sort, beyond what it always shows. */

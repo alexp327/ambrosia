@@ -13,7 +13,8 @@ public sealed class BacklogEntry
     /// <summary>
     /// EF materialises through this and writes the private setters directly.
     /// Everything else goes through <see cref="Create"/> and
-    /// <see cref="ReviseRecommender"/>.
+    /// <see cref="ReviseRecommender"/>, <see cref="RevisePriority"/> and
+    /// <see cref="ReviseDateRecommended"/>.
     /// </summary>
     private BacklogEntry()
     {
@@ -46,6 +47,22 @@ public sealed class BacklogEntry
     public string Recommender { get; private set; } = string.Empty;
 
     /// <summary>
+    /// Whether the reviewer most wants to hear this one: such entries lead the
+    /// Backlog's default order. Yes or no, no levels, and an entry's alone: it
+    /// is not carried into a Review, and an entry removed and added again
+    /// starts without it.
+    /// </summary>
+    public bool Priority { get; private set; }
+
+    /// <summary>
+    /// The day the Recommender suggested the Project, when the reviewer knows
+    /// it. A day, not an instant, and separate from <see cref="DateAdded"/>
+    /// though often the same: one is when someone said to listen, the other
+    /// when it went into the Backlog. Nothing orders the two.
+    /// </summary>
+    public DateOnly? DateRecommended { get; private set; }
+
+    /// <summary>
     /// No <c>Result</c>: nothing here is a rule an argument could break. The one
     /// rule an entry has — one per user per Project — needs the database.
     ///
@@ -60,6 +77,8 @@ public sealed class BacklogEntry
         Project project,
         DateTimeOffset dateAdded,
         string? recommender,
+        bool priority,
+        DateOnly? dateRecommended,
         bool projectIsNew) =>
         new()
         {
@@ -69,6 +88,8 @@ public sealed class BacklogEntry
             Project = projectIsNew ? project : null!,
             DateAdded = dateAdded,
             Recommender = recommender ?? string.Empty,
+            Priority = priority,
+            DateRecommended = dateRecommended,
         };
 
     /// <summary>
@@ -76,4 +97,10 @@ public sealed class BacklogEntry
     /// was. Empty clears it.
     /// </summary>
     public void ReviseRecommender(string recommender) => Recommender = recommender;
+
+    /// <summary>Marked or unmarked as interests shift.</summary>
+    public void RevisePriority(bool priority) => Priority = priority;
+
+    /// <summary>Filled in, corrected or cleared once the reviewer remembers.</summary>
+    public void ReviseDateRecommended(DateOnly? dateRecommended) => DateRecommended = dateRecommended;
 }

@@ -17,6 +17,7 @@ import type { Review } from "../../lib/api";
 import { AddToBacklog } from "../backlog/AddToBacklog";
 import { useTakeOffBacklog } from "../backlog/useTakeOffBacklog";
 import { RecordInSleeve } from "../projects/RecordInSleeve";
+import { linerNoteDate } from "../../lib/date";
 import { releaseYear } from "./format";
 import { useDeleteReview, useReview, useUpdateReview } from "./queries";
 import { ReviewForm } from "./ReviewForm";
@@ -96,6 +97,10 @@ export function ReviewDetail() {
             <Field label="Notes" value={review.notes} />
             <Field label="Highlights" value={review.highlights} />
             <Field label="Recommended by" value={review.recommender} />
+            <Field
+              label="Date recommended"
+              value={review.dateRecommended === null ? "" : linerNoteDate(review.dateRecommended)}
+            />
             <Field label="Reviewed on" value={review.dateReviewed} />
             <Field label="Owned physically" value={review.ownedPhysically ? "Yes" : "No"} />
           </dl>

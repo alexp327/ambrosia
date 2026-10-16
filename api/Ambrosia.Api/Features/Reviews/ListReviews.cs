@@ -154,6 +154,13 @@ internal static class ReviewList
                 r => r.DateReviewed,
                 "A range of dates reviewed, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31.",
                 value => $"'{value}' is not a date reviewed filter. Use YYYY-MM-DD dates as 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31."),
+
+            // Named as on the Backlog, where it is the same field. ADR-0013.
+            ListFilters.Dates<Review>(
+                "recommended",
+                r => r.DateRecommended,
+                "A range of days recommended, YYYY-MM-DD, each end included: 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31. A Review with none is in no range.",
+                value => $"'{value}' is not a date recommended filter. Use YYYY-MM-DD dates as 2026-01-01.., ..2026-03-31 or 2026-01-01..2026-03-31."),
             ListFilters.YesNo<Review>(
                 "ownedPhysically",
                 r => r.OwnedPhysically,
@@ -180,6 +187,9 @@ internal static class ReviewList
                 Then = [(r => r.Project.FirstReleaseDate ?? string.Empty, false)],
             },
             new ListSort<Review>("recommender", r => r.Recommender.ToLower()),
+
+            // No day is the lowest, as empty text is.
+            new ListSort<Review>("recommended", r => r.DateRecommended ?? DateOnly.MinValue),
 
             // No type is the empty string, so it is the lowest of all.
             new ListSort<Review>(

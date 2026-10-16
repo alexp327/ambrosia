@@ -22,6 +22,8 @@ Ambrosia.Api/
 │                         declares its own fields in its use-case file
 ├── Catalog/              the outbound services, and the only files that know
 │                         MusicBrainz exists
+├── Validation/           shape rules for a field more than one feature takes;
+│                         a feature's own rules stay in its use-case files
 ├── Data/                 DbContext, entity configurations, migrations, fixtures
 ├── Dispatch/             dispatcher and pipeline behaviours
 ├── Startup/

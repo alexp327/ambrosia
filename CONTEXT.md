@@ -64,6 +64,9 @@ than adding another. Rating history is not retained.
 - **Recommender**: free text — where the Project came from. Usually a person's
   name, but real values also include an occasion and "new release". Not a
   reference to a User or friend entity.
+- **Date Recommended**: optionally, the day (no time) the Recommender
+  suggested the Project, as on a Backlog Entry. It is not the date reviewed,
+  though it can be the same day. It cannot be in the future.
 - **Owned Physically**: whether the User owns the Project in any physical
   format. Yes or no; the format itself is not recorded.
   _Avoid_: owns vinyl, on vinyl
@@ -85,7 +88,20 @@ _Avoid_: Crate, queue, Redux Queue, to-listen list
 
 One Project in one User's Backlog. Records when it was added and, optionally,
 its Recommender — known at the time it is backlogged, often long before the
-Review. Reviewing it from the Backlog carries the Recommender into the Review.
+Review. Writing the first Review of a backlogged Project carries the
+Recommender and the Date Recommended into it. Only the first: revising a
+Review (a Redux Review) never takes either from the Backlog.
+
+- **Priority**: yes or no, whether the User most wants to hear it. A priority
+  entry is listed first in the Backlog's default order, "Priority first", then
+  oldest added; no other order puts it anywhere in particular. It belongs to
+  the entry alone: it is not carried into a Review, and an entry removed and
+  added again starts not priority.
+- **Date Recommended**: optionally, the day (no time) the Recommender
+  suggested the Project. It is not **Date Added**, the moment the entry went
+  into the Backlog, which Ambrosia sets and a User never does, though the two
+  are often the same day; nothing orders one against the other. It cannot be
+  in the future, and is never filled in unless the User gives it.
 
 A backlogged Project need not have a Review.
 

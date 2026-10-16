@@ -9,6 +9,8 @@ export type ReviewValues = {
   recommender: string;
   dateReviewed: string;
   ownedPhysically: boolean;
+  /** YYYY-MM-DD, or empty for none: the API reads empty as none, and an edit as clearing it. */
+  dateRecommended: string;
 };
 
 /** A new Review starts unrated-but-middling and reviewed today. */
@@ -19,6 +21,7 @@ export const emptyReview = (): ReviewValues => ({
   recommender: "",
   dateReviewed: localToday(),
   ownedPhysically: false,
+  dateRecommended: "",
 });
 
 export function valuesOf(review: Review): ReviewValues {
@@ -29,5 +32,6 @@ export function valuesOf(review: Review): ReviewValues {
     recommender: review.recommender,
     dateReviewed: review.dateReviewed,
     ownedPhysically: review.ownedPhysically,
+    dateRecommended: review.dateRecommended ?? "",
   };
 }
