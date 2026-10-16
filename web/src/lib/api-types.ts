@@ -294,6 +294,8 @@ export interface operations {
                 ownedPhysically?: string;
                 /** @description yes or no: whether the reviewer has the Project in their Backlog, marked for a Redux Review. */
                 inBacklog?: string;
+                /** @description Free text found in the artist, title or recommender, ignoring case. */
+                q?: string;
                 /** @description One key, reviewed, rating, artist, recommender, recommended, type, title, released, ownedPhysically or inBacklog, ascending; a leading - means descending. Yes is higher than no. Defaults to -reviewed. */
                 sort?: string;
             };

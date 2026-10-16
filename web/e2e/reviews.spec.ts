@@ -514,7 +514,7 @@ test("the footer credits its sources and its author", async ({ page }) => {
 test("on a phone the bar steps aside while a field is being typed in", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "the keyboard it makes room for is a phone's");
   await page.goto("/");
-  const filter = page.getByLabel("Filter by artist or title");
+  const filter = page.getByLabel("Search Reviews");
 
   await filter.focus();
   await expect(bar(page)).toBeHidden();
@@ -527,16 +527,21 @@ test("on a desktop the bar stays put while a field is being typed in", async ({ 
   test.skip(testInfo.project.name === "phone", "a desktop has no on-screen keyboard to make room for");
   await page.goto("/");
 
-  await page.getByLabel("Filter by artist or title").focus();
+  await page.getByLabel("Search Reviews").focus();
   await expect(bar(page)).toBeVisible();
 });
 
-test("filtering narrows the list to what was typed", async ({ page }) => {
+test("searching narrows the list to what was typed, and the URL keeps it", async ({ page }) => {
   await page.goto("/");
 
-  await page.getByLabel("Filter by artist or title").fill(illmatic.artist);
+  await page.getByLabel("Search Reviews").fill(illmatic.artist);
 
+  await expect(page).toHaveURL(/\?q=Nas$/);
   await expect(page.getByRole("heading", { name: illmatic.title })).toBeVisible();
+  await expect(page.getByRole("heading", { name: acidRap.title })).toBeHidden();
+
+  await page.reload();
+  await expect(page.getByLabel("Search Reviews")).toHaveValue(illmatic.artist);
   await expect(page.getByRole("heading", { name: acidRap.title })).toBeHidden();
 });
 

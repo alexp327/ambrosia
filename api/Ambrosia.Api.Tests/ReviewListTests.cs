@@ -283,7 +283,36 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         Assert.Equal(titles, TitlesOf(reviews!));
     }
 
+    // Part of an artist, a title or a Recommender, ignoring case, and across
+    // them, as the Backlog's search does. The fixtures are Nas's Illmatic
+    // ("new release"), Chance the Rapper's Acid Rap ("A friend") and
+    // Radiohead's My Iron Lung (none).
     [Theory]
+    [InlineData("q=nas", new[] { "Illmatic" })]
+    [InlineData("q=IRON", new[] { "My Iron Lung" })]
+    [InlineData("q=Friend", new[] { "Acid Rap" })]
+    [InlineData("q=release", new[] { "Illmatic" })]
+    [InlineData("q=nas%20illmatic", new[] { "Illmatic" })]
+    [InlineData("q=%20lung%20", new[] { "My Iron Lung" })]
+    [InlineData("q=a", new[] { "Illmatic", "Acid Rap", "My Iron Lung" })]
+    [InlineData("q=a&rating=..6", new[] { "Acid Rap", "My Iron Lung" })]
+    [InlineData("q=a&artist=Radiohead", new[] { "My Iron Lung" })]
+    [InlineData("q=a&sort=reviewed", new[] { "My Iron Lung", "Acid Rap", "Illmatic" })]
+    [InlineData("q=50%25", new string[0])]
+    public async Task Search_the_list(string query, string[] titles)
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+
+        var reviews = await client.GetFromJsonAsync<JsonElement[]>($"/api/reviews?{query}");
+
+        Assert.Equal(titles, TitlesOf(reviews!));
+    }
+
+    [Theory]
+    [InlineData("q=", "q")]
+    [InlineData("q=%20", "q")]
+    [InlineData("q=nas&q=iron", "q")]
     [InlineData("artist=", "artist")]
     [InlineData("artist=Nas,", "artist")]
     [InlineData("artist=!", "artist")]

@@ -40,6 +40,10 @@ const inBacklog = (value: boolean): Chip => ({ field: "inBacklog", value });
 const viewWith = (chip: Chip): ListView => ({ chips: [chip], sort: defaultSort });
 
 describe("readView", () => {
+  it("reads the search", () => {
+    expect(readView("q=nas%20illmatic").q).toBe("nas illmatic");
+  });
+
   it("reads nothing from an empty query", () => {
     expect(readView("")).toEqual({ chips: [], sort: defaultSort });
   });
@@ -271,6 +275,16 @@ describe("writeView", () => {
     expect(writeView({ chips: [], sort: defaultSort })).toBe("");
   });
 
+  it("round-trips the search as it was typed", () => {
+    const view: ListView = { chips: [exactly(9)], q: "50% off, !", sort: defaultSort };
+
+    expect(readView(writeView(view))).toEqual(view);
+  });
+
+  it("leaves a search of nothing but space out", () => {
+    expect(writeView({ chips: [], q: "  ", sort: defaultSort })).toBe("");
+  });
+
   it("writes a sort other than the default after the chips", () => {
     expect(writeView({ chips: [exactly(9)], sort: { key: "rating", descending: true } })).toBe(
       "rating=9&sort=-rating",
@@ -310,6 +324,8 @@ describe("writeView", () => {
     "~reviewed=..2026-03-31&sort=released",
     "ownedPhysically=yes&inBacklog=no&sort=-ownedPhysically",
     "~inBacklog=yes&sort=inBacklog",
+    "q=nas%20illmatic",
+    "rating=9&q=50%25%20off%2C%20!&sort=-rating",
   ])(
     "round-trips %s",
     (query) => {
@@ -326,6 +342,14 @@ describe("apiQuery", () => {
   it("carries the sort, and drops one it couldn't parse", () => {
     expect(apiQuery(readView("sort=-rating"))).toBe("sort=-rating");
     expect(apiQuery(readView("rating=9&sort=genre"))).toBe("rating=9");
+  });
+
+  it("sends the search with the chips that are on", () => {
+    expect(apiQuery(readView("~artist=Nas&rating=9&q=friend&sort=-rating"))).toBe("rating=9&q=friend&sort=-rating");
+  });
+
+  it("drops a search of nothing but space", () => {
+    expect(apiQuery(readView("q=%20%20"))).toBe("");
   });
 
   it("leaves out chips switched off", () => {
