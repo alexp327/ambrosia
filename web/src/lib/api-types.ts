@@ -169,6 +169,11 @@ export interface components {
             /** Format: date */
             dateReviewed: string;
         };
+        CandidateBacklogEntry: {
+            recommender: string;
+            /** Format: date */
+            dateRecommended: null | string;
+        };
         CreateReview: {
             project: components["schemas"]["PickedCandidate"];
             /** Format: int32 */
@@ -209,6 +214,7 @@ export interface components {
             coverArtUrl: null | string;
             /** Format: uuid */
             existingReviewId: null | string;
+            backlogEntry: null | components["schemas"]["CandidateBacklogEntry"];
         };
         ProjectResponse: {
             /** Format: uuid */
