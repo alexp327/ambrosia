@@ -214,7 +214,6 @@ internal static class ReviewList
         defaultSort: "-reviewed",
         tiebreak: (r => r.DateReviewed, true),
         id: r => r.Id,
-        paged: true,
         sortNote: "Yes is higher than no.");
 }
 

@@ -186,6 +186,11 @@ export interface components {
             ownedPhysically: boolean;
             dateRecommended?: null | string;
         };
+        ListPageOfBacklogEntryResponse: {
+            items: components["schemas"]["BacklogEntryResponse"][];
+            /** Format: int32 */
+            total: number;
+        };
         ListPageOfReviewResponse: {
             items: components["schemas"]["ReviewResponse"][];
             /** Format: int32 */
@@ -461,7 +466,7 @@ export interface operations {
     };
     ListBacklog: {
         parameters: {
-            query?: {
+            query: {
                 /** @description Exact credited artists, comma-separated; a leading ! means "is not". \ escapes a comma, ! or \ in a name. */
                 artist?: string;
                 /** @description Part of the title, ignoring case; a leading ! means "is not". \ escapes a comma, ! or \ in it. */
@@ -484,6 +489,10 @@ export interface operations {
                 q?: string;
                 /** @description One key, priority, artist, title, type, released, genre, recommender or recommended, ascending; a leading - means descending. Yes is higher than no. Defaults to -priority. */
                 sort?: string;
+                /** @description The page to read, from 1 to 4294967. Required. A page past the end has no items, and the real total. */
+                page: number;
+                /** @description How many rows a page holds: 25, 100 or 500. Required. */
+                size: 25 | 100 | 500;
             };
             header?: never;
             path?: never;
@@ -497,7 +506,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BacklogEntryResponse"][];
+                    "application/json": components["schemas"]["ListPageOfBacklogEntryResponse"];
                 };
             };
         };

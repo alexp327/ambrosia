@@ -23,10 +23,10 @@ public static class BacklogEndpoints
                     new ListBacklog(ListParameters.From(http.Query)),
                     cancellationToken);
 
-                return result.ToHttp(entries => Results.Ok(entries));
+                return result.ToHttp(page => Results.Ok(page));
             })
             .WithName("ListBacklog")
-            .Produces<IReadOnlyList<BacklogEntryResponse>>()
+            .Produces<ListPage<BacklogEntryResponse>>()
             .WithListParameters(BacklogList.Vocabulary);
 
         app.MapGet("/api/backlog/picker-values", async (

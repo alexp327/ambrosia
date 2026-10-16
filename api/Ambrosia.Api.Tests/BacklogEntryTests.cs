@@ -69,7 +69,7 @@ public sealed class BacklogEntryTests(PostgresFixture postgres) : IDisposable
         await AddAsync(client, reviewedCandidate);
         await AddAsync(client, Fresh);
 
-        var entries = (await client.GetFromJsonAsync<JsonElement[]>("/api/backlog"))!;
+        var entries = await client.ListBacklogAsync();
 
         Assert.Equal(9, entries[0].GetProperty("review").GetProperty("rating").GetInt32());
         Assert.Equal(JsonValueKind.Null, entries[1].GetProperty("review").ValueKind);
@@ -116,7 +116,7 @@ public sealed class BacklogEntryTests(PostgresFixture postgres) : IDisposable
 
         Assert.Equal(HttpStatusCode.NotFound, (await mine.GetAsync($"/api/backlog/{projectId}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await mine.DeleteAsync($"/api/backlog/{projectId}")).StatusCode);
-        Assert.Single((await theirs.GetFromJsonAsync<JsonElement[]>("/api/backlog"))!);
+        Assert.Single(await theirs.ListBacklogAsync());
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public sealed class BacklogEntryTests(PostgresFixture postgres) : IDisposable
         var projectId = body.GetProperty("project").GetProperty("id").GetGuid();
         var entry = await client.GetFromJsonAsync<JsonElement>($"/api/backlog/{projectId}");
         Assert.True(entry.GetProperty("priority").GetBoolean());
-        Assert.True(Assert.Single((await client.GetFromJsonAsync<JsonElement[]>("/api/backlog"))!)
+        Assert.True(Assert.Single(await client.ListBacklogAsync())
             .GetProperty("priority").GetBoolean());
     }
 
@@ -284,7 +284,7 @@ public sealed class BacklogEntryTests(PostgresFixture postgres) : IDisposable
             .GetProperty("dateRecommended").GetString());
         Assert.Equal(
             "2026-03-01",
-            Assert.Single((await client.GetFromJsonAsync<JsonElement[]>("/api/backlog"))!)
+            Assert.Single(await client.ListBacklogAsync())
             .GetProperty("dateRecommended").GetString());
     }
 
@@ -317,7 +317,7 @@ public sealed class BacklogEntryTests(PostgresFixture postgres) : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, added.StatusCode);
         var problem = await added.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(problem.GetProperty("errors").TryGetProperty("dateRecommended", out _));
-        Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>("/api/backlog"))!);
+        Assert.Empty(await client.ListBacklogAsync());
     }
 
     [Fact]
@@ -422,7 +422,7 @@ public sealed class BacklogEntryTests(PostgresFixture postgres) : IDisposable
         var removed = await client.DeleteAsync($"/api/backlog/{projectId}");
 
         Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
-        Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>("/api/backlog"))!);
+        Assert.Empty(await client.ListBacklogAsync());
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/backlog/{projectId}")).StatusCode);
         var review = await client.GetFromJsonAsync<JsonElement>($"/api/reviews/{reviewId}");
         Assert.Equal(projectId, review.GetProperty("project").GetProperty("id").GetGuid());
@@ -458,7 +458,7 @@ public sealed class BacklogEntryTests(PostgresFixture postgres) : IDisposable
 
         Assert.Equal(HttpStatusCode.Created, again.StatusCode);
         Assert.Equal(projectId, await ProjectIdOf(again));
-        var entry = Assert.Single((await client.GetFromJsonAsync<JsonElement[]>("/api/backlog"))!);
+        var entry = Assert.Single(await client.ListBacklogAsync());
         Assert.Equal("Someone else", entry.GetProperty("recommender").GetString());
     }
 

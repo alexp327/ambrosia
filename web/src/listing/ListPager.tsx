@@ -15,7 +15,7 @@ import { rememberSize } from "./rememberedSize";
 import { changeView, writeView, type ListView, type Vocabulary } from "./view";
 
 /**
- * Below a paged list (ADR-0015): which rows are on screen ("101–200 of 342"),
+ * Below a list (ADR-0015): which rows are on screen ("101–200 of 342"),
  * the page size, and numbered pages with Previous and Next. The pages hide when
  * everything fits on one; the size stays, so it can still be changed.
  *

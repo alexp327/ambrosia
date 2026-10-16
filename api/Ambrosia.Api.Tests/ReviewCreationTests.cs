@@ -133,7 +133,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         var review = await created.Content.ReadFromJsonAsync<JsonElement>();
         Assert.False(review.TryGetProperty("needsReduxReview", out _));
         Assert.False(review.GetProperty("inBacklog").GetBoolean());
-        Assert.Equal("[]", await client.GetStringAsync("/api/backlog"));
+        Assert.Empty(await client.ListBacklogAsync());
     }
 
     /// <summary>

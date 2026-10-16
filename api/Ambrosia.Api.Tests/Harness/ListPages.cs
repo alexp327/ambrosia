@@ -20,4 +20,13 @@ public static class ListPages
 
         return [.. page.GetProperty("items").EnumerateArray()];
     }
+
+    /// <summary>The Backlog's entries on the first page, narrowed and sorted as <paramref name="query"/> says.</summary>
+    public static async Task<JsonElement[]> ListBacklogAsync(this HttpClient client, string query = "")
+    {
+        var page = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/backlog?{Whole}{(query.Length == 0 ? string.Empty : $"&{query}")}");
+
+        return [.. page.GetProperty("items").EnumerateArray()];
+    }
 }

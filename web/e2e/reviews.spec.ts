@@ -753,7 +753,7 @@ test("the Backlog narrows by a chip and a search, sorts, and keeps it all in the
 
   await searchBox.fill(searched);
   await expect(page).toHaveURL(new RegExp(`\\?reviewed=yes&q=${encodeURIComponent(searched)}$`));
-  await expect(page.getByText(/^\d+ of \d+ in the Backlog$/)).toBeVisible();
+  await expect(page.getByText(/^\d+ in the Backlog$/)).toBeVisible();
   await expect(row).toBeVisible();
 
   await pickSort(page, "Title", "Z to A");
@@ -1056,4 +1056,77 @@ test("the Reviews list pages through every match, and keeps the page size it was
   await expect(rows(page)).toHaveCount(25);
 
   for (const id of ids) expect((await page.request.delete(`/api/reviews/${id}`)).ok()).toBe(true);
+});
+
+test("the Backlog pages through every match, and keeps a page size of its own", async ({ page }) => {
+  // Thirty entries only this search finds, by a Recommender nobody else has,
+  // so the Backlog spans two pages at 25 whatever else the database holds.
+  // Written through the API the browser uses, and taken out again at the end,
+  // or at the start of the next run if this one failed partway.
+  const recommender = "The backlog paging friend";
+  const leftOver = await page.request.get(`/api/backlog?q=${encodeURIComponent(recommender)}&page=1&size=500`);
+  for (const { project } of ((await leftOver.json()) as { items: { project: { id: string } }[] }).items) {
+    expect((await page.request.delete(`/api/backlog/${project.id}`)).ok()).toBe(true);
+  }
+  const projectIds: string[] = [];
+  for (let i = 1; i <= 30; i++) {
+    const response = await page.request.post("/api/backlog", {
+      data: {
+        project: {
+          musicBrainzId: crypto.randomUUID(),
+          artist: "The Backlog Pagers",
+          title: `Waiting ${String(i).padStart(2, "0")}`,
+          primaryType: "Album",
+          secondaryTypes: [],
+          firstReleaseDate: "2020",
+          genres: [],
+        },
+        recommender,
+      },
+    });
+    expect(response.ok()).toBe(true);
+    projectIds.push(((await response.json()) as { project: { id: string } }).project.id);
+  }
+  const search = `q=${encodeURIComponent(recommender)}`;
+  const entries = page.getByRole("row").filter({ hasText: "The Backlog Pagers" });
+  const range = (text: string) => page.getByText(text, { exact: true });
+  const pager = page.getByRole("navigation", { name: "pagination" });
+  const sizePicker = page.getByRole("combobox", { name: "Rows per page" });
+
+  // At the default 100 everything fits, so there are no pages to pick.
+  await page.goto(`/backlog?${search}`);
+  await expect(page.getByText(/^30 in the Backlog$/)).toBeVisible();
+  await expect(entries).toHaveCount(30);
+  await expect(range("1–30 of 30")).toBeVisible();
+  await expect(pager).toBeHidden();
+
+  await sizePicker.click();
+  await page.getByRole("option", { name: "25 per page" }).click();
+  await expect(page).toHaveURL(new RegExp(`/backlog\\?${search}&size=25$`));
+  await expect(entries).toHaveCount(25);
+  await expect(range("1–25 of 30")).toBeVisible();
+
+  await pager.getByRole("link", { name: "Page 2" }).click();
+  await expect(page).toHaveURL(new RegExp(`/backlog\\?${search}&page=2&size=25$`));
+  await expect(entries).toHaveCount(5);
+  await expect(range("26–30 of 30")).toBeVisible();
+  await expect(page.getByText(/^30 in the Backlog$/)).toBeVisible();
+
+  await pager.getByRole("link", { name: "Go to previous page" }).click();
+  await expect(page).toHaveURL(new RegExp(`/backlog\\?${search}&size=25$`));
+  await expect(entries).toHaveCount(25);
+
+  // A bookmark past the end shows the last page.
+  await page.goto(`/backlog?${search}&page=9&size=25`);
+  await expect(page).toHaveURL(new RegExp(`/backlog\\?${search}&page=2&size=25$`));
+  await expect(entries).toHaveCount(5);
+
+  // Remembered without the URL saying so, and by the Backlog alone.
+  await page.goto(`/backlog?${search}`);
+  await expect(entries).toHaveCount(25);
+  await expect(range("1–25 of 30")).toBeVisible();
+  await page.goto("/");
+  await expect(sizePicker).toHaveText("100 per page");
+
+  for (const id of projectIds) expect((await page.request.delete(`/api/backlog/${id}`)).ok()).toBe(true);
 });

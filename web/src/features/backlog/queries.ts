@@ -49,12 +49,11 @@ export function usePickFromBacklog() {
 }
 
 /**
- * With no query, the whole Backlog: what the Backlog page's total counts.
- * With one, the Backlog page's view of it; changing the query keeps the last
- * list on screen while the next one loads, so narrowing it doesn't flash a
- * loading state.
+ * One page of the Backlog, which the query always names (ADR-0015). Changing
+ * the query keeps the last page on screen while the next one loads, so
+ * narrowing or paging doesn't flash a loading state.
  */
-export function useBacklog(query = "") {
+export function useBacklog(query: string) {
   return useQuery({
     queryKey: backlogKeys.list(query),
     queryFn: ({ signal }) => fetchBacklog(query, signal),
