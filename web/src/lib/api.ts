@@ -24,6 +24,9 @@ export type PickedCandidate = components["schemas"]["PickedCandidate"];
 /** One Project in the Backlog, with when it went in and who recommended it. */
 export type BacklogEntry = components["schemas"]["BacklogEntryResponse"];
 
+/** One page of the Backlog, and how many entries match across every page. */
+export type BacklogPage = components["schemas"]["ListPageOfBacklogEntryResponse"];
+
 /** What the Backlog's Artist, Type, Genre and Recommender chips offer, across the whole Backlog. */
 export type BacklogPickerValues = components["schemas"]["BacklogPickerValuesResponse"];
 
@@ -84,9 +87,9 @@ export async function createReview(project: PickedCandidate, review: NewReview):
   });
 }
 
-/** The Backlog as the query narrows and orders it; with none, every entry, priority first then longest-waiting. */
-export async function fetchBacklog(query: string, signal?: AbortSignal): Promise<BacklogEntry[]> {
-  return await request<BacklogEntry[]>(query === "" ? "/api/backlog" : `/api/backlog?${query}`, { signal });
+/** One page of the Backlog, as the query narrows, orders and pages it (ADR-0015). */
+export async function fetchBacklog(query: string, signal?: AbortSignal): Promise<BacklogPage> {
+  return await request<BacklogPage>(`/api/backlog?${query}`, { signal });
 }
 
 /**

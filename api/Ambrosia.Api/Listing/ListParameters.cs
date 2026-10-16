@@ -32,29 +32,26 @@ public static class ListParameters
 
             operation.Parameters.Add(Parameter(ListVocabulary<T>.SortParameter, vocabulary.SortDescription));
 
-            if (vocabulary.Paged)
+            operation.Parameters.Add(new OpenApiParameter
             {
-                operation.Parameters.Add(new OpenApiParameter
+                Name = ListVocabulary<T>.PageParameter,
+                In = ParameterLocation.Query,
+                Description = ListVocabulary<T>.PageDescription,
+                Required = true,
+                Schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Minimum = "1" },
+            });
+            operation.Parameters.Add(new OpenApiParameter
+            {
+                Name = ListVocabulary<T>.SizeParameter,
+                In = ParameterLocation.Query,
+                Description = ListVocabulary<T>.SizeDescription,
+                Required = true,
+                Schema = new OpenApiSchema
                 {
-                    Name = ListVocabulary<T>.PageParameter,
-                    In = ParameterLocation.Query,
-                    Description = ListVocabulary<T>.PageDescription,
-                    Required = true,
-                    Schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Minimum = "1" },
-                });
-                operation.Parameters.Add(new OpenApiParameter
-                {
-                    Name = ListVocabulary<T>.SizeParameter,
-                    In = ParameterLocation.Query,
-                    Description = ListVocabulary<T>.SizeDescription,
-                    Required = true,
-                    Schema = new OpenApiSchema
-                    {
-                        Type = JsonSchemaType.Integer,
-                        Enum = [.. ListVocabulary<T>.PageSizes.Select(size => (JsonNode)size)],
-                    },
-                });
-            }
+                    Type = JsonSchemaType.Integer,
+                    Enum = [.. ListVocabulary<T>.PageSizes.Select(size => (JsonNode)size)],
+                },
+            });
 
             return Task.CompletedTask;
         });

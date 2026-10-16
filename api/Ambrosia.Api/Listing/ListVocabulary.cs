@@ -32,10 +32,10 @@ public sealed record ListSort<T>(string Key, Expression<Func<T, object?>> By)
 
 /// <summary>
 /// Everything a list's query string may say: which filters, which sort keys,
-/// the sort when none is given, what breaks a tie, and whether it is paged. A
-/// list declares one of these and nothing else; reading, refusing and applying
-/// the parameters are the same for every list, so the browser's URL and the
-/// API request share one vocabulary (ADR-0011) however many lists there are.
+/// the sort when none is given and what breaks a tie. A list declares one of
+/// these and nothing else; reading, refusing, applying and paging the
+/// parameters are the same for every list, so the browser's URL and the API
+/// request share one vocabulary (ADR-0011) however many lists there are.
 ///
 /// Every parameter is given at most once. Nothing passes silently: an unknown
 /// parameter, a repeated one or a value that does not parse is an error naming
@@ -43,9 +43,9 @@ public sealed record ListSort<T>(string Key, Expression<Func<T, object?>> By)
 /// quietly show the wrong list.
 ///
 /// On the wire a sort is one key, ascending, or descending with a leading
-/// <c>-</c>. A paged list requires <c>page</c>, from 1, and <c>size</c>, one of
+/// <c>-</c>. Every list requires <c>page</c>, from 1, and <c>size</c>, one of
 /// <see cref="PageSizes"/>, on every request (ADR-0015): there is no form of
-/// it that reads the whole list. Every sort ends with the row's id, so the
+/// one that reads the whole list. Every sort ends with the row's id, so the
 /// order is total and no row repeats or goes missing between pages.
 /// </summary>
 public sealed class ListVocabulary<T>
@@ -88,10 +88,6 @@ public sealed class ListVocabulary<T>
     /// is unique, so without it the database may read tied rows in a different
     /// order for each page, and a row would repeat or go missing.
     /// </param>
-    /// <param name="paged">
-    /// Whether the list requires <c>page</c> and <c>size</c>. Every list will,
-    /// once the Backlog adopts paging (ADR-0015).
-    /// </param>
     /// <param name="sortNote">Anything the sort's description must add, such as how yes and no compare.</param>
     public ListVocabulary(
         IReadOnlyList<ListFilter<T>> filters,
@@ -99,12 +95,10 @@ public sealed class ListVocabulary<T>
         string defaultSort,
         (Expression<Func<T, object?>> By, bool Descending) tiebreak,
         Expression<Func<T, object?>> id,
-        bool paged,
         string? sortNote = null)
     {
         Filters = filters;
         Sorts = sorts;
-        Paged = paged;
         _filters = filters.ToDictionary(filter => filter.Name);
         _sorts = sorts.ToDictionary(sort => sort.Key);
         _defaultSort = ParseSort(defaultSort)
@@ -122,8 +116,6 @@ public sealed class ListVocabulary<T>
 
     public string SortDescription { get; }
 
-    public bool Paged { get; }
-
     /// <summary>Every parameter that is wrong, each keyed by its own name.</summary>
     public void Validate(IReadOnlyDictionary<string, string[]> parameters, Action<string, string> fail) =>
         Validate(parameters, fail, sortable: true);
@@ -140,9 +132,7 @@ public sealed class ListVocabulary<T>
     private void Validate(IReadOnlyDictionary<string, string[]> parameters, Action<string, string> fail, bool sortable)
     {
         // A use of the list that takes only its filters takes no page either.
-        var paged = sortable && Paged;
-
-        if (paged)
+        if (sortable)
         {
             foreach (var required in (string[])[PageParameter, SizeParameter])
             {
@@ -155,7 +145,7 @@ public sealed class ListVocabulary<T>
 
         foreach (var (name, values) in parameters)
         {
-            if (paged && name is PageParameter or SizeParameter)
+            if (sortable && name is PageParameter or SizeParameter)
             {
                 if (values.Length != 1)
                 {
@@ -196,8 +186,8 @@ public sealed class ListVocabulary<T>
     }
 
     /// <summary>
-    /// The parameters as one change to a query: narrowed, sorted and, for a
-    /// paged list, cut to the page. Only for parameters <see cref="Validate"/>
+    /// The parameters as one change to a query: narrowed, sorted and cut to
+    /// the page. Only for parameters <see cref="Validate"/>
     /// has passed: anything else is a bug, not a caller's mistake.
     ///
     /// Counting a query ignores its page, so one specification gives both the
@@ -212,8 +202,8 @@ public sealed class ListVocabulary<T>
         var (sort, descending) = parameters.TryGetValue(SortParameter, out var sorts)
             ? ParseSort(sorts[0])!.Value
             : _defaultSort;
-        var size = Paged ? ParseSize(parameters[SizeParameter][0])!.Value : 0;
-        var skip = Paged ? (ParsePage(parameters[PageParameter][0])!.Value - 1) * size : 0;
+        var size = ParseSize(parameters[SizeParameter][0])!.Value;
+        var skip = (ParsePage(parameters[PageParameter][0])!.Value - 1) * size;
 
         return query =>
         {
@@ -229,10 +219,7 @@ public sealed class ListVocabulary<T>
                 ordered = thenDescending ? ordered.ThenByDescending(by) : ordered.ThenBy(by);
             }
 
-            if (Paged)
-            {
-                query.Skip(skip).Take(size);
-            }
+            query.Skip(skip).Take(size);
         };
     }
 

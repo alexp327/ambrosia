@@ -7,7 +7,7 @@ using Ambrosia.Api.Tests.Harness;
 namespace Ambrosia.Api.Tests;
 
 /// <summary>
-/// Narrowing, ordering and searching the Backlog, through the same query
+/// Narrowing, ordering, searching and paging the Backlog, through the same query
 /// string the browser's URL writes (ADR-0011). The Backlog is put in place the
 /// way a reviewer puts it there, a day apart, with two of its Projects
 /// reviewed. ADR-0005.
@@ -65,6 +65,89 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
             // A uuid orders as its text does, which a Guid does not.
             Assert.Equal(ids.Order(StringComparer.Ordinal), ids);
         }
+    }
+
+    // Thirty entries added in one instant, so only the final tiebreak orders
+    // them: a page boundary that fell inside a tie could repeat or skip a row.
+    [Fact]
+    public async Task Page_through_the_backlog_showing_every_entry_exactly_once()
+    {
+        using var client = await ManyAsync(30);
+
+        var first = await PageOf(client, "page=1&size=25");
+        var second = await PageOf(client, "page=2&size=25");
+        var whole = await PageOf(client, "page=1&size=100");
+
+        Assert.Equal(25, first.Items.Length);
+        Assert.Equal(5, second.Items.Length);
+        Assert.Equal(30, first.Total);
+        Assert.Equal(30, second.Total);
+        Assert.Equal(TitlesOf(whole.Items), TitlesOf(first.Items).Concat(TitlesOf(second.Items)));
+        Assert.Equal(30, TitlesOf(whole.Items).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Count_every_match_of_the_filters_whatever_page_is_asked_for()
+    {
+        using var client = await ManyAsync(30);
+
+        // Every third is Mom's, so bob's are 20 of the 30.
+        var page = await PageOf(client, "page=1&size=25&recommender=bob");
+
+        Assert.Equal(20, page.Total);
+        Assert.Equal(20, page.Items.Length);
+    }
+
+    [Fact]
+    public async Task Return_no_entries_but_the_real_total_for_a_page_past_the_end()
+    {
+        using var client = await BacklogAsync();
+
+        var page = await PageOf(client, "page=2&size=25");
+
+        Assert.Empty(page.Items);
+        Assert.Equal(4, page.Total);
+    }
+
+    /// <summary>Added last, the priority entries still lead the first page.</summary>
+    [Fact]
+    public async Task Priority_entries_lead_the_first_page_in_the_default_order()
+    {
+        using var client = await ManyAsync(30, priorities: 2);
+
+        var page = await PageOf(client, "page=1&size=25");
+
+        Assert.Equal(32, page.Total);
+        Assert.Equal(25, page.Items.Length);
+        Assert.Equal(["Priority 0", "Priority 1"], TitlesOf(page.Items)[..2].Order());
+        Assert.All(TitlesOf(page.Items)[2..], title => Assert.StartsWith("Tape", title));
+    }
+
+    [Theory]
+    [InlineData("size=100", "page")]
+    [InlineData("page=1", "size")]
+    [InlineData("", "page")]
+    [InlineData("", "size")]
+    [InlineData("page=&size=100", "page")]
+    [InlineData("page=one&size=100", "page")]
+    [InlineData("page=0&size=100", "page")]
+    [InlineData("page=-1&size=100", "page")]
+    [InlineData("page=1.5&size=100", "page")]
+    [InlineData("page=99999999&size=100", "page")]
+    [InlineData("page=1&page=2&size=100", "page")]
+    [InlineData("page=1&size=50", "size")]
+    [InlineData("page=1&size=0", "size")]
+    [InlineData("page=1&size=all", "size")]
+    [InlineData("page=1&size=25&size=100", "size")]
+    public async Task Refuse_a_missing_or_invalid_page_or_size(string query, string parameter)
+    {
+        using var client = await BacklogAsync();
+
+        var response = await client.GetAsync($"/api/backlog?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(problem.GetProperty("errors").TryGetProperty(parameter, out _));
     }
 
     [Theory]
@@ -209,22 +292,60 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
         return client;
     }
 
-    private static async Task<string[]> TitlesAsync(HttpClient client, string query)
-    {
-        var response = await client.GetAsync(query == "" ? "/api/backlog" : $"/api/backlog?{query}");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var entries = await response.Content.ReadFromJsonAsync<JsonElement[]>();
+    private static async Task<string[]> TitlesAsync(HttpClient client, string query) =>
+        TitlesOf(await client.ListBacklogAsync(query));
 
-        return [.. entries!.Select(entry => entry.GetProperty("project").GetProperty("title").GetString()!)];
+    private static async Task<string[]> IdsAsync(HttpClient client, string query) =>
+        [.. (await client.ListBacklogAsync(query)).Select(entry => entry.GetProperty("id").GetString()!)];
+
+    private static string[] TitlesOf(JsonElement[] entries) =>
+        [.. entries.Select(entry => entry.GetProperty("project").GetProperty("title").GetString()!)];
+
+    private static async Task<(JsonElement[] Items, int Total)> PageOf(HttpClient client, string query)
+    {
+        var page = await client.GetFromJsonAsync<JsonElement>($"/api/backlog?{query}");
+
+        return ([.. page.GetProperty("items").EnumerateArray()], page.GetProperty("total").GetInt32());
     }
 
-    private static async Task<string[]> IdsAsync(HttpClient client, string query)
+    /// <summary>
+    /// <paramref name="count"/> entries added in one instant, every third by
+    /// Mom, so only the final tiebreak orders them.
+    /// </summary>
+    private async Task<HttpClient> ManyAsync(int count, int priorities = 0)
     {
-        var entries = await client.GetFromJsonAsync<JsonElement[]>(
-            query == "" ? "/api/backlog" : $"/api/backlog?{query}");
+        _connectionString = await postgres.CreateMigratedDatabaseAsync();
+        var client = Client(
+            _connectionString,
+            AmbrosiaApiFactory.DefaultUserId,
+            new FixedClock(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero)));
 
-        return [.. entries!.Select(entry => entry.GetProperty("id").GetString()!)];
+        for (var i = 0; i < count; i++)
+        {
+            (await client.PostAsJsonAsync(
+                    "/api/backlog",
+                    NewBacklogEntry.Of(Candidate($"Tape {i:00}"), i % 3 == 0 ? "Mom" : "bob")))
+                .EnsureSuccessStatusCode();
+        }
+
+        for (var i = 0; i < priorities; i++)
+        {
+            (await client.PostAsJsonAsync(
+                    "/api/backlog", NewBacklogEntry.Of(Candidate($"Priority {i}"), priority: true)))
+                .EnsureSuccessStatusCode();
+        }
+
+        return client;
     }
+
+    private static ProjectCandidate Candidate(string title) => new()
+    {
+        MusicBrainzId = Guid.NewGuid(),
+        Artist = "Various",
+        Title = title,
+        PrimaryType = "Album",
+        Genres = [],
+    };
 
     private HttpClient Client(string connectionString, string userId, TimeProvider? time = null)
     {

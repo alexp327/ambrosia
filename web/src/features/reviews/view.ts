@@ -106,7 +106,7 @@ export const reviewList: list.Vocabulary<SortKey, Review> = {
   ],
   defaultSort: { key: "reviewed", descending: true },
   searchable: true,
-  paged: { rememberedSize: "ambrosia.reviews.pageSize" },
+  rememberedSize: "ambrosia.reviews.pageSize",
 };
 
 export const defaultSort = reviewList.defaultSort;

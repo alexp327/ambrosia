@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { BacklogEntry } from "../../lib/api";
 import { sortLabel } from "../../listing/view";
+import { reviewList } from "../reviews/view";
 import {
   apiQuery,
   backlogList,
+  changeView,
   chipLabel,
   defaultSort,
+  pageSize,
   readView,
   rowDetail,
   sortBy,
@@ -116,7 +119,55 @@ describe("apiQuery", () => {
   it("sends the search and the chips that are on", () => {
     const view = readView("~artist=Nas&reviewed=no&q=mom&sort=-recommended");
 
-    expect(apiQuery(view)).toBe("reviewed=no&q=mom&sort=-recommended");
+    expect(apiQuery(view)).toBe("reviewed=no&q=mom&sort=-recommended&page=1&size=100");
+  });
+});
+
+describe("paging", () => {
+  it("reads the page and size from the URL", () => {
+    expect(readView("page=3&size=25")).toEqual({ chips: [], sort: defaultSort, page: 3, size: 25 });
+  });
+
+  it("drops a page or size it couldn't parse, as it does a stale chip", () => {
+    for (const query of ["page=0", "page=-1", "page=x", "page=1.5", "page=", "page=99999999", "size=50", "size=all"]) {
+      expect(readView(query)).toEqual({ chips: [], sort: defaultSort });
+    }
+  });
+
+  it("leaves page 1 and size 100 out of the URL", () => {
+    expect(writeView({ chips: [], sort: defaultSort, page: 1, size: 100 })).toBe("");
+  });
+
+  it("writes any other page and size, and reads them back", () => {
+    const view: ListView = { chips: [], sort: sortBy("title"), q: "nas", page: 3, size: 25 };
+    expect(writeView(view)).toBe("q=nas&sort=title&page=3&size=25");
+    expect(readView(writeView(view))).toEqual(view);
+  });
+
+  it("always sends a page and size to the API, whatever the URL leaves out", () => {
+    expect(apiQuery(readView(""))).toBe("page=1&size=100");
+    expect(apiQuery(readView("priority=yes&page=2&size=500"))).toBe("priority=yes&page=2&size=500");
+    expect(apiQuery({ ...readView("page=4"), size: 25 })).toBe("page=4&size=25");
+  });
+
+  it("goes back to page 1 when the filters, search, sort or size change", () => {
+    const onPage3 = readView("page=3&size=25");
+    expect(changeView(onPage3, { chips: readView("priority=yes").chips })).toEqual({
+      ...readView("priority=yes&size=25"),
+    });
+    expect(changeView(onPage3, { q: "nas" }).page).toBeUndefined();
+    expect(changeView(onPage3, { sort: sortBy("title") }).page).toBeUndefined();
+    expect(changeView(onPage3, { size: 500 })).toEqual({ chips: [], sort: defaultSort, size: 500 });
+  });
+
+  it("takes the size from the URL, then the remembered size, then 100", () => {
+    expect(pageSize(readView("size=25"), "500")).toBe(25);
+    expect(pageSize(readView(""), "500")).toBe(500);
+    expect(pageSize(readView(""), null)).toBe(100);
+  });
+
+  it("remembers its size apart from the Reviews list's", () => {
+    expect(backlogList.rememberedSize).not.toBe(reviewList.rememberedSize);
   });
 });
 

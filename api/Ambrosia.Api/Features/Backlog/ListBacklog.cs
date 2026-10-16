@@ -9,16 +9,16 @@ namespace Ambrosia.Api.Features.Backlog;
 
 /// <summary>
 /// The configured user's Backlog, narrowed, searched and ordered by whatever
-/// the query string asks for, in the database (ADR-0011). Unpaged: one
-/// person's Backlog is a screenful or two, not a dataset. With no parameters
-/// it is every entry, priority first and the longest-waiting first within
-/// each, which is what the Backlog page's total counts.
+/// the query string asks for, in the database (ADR-0011), one page at a time:
+/// a page and a size are required, and the response counts every match beside
+/// the page's entries (ADR-0015). With only those it is every entry, priority
+/// first and the longest-waiting first within each.
 ///
 /// The parameters arrive raw, exactly as the query string had them, and mean
 /// whatever <see cref="BacklogList.Vocabulary"/> says they mean.
 /// </summary>
 public sealed record ListBacklog(IReadOnlyDictionary<string, string[]> Parameters)
-    : IQuery<IReadOnlyList<BacklogEntryResponse>>;
+    : IQuery<ListPage<BacklogEntryResponse>>;
 
 /// <summary>
 /// Everything the Backlog's query string may say, in one place: the browser's
@@ -128,9 +128,6 @@ internal static class BacklogList
         defaultSort: "-priority",
         tiebreak: (e => e.DateAdded, false),
         id: e => e.Id,
-
-        // Until #152 pages it too (ADR-0015).
-        paged: false,
         sortNote: "Yes is higher than no.");
 }
 
@@ -175,24 +172,26 @@ internal sealed class ReviewsOfBacklog : Specification<Review>
 public sealed class ListBacklogHandler(
     IBacklogRepository backlog,
     IReviewRepository reviews,
-    AmbrosiaOptions options) : IHandler<ListBacklog, IReadOnlyList<BacklogEntryResponse>>
+    AmbrosiaOptions options) : IHandler<ListBacklog, ListPage<BacklogEntryResponse>>
 {
-    public async Task<Result<IReadOnlyList<BacklogEntryResponse>>> HandleAsync(
+    public async Task<Result<ListPage<BacklogEntryResponse>>> HandleAsync(
         ListBacklog request,
         CancellationToken cancellationToken)
     {
         // The validator has already refused anything that does not parse.
-        var entries = await backlog.ListAsync(
-            new BacklogToList(options.UserId, BacklogList.Vocabulary.Read(request.Parameters)),
-            cancellationToken);
+        var toList = new BacklogToList(options.UserId, BacklogList.Vocabulary.Read(request.Parameters));
+
+        // The count ignores the page, so it is every match.
+        var total = await backlog.CountAsync(toList, cancellationToken);
+        var entries = await backlog.ListAsync(toList, cancellationToken);
 
         var reviewed = (await reviews.ListAsync(
                 new ReviewsOfBacklog([.. entries.Select(e => e.ProjectId)], options.UserId),
                 cancellationToken))
             .ToDictionary(review => review.ProjectId);
 
-        return entries
-            .Select(entry => BacklogEntryResponse.From(entry, reviewed.GetValueOrDefault(entry.ProjectId)))
-            .ToArray();
+        return new ListPage<BacklogEntryResponse>(
+            [.. entries.Select(entry => BacklogEntryResponse.From(entry, reviewed.GetValueOrDefault(entry.ProjectId)))],
+            total);
     }
 }

@@ -3,8 +3,8 @@
 ## Status
 
 Accepted, in [#146](https://github.com/alexp327/ambrosia/issues/146). Applied
-to the Reviews list in [#151](https://github.com/alexp327/ambrosia/issues/151);
-the Backlog adopts it in [#152](https://github.com/alexp327/ambrosia/issues/152).
+to the Reviews list in [#151](https://github.com/alexp327/ambrosia/issues/151)
+and to the Backlog in [#152](https://github.com/alexp327/ambrosia/issues/152).
 Reverses ADR-0011's "no paging", and the Backlog's "unpaged" rationale.
 
 ## Context
@@ -51,7 +51,8 @@ with the row's id, so the order is total and no row repeats or goes missing
 between pages. One specification gives both the page and the total, because
 counting ignores the page. The browser's URL view reads and writes `page` and
 `size`, and `ListPager` renders the pages, the size picker and the range label.
-A list opts in by declaring itself paged on both sides.
+Every list is paged; there is no flag to declare it. In the browser each list
+names only where it remembers its size.
 
 **One vocabulary** (ADR-0011). The URL and the API use the same names. The URL
 leaves out page 1 and size 100, but the API is always sent both. The size is the
@@ -79,5 +80,5 @@ considered further.
   unfiltered "x of y", since that would be a second request for every view.
 - Each list's order ends with its id. A sort that already ends with something
   unique pays for one more comparison.
-- Until the Backlog adopts paging, `ListVocabulary` takes a `paged` flag. Once
-  both lists are paged it can go.
+- Each list remembers its own page size, under its own localStorage key, so
+  the Reviews list and the Backlog can be read at different sizes.

@@ -90,6 +90,7 @@ export const backlogList: list.Vocabulary<SortKey, BacklogEntry> = {
   ],
   defaultSort: { key: "priority", descending: true },
   searchable: true,
+  rememberedSize: "ambrosia.backlog.pageSize",
 };
 
 export const defaultSort = backlogList.defaultSort;
@@ -99,6 +100,10 @@ export const readView = (query: string | URLSearchParams): ListView => list.read
 export const writeView = (view: ListView) => list.writeView(backlogList, view);
 
 export const apiQuery = (view: ListView) => list.apiQuery(backlogList, view);
+
+export const changeView = list.changeView<SortKey>;
+
+export const pageSize = list.pageSize;
 
 export const chipLabel = (chip: list.Chip) => list.chipLabel(backlogList, chip);
 

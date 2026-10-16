@@ -34,7 +34,7 @@ import { defaultPageSize, readPage, readPageSize, type PageSize } from "./paging
  * sort is one key, ascending, or descending with a leading `-`
  * (`sort=-rating`); the list's default is left out of the URL.
  *
- * A paged list adds `page`, from 1, and `size`, 25, 100 or 500. The URL leaves
+ * Every list adds `page`, from 1, and `size`, 25, 100 or 500. The URL leaves
  * out page 1 and size 100, but the API is always sent both (ADR-0015). A page
  * or size that doesn't parse is dropped, as a stale chip is.
  */
@@ -105,15 +105,15 @@ export type SortOption<K extends string, Row> = {
 /**
  * Everything one list's URL may say. `fields` are in the order "+ Filter"
  * offers them and `sorts` in the order the sort control does. `searchable`
- * where the list takes free text as `q`. `paged` where the API reads the list
- * a page at a time (ADR-0015), naming where the list remembers its page size.
+ * where the list takes free text as `q`. Every list is read a page at a time
+ * (ADR-0015); `rememberedSize` is where it keeps its own page size.
  */
 export type Vocabulary<K extends string = string, Row = never> = {
   fields: Readonly<Record<string, Field>>;
   sorts: readonly SortOption<K, Row>[];
   defaultSort: Sort<K>;
   searchable?: boolean;
-  paged?: { rememberedSize: string };
+  rememberedSize: string;
 };
 
 /**
@@ -193,8 +193,8 @@ export function readView<K extends string, Row>(
 
   const sort = params.get("sort");
   const q = vocabulary.searchable ? params.get(searchParameter) : null;
-  const page = vocabulary.paged ? readPage(params.get(pageParameter)) : undefined;
-  const size = vocabulary.paged ? readPageSize(params.get(sizeParameter)) : undefined;
+  const page = readPage(params.get(pageParameter));
+  const size = readPageSize(params.get(sizeParameter));
 
   return {
     chips,
@@ -242,23 +242,22 @@ export function writeView<K extends string, Row>(vocabulary: Vocabulary<K, Row>,
 
   return [
     ...writeNarrowingAndSort(vocabulary, view),
-    ...(vocabulary.paged && page !== undefined && page !== 1 ? [`${pageParameter}=${page}`] : []),
-    ...(vocabulary.paged && size !== undefined && size !== defaultPageSize ? [`${sizeParameter}=${size}`] : []),
+    ...(page !== undefined && page !== 1 ? [`${pageParameter}=${page}`] : []),
+    ...(size !== undefined && size !== defaultPageSize ? [`${sizeParameter}=${size}`] : []),
   ].join("&");
 }
 
 /**
  * What the list asks the API for: the URL's query without the chips switched
- * off, and, for a paged list, always a page and a size, which the URL may
+ * off, and always a page and a size, which the URL may
  * leave out. Read back from the URL, so already parsed; the size is the one
  * the list resolved (see {@link pageSize}) where the URL has none.
  */
 export function apiQuery<K extends string, Row>(vocabulary: Vocabulary<K, Row>, view: ListView<K>): string {
   return [
     ...writeNarrowingAndSort(vocabulary, { ...view, chips: activeChips(view) }),
-    ...(vocabulary.paged
-      ? [`${pageParameter}=${view.page ?? 1}`, `${sizeParameter}=${view.size ?? defaultPageSize}`]
-      : []),
+    `${pageParameter}=${view.page ?? 1}`,
+    `${sizeParameter}=${view.size ?? defaultPageSize}`,
   ].join("&");
 }
 

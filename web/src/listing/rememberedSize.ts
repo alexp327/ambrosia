@@ -6,19 +6,17 @@ import type { Vocabulary } from "./view";
  * each list keeps its own. Read as stored, so `pageSize` checks it; storage
  * that can't be used remembers nothing, and the URL still carries the size.
  */
-export function rememberedSize(list: Pick<Vocabulary, "paged">): string | null {
-  if (list.paged === undefined) return null;
+export function rememberedSize(list: Pick<Vocabulary, "rememberedSize">): string | null {
   try {
-    return localStorage.getItem(list.paged.rememberedSize);
+    return localStorage.getItem(list.rememberedSize);
   } catch {
     return null;
   }
 }
 
-export function rememberSize(list: Pick<Vocabulary, "paged">, size: PageSize) {
-  if (list.paged === undefined) return;
+export function rememberSize(list: Pick<Vocabulary, "rememberedSize">, size: PageSize) {
   try {
-    localStorage.setItem(list.paged.rememberedSize, String(size));
+    localStorage.setItem(list.rememberedSize, String(size));
   } catch {
     // Nothing to keep it in.
   }
