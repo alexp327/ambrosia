@@ -23,14 +23,9 @@ public static class ListParameters
     public static RouteHandlerBuilder WithListParameters<T>(this RouteHandlerBuilder route, ListVocabulary<T> vocabulary) =>
         route.AddOpenApiOperationTransformer((operation, _, _) =>
         {
-            operation.Parameters ??= [];
+            AddFilters(operation, vocabulary);
 
-            foreach (var filter in vocabulary.Filters)
-            {
-                operation.Parameters.Add(Parameter(filter.Name, filter.Description));
-            }
-
-            operation.Parameters.Add(Parameter(ListVocabulary<T>.SortParameter, vocabulary.SortDescription));
+            operation.Parameters!.Add(Parameter(ListVocabulary<T>.SortParameter, vocabulary.SortDescription));
 
             operation.Parameters.Add(new OpenApiParameter
             {
@@ -66,20 +61,25 @@ public static class ListParameters
         params (string Name, string Description)[] own) =>
         route.AddOpenApiOperationTransformer((operation, _, _) =>
         {
-            operation.Parameters ??= [];
-
-            foreach (var filter in vocabulary.Filters)
-            {
-                operation.Parameters.Add(Parameter(filter.Name, filter.Description));
-            }
+            AddFilters(operation, vocabulary);
 
             foreach (var (name, description) in own)
             {
-                operation.Parameters.Add(Parameter(name, description));
+                operation.Parameters!.Add(Parameter(name, description));
             }
 
             return Task.CompletedTask;
         });
+
+    private static void AddFilters<T>(OpenApiOperation operation, ListVocabulary<T> vocabulary)
+    {
+        operation.Parameters ??= [];
+
+        foreach (var filter in vocabulary.Filters)
+        {
+            operation.Parameters.Add(Parameter(filter.Name, filter.Description));
+        }
+    }
 
     private static OpenApiParameter Parameter(string name, string description) => new()
     {

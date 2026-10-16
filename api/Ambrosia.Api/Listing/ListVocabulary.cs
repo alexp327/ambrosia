@@ -116,61 +116,38 @@ public sealed class ListVocabulary<T>
 
     public string SortDescription { get; }
 
-    /// <summary>Every parameter that is wrong, each keyed by its own name.</summary>
-    public void Validate(IReadOnlyDictionary<string, string[]> parameters, Action<string, string> fail) =>
-        Validate(parameters, fail, sortable: true);
-
     /// <summary>
-    /// As <see cref="Validate(IReadOnlyDictionary{string, string[]}, Action{string, string})"/>,
-    /// for a use of the list that takes its filters and nothing else, such as a
-    /// pick at random, where an order would mean nothing: a sort is refused
-    /// like any parameter the list doesn't know.
+    /// Every parameter of a request for a page of the list that is wrong, each
+    /// keyed by its own name: the filters, the sort, and the page and size it
+    /// must name.
     /// </summary>
-    public void ValidateFilters(IReadOnlyDictionary<string, string[]> parameters, Action<string, string> fail) =>
-        Validate(parameters, fail, sortable: false);
-
-    private void Validate(IReadOnlyDictionary<string, string[]> parameters, Action<string, string> fail, bool sortable)
+    public void Validate(IReadOnlyDictionary<string, string[]> parameters, Action<string, string> fail)
     {
-        // A use of the list that takes only its filters takes no page either.
-        if (sortable)
+        foreach (var required in (string[])[PageParameter, SizeParameter])
         {
-            foreach (var required in (string[])[PageParameter, SizeParameter])
+            if (!parameters.ContainsKey(required))
             {
-                if (!parameters.ContainsKey(required))
-                {
-                    fail(required, $"'{required}' is required: the list is only ever read a page at a time.");
-                }
+                fail(required, $"'{required}' is required: the list is only ever read a page at a time.");
             }
         }
 
         foreach (var (name, values) in parameters)
         {
-            if (sortable && name is PageParameter or SizeParameter)
+            if (name is not (PageParameter or SizeParameter or SortParameter) && !_filters.ContainsKey(name))
             {
-                if (values.Length != 1)
-                {
-                    fail(name, $"'{name}' can only be given once.");
-                }
-                else if (name == PageParameter && ParsePage(values[0]) is null)
-                {
-                    fail(name, $"'{values[0]}' is not a page. Use a whole number from 1 to {LastPage}.");
-                }
-                else if (name == SizeParameter && ParseSize(values[0]) is null)
-                {
-                    fail(name, $"'{values[0]}' is not a page size. Use {OneOf(PageSizes.Select(Invariant))}.");
-                }
-            }
-            else if (!_filters.ContainsKey(name) && !(sortable && name == SortParameter))
-            {
-                fail(
-                    name,
-                    sortable
-                        ? $"'{name}' is not something the list can be filtered or sorted by."
-                        : $"'{name}' is not something the list can be filtered by.");
+                fail(name, $"'{name}' is not something the list can be filtered or sorted by.");
             }
             else if (values.Length != 1)
             {
                 fail(name, $"'{name}' can only be given once.");
+            }
+            else if (name == PageParameter && ParsePage(values[0]) is null)
+            {
+                fail(name, $"'{values[0]}' is not a page. Use a whole number from 1 to {LastPage}.");
+            }
+            else if (name == SizeParameter && ParseSize(values[0]) is null)
+            {
+                fail(name, $"'{values[0]}' is not a page size. Use {OneOf(PageSizes.Select(Invariant))}.");
             }
             else if (name == SortParameter && ParseSort(values[0]) is null)
             {
@@ -178,10 +155,43 @@ public sealed class ListVocabulary<T>
                     name,
                     $"'{values[0]}' is not a sort. Use {OneOf(Sorts.Select(sort => sort.Key))}, with - for descending.");
             }
-            else if (name != SortParameter && _filters[name].Parse(values[0]) is null)
+            else if (_filters.TryGetValue(name, out var filter))
             {
-                fail(name, _filters[name].Malformed(values[0]));
+                ValidateFilter(filter, values[0], fail);
             }
+        }
+    }
+
+    /// <summary>
+    /// As <see cref="Validate"/>, for a use of the list that takes its filters
+    /// and nothing else, such as a pick at random, where an order or a page
+    /// would mean nothing: a sort, page or size is refused like any parameter
+    /// the list doesn't know.
+    /// </summary>
+    public void ValidateFilters(IReadOnlyDictionary<string, string[]> parameters, Action<string, string> fail)
+    {
+        foreach (var (name, values) in parameters)
+        {
+            if (!_filters.TryGetValue(name, out var filter))
+            {
+                fail(name, $"'{name}' is not something the list can be filtered by.");
+            }
+            else if (values.Length != 1)
+            {
+                fail(name, $"'{name}' can only be given once.");
+            }
+            else
+            {
+                ValidateFilter(filter, values[0], fail);
+            }
+        }
+    }
+
+    private static void ValidateFilter(ListFilter<T> filter, string value, Action<string, string> fail)
+    {
+        if (filter.Parse(value) is null)
+        {
+            fail(filter.Name, filter.Malformed(value));
         }
     }
 
@@ -195,10 +205,9 @@ public sealed class ListVocabulary<T>
     /// </summary>
     public Action<ISpecificationBuilder<T>> Read(IReadOnlyDictionary<string, string[]> parameters)
     {
-        var narrowings = parameters
+        var narrow = Narrow(parameters
             .Where(parameter => parameter.Key is not (SortParameter or PageParameter or SizeParameter))
-            .Select(parameter => _filters[parameter.Key].Parse(parameter.Value[0])!)
-            .ToArray();
+            .ToDictionary());
         var (sort, descending) = parameters.TryGetValue(SortParameter, out var sorts)
             ? ParseSort(sorts[0])!.Value
             : _defaultSort;
@@ -207,10 +216,7 @@ public sealed class ListVocabulary<T>
 
         return query =>
         {
-            foreach (var narrow in narrowings)
-            {
-                narrow(query);
-            }
+            narrow(query);
 
             var ordered = descending ? query.OrderByDescending(sort.By) : query.OrderBy(sort.By);
 

@@ -139,15 +139,32 @@ public sealed class SearchProjectsHandler(
             return Array.Empty<ProjectCandidateResponse>();
         }
 
-        var mine = await WhatThisReviewerHasAsync(candidates, cancellationToken);
+        var holdings = await WhatThisReviewerHasAsync(candidates, cancellationToken);
 
         return candidates
             .Select(candidate => ProjectCandidateResponse.From(
                 candidate,
                 coverArt.GuessFrontCoverUrl(candidate.MusicBrainzId),
-                mine.Reviews.TryGetValue(candidate.MusicBrainzId, out var reviewId) ? reviewId : null,
-                mine.Backlog.GetValueOrDefault(candidate.MusicBrainzId)))
+                holdings.ReviewOf(candidate.MusicBrainzId),
+                holdings.BacklogEntryOf(candidate.MusicBrainzId)))
             .ToArray();
+    }
+
+    /// <summary>
+    /// This reviewer's Reviews and Backlog Entries among the candidates, keyed
+    /// by MusicBrainz identifier, since a candidate has no Project id yet.
+    /// </summary>
+    private sealed record ReviewerHoldings(
+        IReadOnlyDictionary<Guid, Guid> ReviewIds,
+        IReadOnlyDictionary<Guid, BacklogEntry> BacklogEntries)
+    {
+        public static ReviewerHoldings None { get; } = new(new Dictionary<Guid, Guid>(), new Dictionary<Guid, BacklogEntry>());
+
+        public Guid? ReviewOf(Guid musicBrainzId) =>
+            ReviewIds.TryGetValue(musicBrainzId, out var reviewId) ? reviewId : null;
+
+        public BacklogEntry? BacklogEntryOf(Guid musicBrainzId) =>
+            BacklogEntries.TryGetValue(musicBrainzId, out var entry) ? entry : null;
     }
 
     /// <summary>
@@ -157,8 +174,7 @@ public sealed class SearchProjectsHandler(
     /// a screen that made twenty-five queries would be the slow list this app
     /// exists to replace.
     /// </summary>
-    private async Task<(Dictionary<Guid, Guid> Reviews, Dictionary<Guid, BacklogEntry> Backlog)>
-        WhatThisReviewerHasAsync(
+    private async Task<ReviewerHoldings> WhatThisReviewerHasAsync(
             IReadOnlyList<ProjectCandidate> candidates,
             CancellationToken cancellationToken)
     {
@@ -169,7 +185,7 @@ public sealed class SearchProjectsHandler(
 
         if (stored.Count == 0)
         {
-            return ([], []);
+            return ReviewerHoldings.None;
         }
 
         Guid[] projectIds = [.. stored.Select(project => project.Id)];
@@ -181,7 +197,7 @@ public sealed class SearchProjectsHandler(
 
         var musicBrainzIdOf = stored.ToDictionary(project => project.Id, project => project.MusicBrainzId);
 
-        return (
+        return new ReviewerHoldings(
             myReviews.ToDictionary(review => musicBrainzIdOf[review.ProjectId], review => review.Id),
             myBacklog.ToDictionary(entry => musicBrainzIdOf[entry.ProjectId]));
     }
