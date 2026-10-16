@@ -10,10 +10,10 @@ using FluentValidation;
 namespace Ambrosia.Api.Features.Reviews;
 
 /// <summary>
-/// The configured user's Reviews, narrowed and ordered by whatever the query
-/// string asks for, in the database rather than the browser (ADR-0011). Still
-/// unpaged: every match in one response. With no parameters it is every Review,
-/// newest first, which is what the footer relies on.
+/// The configured user's Reviews, narrowed, searched and ordered by whatever
+/// the query string asks for, in the database rather than the browser
+/// (ADR-0011). Still unpaged: every match in one response. With no parameters
+/// it is every Review, newest first, which is what the footer relies on.
 ///
 /// The parameters arrive raw, exactly as the query string had them, and mean
 /// whatever <see cref="ReviewList.Vocabulary"/> says they mean.
@@ -169,6 +169,13 @@ internal static class ReviewList
                 "inBacklog",
                 InBacklog,
                 "yes or no: whether the reviewer has the Project in their Backlog, marked for a Redux Review."),
+
+            // The Backlog's search over the same fields, so the two boxes find
+            // the same things. ADR-0013.
+            ListFilters.Search<Review>(
+                "q",
+                r => r.Project.Artist + " " + r.Project.Title + " " + r.Recommender,
+                "Free text found in the artist, title or recommender, ignoring case."),
         ],
 
         // Text keys ignore case, so "dvsn" sits among the Ds, and keep a
