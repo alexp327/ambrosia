@@ -26,6 +26,13 @@ public sealed class BacklogEntryConfiguration : IEntityTypeConfiguration<Backlog
             // the Project is added again. ADR-0012.
             .OnDelete(DeleteBehavior.Restrict);
 
+        entity.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            // Deleting a User is done by hand (ADR-0014), and must not take
+            // their data with it unasked.
+            .OnDelete(DeleteBehavior.Restrict);
+
         // A Project is either in a user's Backlog or not.
         entity.HasIndex(e => new { e.UserId, e.ProjectId }).IsUnique();
     }

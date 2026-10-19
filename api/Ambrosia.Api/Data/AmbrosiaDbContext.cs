@@ -5,6 +5,8 @@ namespace Ambrosia.Api.Data;
 
 public sealed class AmbrosiaDbContext(DbContextOptions<AmbrosiaDbContext> options) : DbContext(options)
 {
+    public DbSet<User> Users => Set<User>();
+
     public DbSet<Project> Projects => Set<Project>();
 
     public DbSet<Review> Reviews => Set<Review>();

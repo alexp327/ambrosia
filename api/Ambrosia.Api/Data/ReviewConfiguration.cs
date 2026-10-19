@@ -29,6 +29,13 @@ public sealed class ReviewConfiguration : IEntityTypeConfiguration<Review>
             // Project with Reviews cannot be deleted out from under them.
             .OnDelete(DeleteBehavior.Restrict);
 
+        entity.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(r => r.UserId)
+            // Deleting a User is done by hand (ADR-0014), and must not take
+            // their data with it unasked.
+            .OnDelete(DeleteBehavior.Restrict);
+
         // One Review per Project per user: revisiting revises in place.
         entity.HasIndex(r => new { r.UserId, r.ProjectId }).IsUnique();
 
