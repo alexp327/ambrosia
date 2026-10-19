@@ -1,5 +1,4 @@
 using Ambrosia.Api.Abstractions;
-using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Models;
 using Ambrosia.Api.Validation;
 using Ardalis.Specification;
@@ -76,14 +75,14 @@ internal sealed class ReviewOfRevisedEntry : Specification<Review>
 public sealed class UpdateBacklogEntryHandler(
     IBacklogRepository backlog,
     IReviewRepository reviews,
-    AmbrosiaOptions options) : IHandler<UpdateBacklogEntry, BacklogEntryResponse>
+    ICurrentUser user) : IHandler<UpdateBacklogEntry, BacklogEntryResponse>
 {
     public async Task<Result<BacklogEntryResponse>> HandleAsync(
         UpdateBacklogEntry request,
         CancellationToken cancellationToken)
     {
         var entry = await backlog.FirstOrDefaultAsync(
-            new BacklogEntryToRevise(request.ProjectId, options.UserId), cancellationToken);
+            new BacklogEntryToRevise(request.ProjectId, user.Id), cancellationToken);
 
         if (entry is null)
         {
@@ -111,7 +110,7 @@ public sealed class UpdateBacklogEntryHandler(
         // Read after the write, not before: the command's one write is the
         // entry, and the summary is only what the response shows beside it.
         var review = await reviews.FirstOrDefaultAsync(
-            new ReviewOfRevisedEntry(request.ProjectId, options.UserId), cancellationToken);
+            new ReviewOfRevisedEntry(request.ProjectId, user.Id), cancellationToken);
 
         return BacklogEntryResponse.From(entry, review);
     }

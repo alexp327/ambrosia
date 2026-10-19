@@ -47,11 +47,11 @@ public sealed class CreateReviewHandlerTests
     {
         var reviews = new FakeReviewRepository(existingReviews);
         var projects = new FakeProjectRepository([Stored]);
-        var options = new AmbrosiaOptions { UserId = UserId };
+        var user = new ConfiguredCurrentUser(new AmbrosiaOptions { UserId = UserId });
 
         return (
             new CreateReviewHandler(
-                reviews, projects, new FakeBacklogRepository([]), coverArt ?? new FakeCoverArtSource(), options),
+                reviews, projects, new FakeBacklogRepository([]), coverArt ?? new FakeCoverArtSource(), user),
             reviews);
     }
 

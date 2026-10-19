@@ -1,5 +1,4 @@
 using Ambrosia.Api.Abstractions;
-using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Models;
 using Ardalis.Specification;
 using FluentValidation;
@@ -97,7 +96,7 @@ internal sealed class ReviewOfPickToRead : Specification<Review>
 public sealed class PickFromBacklogHandler(
     IBacklogRepository backlog,
     IReviewRepository reviews,
-    AmbrosiaOptions options) : IHandler<PickFromBacklog, BacklogEntryResponse>
+    ICurrentUser user) : IHandler<PickFromBacklog, BacklogEntryResponse>
 {
     private static readonly Error NothingToPick =
         Error.NotFound("backlog.nothing_to_pick", "Nothing in the Backlog fits that.");
@@ -109,7 +108,7 @@ public sealed class PickFromBacklogHandler(
         var narrow = BacklogList.Vocabulary.Narrow(request.Filters);
 
         var candidates = await backlog.CountAsync(
-            new BacklogToPickFrom(options.UserId, narrow, request.Except),
+            new BacklogToPickFrom(user.Id, narrow, request.Except),
             cancellationToken);
 
         // An entry taken out between the count and the read leaves the offset
@@ -117,7 +116,7 @@ public sealed class PickFromBacklogHandler(
         var picked = candidates == 0
             ? null
             : await backlog.FirstOrDefaultAsync(
-                new BacklogToPickFrom(options.UserId, narrow, request.Except, Random.Shared.Next(candidates)),
+                new BacklogToPickFrom(user.Id, narrow, request.Except, Random.Shared.Next(candidates)),
                 cancellationToken);
 
         if (picked is null)
@@ -126,7 +125,7 @@ public sealed class PickFromBacklogHandler(
         }
 
         var review = await reviews.FirstOrDefaultAsync(
-            new ReviewOfPickToRead(picked.ProjectId, options.UserId), cancellationToken);
+            new ReviewOfPickToRead(picked.ProjectId, user.Id), cancellationToken);
 
         return BacklogEntryResponse.From(picked, review);
     }

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Linq.Expressions;
 using Ambrosia.Api.Abstractions;
-using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Listing;
 using Ambrosia.Api.Models;
 using Ardalis.Specification;
@@ -260,21 +259,21 @@ internal sealed class BacklogEntriesOfReviewed : Specification<BacklogEntry>
 public sealed class ListReviewsHandler(
     IReviewRepository reviews,
     IBacklogRepository backlog,
-    AmbrosiaOptions options) : IHandler<ListReviews, ListPage<ReviewResponse>>
+    ICurrentUser user) : IHandler<ListReviews, ListPage<ReviewResponse>>
 {
     public async Task<Result<ListPage<ReviewResponse>>> HandleAsync(
         ListReviews request,
         CancellationToken cancellationToken)
     {
         // The validator has already refused anything that does not parse.
-        var toList = new ReviewsForUser(options.UserId, ReviewList.Vocabulary.Read(request.Parameters));
+        var toList = new ReviewsForUser(user.Id, ReviewList.Vocabulary.Read(request.Parameters));
 
         // The count ignores the page, so it is every match.
         var total = await reviews.CountAsync(toList, cancellationToken);
         var found = await reviews.ListAsync(toList, cancellationToken);
 
         var backlogged = (await backlog.ListAsync(
-                new BacklogEntriesOfReviewed([.. found.Select(r => r.ProjectId)], options.UserId),
+                new BacklogEntriesOfReviewed([.. found.Select(r => r.ProjectId)], user.Id),
                 cancellationToken))
             .Select(entry => entry.ProjectId)
             .ToHashSet();

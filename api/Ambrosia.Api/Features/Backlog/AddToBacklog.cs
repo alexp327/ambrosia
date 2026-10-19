@@ -1,5 +1,4 @@
 using Ambrosia.Api.Abstractions;
-using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Features.Projects;
 using Ambrosia.Api.Models;
 using Ambrosia.Api.Validation;
@@ -14,7 +13,7 @@ namespace Ambrosia.Api.Features.Backlog;
 /// of this application's own if it is not one already. ADR-0002, ADR-0012.
 ///
 /// No date: when it was added is the server's to say. No user identifier:
-/// identity is configuration, read in the handler.
+/// identity is the current User's, read in the handler.
 ///
 /// Priority is optional and not priority when left out: a Project is added
 /// as a fresh decision. Date Recommended is optional too, as YYYY-MM-DD, and
@@ -85,7 +84,7 @@ public sealed class AddToBacklogHandler(
     IProjectRepository projects,
     ICoverArtSource coverArt,
     TimeProvider time,
-    AmbrosiaOptions options) : IHandler<AddToBacklog, BacklogEntryResponse>
+    ICurrentUser user) : IHandler<AddToBacklog, BacklogEntryResponse>
 {
     public async Task<Result<BacklogEntryResponse>> HandleAsync(
         AddToBacklog request,
@@ -103,7 +102,7 @@ public sealed class AddToBacklogHandler(
         // nothing new, and the first entry's date and Recommender are the ones
         // that are true.
         if (stored is not null && await backlog.AnyAsync(
-                new BacklogEntryOfProjectForUser(stored.Id, options.UserId), cancellationToken))
+                new BacklogEntryOfProjectForUser(stored.Id, user.Id), cancellationToken))
         {
             return Error.Conflict(
                 "backlog.already_backlogged",
@@ -115,8 +114,8 @@ public sealed class AddToBacklogHandler(
 
         var entry = BacklogEntry.Create(
             Guid.NewGuid(),
-            // Never from the client: the identity is configuration.
-            options.UserId,
+            // Never from the client: the identity is the current User's.
+            user.Id,
             project,
             time.GetUtcNow(),
             request.Recommender,
@@ -132,7 +131,7 @@ public sealed class AddToBacklogHandler(
         var review = stored is null
             ? null
             : await reviews.FirstOrDefaultAsync(
-                new ReviewOfProjectToBacklog(stored.Id, options.UserId), cancellationToken);
+                new ReviewOfProjectToBacklog(stored.Id, user.Id), cancellationToken);
 
         return BacklogEntryResponse.From(entry, project, review);
     }

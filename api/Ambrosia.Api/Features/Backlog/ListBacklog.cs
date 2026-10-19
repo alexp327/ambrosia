@@ -1,5 +1,4 @@
 using Ambrosia.Api.Abstractions;
-using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Listing;
 using Ambrosia.Api.Models;
 using Ardalis.Specification;
@@ -172,21 +171,21 @@ internal sealed class ReviewsOfBacklog : Specification<Review>
 public sealed class ListBacklogHandler(
     IBacklogRepository backlog,
     IReviewRepository reviews,
-    AmbrosiaOptions options) : IHandler<ListBacklog, ListPage<BacklogEntryResponse>>
+    ICurrentUser user) : IHandler<ListBacklog, ListPage<BacklogEntryResponse>>
 {
     public async Task<Result<ListPage<BacklogEntryResponse>>> HandleAsync(
         ListBacklog request,
         CancellationToken cancellationToken)
     {
         // The validator has already refused anything that does not parse.
-        var toList = new BacklogToList(options.UserId, BacklogList.Vocabulary.Read(request.Parameters));
+        var toList = new BacklogToList(user.Id, BacklogList.Vocabulary.Read(request.Parameters));
 
         // The count ignores the page, so it is every match.
         var total = await backlog.CountAsync(toList, cancellationToken);
         var entries = await backlog.ListAsync(toList, cancellationToken);
 
         var reviewed = (await reviews.ListAsync(
-                new ReviewsOfBacklog([.. entries.Select(e => e.ProjectId)], options.UserId),
+                new ReviewsOfBacklog([.. entries.Select(e => e.ProjectId)], user.Id),
                 cancellationToken))
             .ToDictionary(review => review.ProjectId);
 

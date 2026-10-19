@@ -1,5 +1,4 @@
 using Ambrosia.Api.Abstractions;
-using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Models;
 using Ardalis.Specification;
 using static Ambrosia.Api.Listing.PickerValues;
@@ -57,7 +56,7 @@ internal sealed class BacklogToPickFrom : Specification<BacklogEntry>
 public sealed class ListPickerValuesHandler(
     IReviewRepository reviews,
     IBacklogRepository backlog,
-    AmbrosiaOptions options) : IHandler<ListPickerValues, PickerValuesResponse>
+    ICurrentUser user) : IHandler<ListPickerValues, PickerValuesResponse>
 {
     public async Task<Result<PickerValuesResponse>> HandleAsync(
         ListPickerValues request,
@@ -65,8 +64,8 @@ public sealed class ListPickerValuesHandler(
     {
         // Whole Reviews, distinct in memory: projection specifications are
         // forbidden (ADR-0007), and one user's Reviews are a few hundred rows.
-        var found = await reviews.ListAsync(new ReviewsToPickFrom(options.UserId), cancellationToken);
-        var entries = await backlog.ListAsync(new BacklogToPickFrom(options.UserId), cancellationToken);
+        var found = await reviews.ListAsync(new ReviewsToPickFrom(user.Id), cancellationToken);
+        var entries = await backlog.ListAsync(new BacklogToPickFrom(user.Id), cancellationToken);
 
         return new PickerValuesResponse(
             InListOrder(found.Select(review => review.Project.Artist)),

@@ -16,7 +16,8 @@ at all, because it teaches you to search anyway.
 Ambrosia.Api/
 ├── Features/<Feature>/   one file per use case, plus one endpoint file
 ├── Models/               entities and pure domain derivations, no EF Core
-├── Abstractions/         repository and outbound interfaces, Result, Error
+├── Abstractions/         repository and outbound interfaces, the current User,
+│                         Result, Error
 ├── Repositories/         concrete repositories, shared across slices
 ├── Listing/              filter, sort and paging machinery every list shares; a list
 │                         declares its own fields in its use-case file
