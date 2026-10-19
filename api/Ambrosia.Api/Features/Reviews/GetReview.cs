@@ -1,5 +1,4 @@
 using Ambrosia.Api.Abstractions;
-using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Models;
 using Ardalis.Specification;
 
@@ -40,14 +39,14 @@ internal sealed class BacklogEntryOfRead : Specification<BacklogEntry>
 public sealed class GetReviewHandler(
     IReviewRepository reviews,
     IBacklogRepository backlog,
-    AmbrosiaOptions options) : IHandler<GetReview, ReviewResponse>
+    ICurrentUser user) : IHandler<GetReview, ReviewResponse>
 {
     public async Task<Result<ReviewResponse>> HandleAsync(
         GetReview request,
         CancellationToken cancellationToken)
     {
         var review = await reviews.FirstOrDefaultAsync(
-            new ReviewToRead(request.Id, options.UserId), cancellationToken);
+            new ReviewToRead(request.Id, user.Id), cancellationToken);
 
         if (review is null)
         {
@@ -55,7 +54,7 @@ public sealed class GetReviewHandler(
         }
 
         var inBacklog = await backlog.AnyAsync(
-            new BacklogEntryOfRead(review.ProjectId, options.UserId), cancellationToken);
+            new BacklogEntryOfRead(review.ProjectId, user.Id), cancellationToken);
 
         return ReviewResponse.From(review, inBacklog);
     }

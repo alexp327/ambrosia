@@ -1,5 +1,4 @@
 using Ambrosia.Api.Abstractions;
-using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Models;
 using Ardalis.Specification;
 using FluentValidation;
@@ -116,7 +115,7 @@ public sealed class SearchProjectsHandler(
     IProjectRepository projects,
     IReviewRepository reviews,
     IBacklogRepository backlog,
-    AmbrosiaOptions options) : IHandler<SearchProjects, IReadOnlyList<ProjectCandidateResponse>>
+    ICurrentUser user) : IHandler<SearchProjects, IReadOnlyList<ProjectCandidateResponse>>
 {
     public async Task<Result<IReadOnlyList<ProjectCandidateResponse>>> HandleAsync(
         SearchProjects request,
@@ -191,9 +190,9 @@ public sealed class SearchProjectsHandler(
         Guid[] projectIds = [.. stored.Select(project => project.Id)];
 
         var myReviews = await reviews.ListAsync(
-            new ReviewsOfProjectsForUser(projectIds, options.UserId), cancellationToken);
+            new ReviewsOfProjectsForUser(projectIds, user.Id), cancellationToken);
         var myBacklog = await backlog.ListAsync(
-            new BacklogEntriesOfProjectsForUser(projectIds, options.UserId), cancellationToken);
+            new BacklogEntriesOfProjectsForUser(projectIds, user.Id), cancellationToken);
 
         var musicBrainzIdOf = stored.ToDictionary(project => project.Id, project => project.MusicBrainzId);
 

@@ -1,5 +1,4 @@
 using Ambrosia.Api.Abstractions;
-using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Features.Projects;
 using Ambrosia.Api.Models;
 using Ambrosia.Api.Validation;
@@ -14,7 +13,7 @@ namespace Ambrosia.Api.Features.Reviews;
 /// saving — that denormalisation is what makes every later read survive a
 /// catalogue outage. ADR-0002.
 ///
-/// No user identifier: identity is configuration, read in the handler.
+/// No user identifier: identity is the current User's, read in the handler.
 ///
 /// Date Recommended is optional, as YYYY-MM-DD, and none when left out or
 /// empty. A first Review of a backlogged Project arrives with the entry's
@@ -93,7 +92,7 @@ public sealed class CreateReviewHandler(
     IProjectRepository projects,
     IBacklogRepository backlog,
     ICoverArtSource coverArt,
-    AmbrosiaOptions options) : IHandler<CreateReview, ReviewResponse>
+    ICurrentUser user) : IHandler<CreateReview, ReviewResponse>
 {
     public async Task<Result<ReviewResponse>> HandleAsync(
         CreateReview request,
@@ -110,7 +109,7 @@ public sealed class CreateReviewHandler(
         if (stored is not null)
         {
             var existing = await reviews.FirstOrDefaultAsync(
-                new ReviewOfProjectForUser(stored.Id, options.UserId), cancellationToken);
+                new ReviewOfProjectForUser(stored.Id, user.Id), cancellationToken);
 
             // One Review per Project per user: revisiting revises the existing
             // one, so a second is a conflict that names where to go instead.
@@ -131,8 +130,8 @@ public sealed class CreateReviewHandler(
 
         var review = Review.Create(
             Guid.NewGuid(),
-            // Never from the client: the identity is configuration.
-            options.UserId,
+            // Never from the client: the identity is the current User's.
+            user.Id,
             project,
             request.Rating,
             request.Notes,
@@ -157,7 +156,7 @@ public sealed class CreateReviewHandler(
 
         // A Project nobody had stored cannot be in anyone's Backlog.
         var inBacklog = stored is not null && await backlog.AnyAsync(
-            new BacklogEntryOfProjectToReview(stored.Id, options.UserId), cancellationToken);
+            new BacklogEntryOfProjectToReview(stored.Id, user.Id), cancellationToken);
 
         return ReviewResponse.From(review.Value, project, inBacklog);
     }

@@ -1,5 +1,4 @@
 using Ambrosia.Api.Abstractions;
-using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Models;
 using Ardalis.Specification;
 
@@ -19,7 +18,7 @@ internal sealed class BacklogEntryToRemove : Specification<BacklogEntry>
         Query.Where(e => e.ProjectId == projectId && e.UserId == userId);
 }
 
-public sealed class RemoveFromBacklogHandler(IBacklogRepository backlog, AmbrosiaOptions options)
+public sealed class RemoveFromBacklogHandler(IBacklogRepository backlog, ICurrentUser user)
     : IHandler<RemoveFromBacklog, Nothing>
 {
     public async Task<Result<Nothing>> HandleAsync(
@@ -27,7 +26,7 @@ public sealed class RemoveFromBacklogHandler(IBacklogRepository backlog, Ambrosi
         CancellationToken cancellationToken)
     {
         var entry = await backlog.FirstOrDefaultAsync(
-            new BacklogEntryToRemove(request.ProjectId, options.UserId), cancellationToken);
+            new BacklogEntryToRemove(request.ProjectId, user.Id), cancellationToken);
 
         if (entry is null)
         {

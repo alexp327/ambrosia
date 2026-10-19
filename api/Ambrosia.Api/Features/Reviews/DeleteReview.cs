@@ -1,5 +1,4 @@
 using Ambrosia.Api.Abstractions;
-using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Models;
 using Ardalis.Specification;
 
@@ -21,7 +20,7 @@ internal sealed class ReviewToDelete : Specification<Review>
         Query.Where(r => r.Id == id && r.UserId == userId);
 }
 
-public sealed class DeleteReviewHandler(IReviewRepository reviews, AmbrosiaOptions options)
+public sealed class DeleteReviewHandler(IReviewRepository reviews, ICurrentUser user)
     : IHandler<DeleteReview, Nothing>
 {
     public async Task<Result<Nothing>> HandleAsync(
@@ -29,7 +28,7 @@ public sealed class DeleteReviewHandler(IReviewRepository reviews, AmbrosiaOptio
         CancellationToken cancellationToken)
     {
         var review = await reviews.FirstOrDefaultAsync(
-            new ReviewToDelete(request.Id, options.UserId), cancellationToken);
+            new ReviewToDelete(request.Id, user.Id), cancellationToken);
 
         if (review is null)
         {

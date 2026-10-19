@@ -41,6 +41,7 @@ if (FixtureSeedEntrypoint.IsRequested(args))
 var writingOpenApi = OpenApiEntrypoint.IsRequested(args);
 
 builder.Services.AddSingleton(AmbrosiaConfiguration.ReadOptions(builder.Configuration));
+builder.Services.AddScoped<ICurrentUser, ConfiguredCurrentUser>();
 builder.Services.AddDbContext<AmbrosiaDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddHealthChecks().AddDbContextCheck<AmbrosiaDbContext>();
 if (!writingOpenApi)
