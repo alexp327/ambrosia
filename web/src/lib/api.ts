@@ -160,17 +160,23 @@ export async function deleteReview(id: string): Promise<void> {
   if (!response.ok) throw await failure(response);
 }
 
-let signedOut: () => void = () => {};
+const signedOutHandlers = new Set<() => void>();
 
 /**
  * What to do when the API says the session is over. Registered by the session,
- * which owns signing out; returns the unregister, for an effect's cleanup.
+ * which owns signing out; returns the unregister, for an effect's cleanup. A
+ * set rather than one slot, so a remount registering before the old cleanup
+ * runs can't drop either.
  */
 export function onSignedOut(handler: () => void): () => void {
-  signedOut = handler;
+  signedOutHandlers.add(handler);
   return () => {
-    if (signedOut === handler) signedOut = () => {};
+    signedOutHandlers.delete(handler);
   };
+}
+
+function signedOut(): void {
+  for (const handler of signedOutHandlers) handler();
 }
 
 /**

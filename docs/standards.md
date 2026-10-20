@@ -157,7 +157,8 @@ if it is stale — a contract that is not diffable is a contract that drifts.
 ```
 web/src/
 ├── features/<feature>/   components, hooks and pure helpers for one feature
-├── chrome/               the header, bottom bar and footer every screen shares
+├── chrome/               the header, bottom bar and footer every screen shares,
+│                         and the sign-in session around them
 ├── listing/              filter chips, sort, pager and URL view every list shares; a
 │                         list declares its own fields in its feature
 ├── components/           controls more than one feature uses

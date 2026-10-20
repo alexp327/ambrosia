@@ -162,6 +162,10 @@ One cheap cloud VM. Production runs the same compose file you run locally.
   seeded with fixture reviews once, by hand, when the environment is new:
   `bash /opt/ambrosia/staging/seed-on-vm.sh staging <your-dev-clerk-user-id>` on
   the VM, after its first deploy, into your staging library. Deploys never seed.
+  Seeding finds or makes the User for that Clerk ID exactly as a first sign-in
+  does, so if the environment has an existing library, bind its owner's Clerk ID
+  *before* seeding as well as before signing in, or the seed makes a second User,
+  holding only the fixtures, and binding then breaks the unique index (ADR-0014).
 
 ### Pipeline
 
