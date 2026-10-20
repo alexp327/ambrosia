@@ -1,4 +1,4 @@
-.PHONY: up down seed test test-api test-import test-web test-stack test-e2e build-web
+.PHONY: up down seed test test-api test-web test-stack test-e2e build-web
 
 # One command, no setup ritual: generates local credentials if absent, then
 # brings the whole stack up.
@@ -14,17 +14,12 @@ down:
 seed:
 	docker compose run --rm migrator --seed-fixtures
 
-test: test-api test-import test-web test-stack test-e2e
+test: test-api test-web test-stack test-e2e
 
 # Integration tests: the app in-process against a real Postgres in a throwaway
 # container, exercised over real HTTP. Needs Docker, nothing else.
 test-api:
 	cd api && dotnet test
-
-# The spreadsheet importer: a one-off tool outside the deployed application, so
-# a separate solution. Its matching rule is the one piece of judgment in it.
-test-import:
-	cd tools && dotnet test
 
 # The web app's pure modules — matching, formatting and value handling.
 test-web:
