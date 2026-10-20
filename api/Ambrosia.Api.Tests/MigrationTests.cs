@@ -21,6 +21,7 @@ public sealed class MigrationTests(PostgresFixture postgres)
         Assert.True(await TableExistsAsync(connectionString, "projects"));
         Assert.True(await TableExistsAsync(connectionString, "reviews"));
         Assert.True(await TableExistsAsync(connectionString, "backlog_entries"));
+        Assert.True(await TableExistsAsync(connectionString, "users"));
     }
 
     [Fact]
@@ -68,6 +69,7 @@ public sealed class MigrationTests(PostgresFixture postgres)
 
         Assert.Equal(0, await RowCountAsync(connectionString, "projects"));
         Assert.Equal(0, await RowCountAsync(connectionString, "reviews"));
+        Assert.Equal(0, await RowCountAsync(connectionString, "users"));
     }
 
     /// <summary>
@@ -212,6 +214,55 @@ public sealed class MigrationTests(PostgresFixture postgres)
         Assert.Equal(
             1,
             await RowCountAsync(connectionString, "reviews WHERE date_recommended IS NULL AND recommender = 'Mom' AND rating = 9"));
+    }
+
+    /// <summary>
+    /// Every Guid already stamped on a Review or Backlog Entry becomes a User,
+    /// unclaimed, so no row has to be rewritten and each environment can bind
+    /// its owner's Clerk ID to the User that already owns their data. ADR-0014.
+    /// </summary>
+    [Fact]
+    public async Task Make_a_User_of_every_user_already_owning_Reviews_or_Backlog_Entries()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        await using (var db = new AmbrosiaDbContext(
+            new DbContextOptionsBuilder<AmbrosiaDbContext>().UseNpgsql(connectionString).Options))
+        {
+            await db.Database.MigrateAsync("20261015151858_AddReviewDateRecommended");
+        }
+
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var backlogOnly = Guid.NewGuid();
+        var illmatic = Guid.NewGuid();
+        var acidRap = Guid.NewGuid();
+        await ExecuteAsync(
+            connectionString,
+            $$"""
+            INSERT INTO projects (id, musicbrainz_id, artist, title, primary_type, secondary_types, first_release_date, genres)
+            VALUES ('{{illmatic}}', '{{Guid.NewGuid()}}', 'Nas', 'Illmatic', 'Album', '{}', '1994', '{}'),
+                   ('{{acidRap}}', '{{Guid.NewGuid()}}', 'Chance the Rapper', 'Acid Rap', 'Album', '{}', '2013', '{}');
+            INSERT INTO reviews (id, user_id, project_id, rating, notes, highlights, recommender, date_reviewed, owned_physically)
+            VALUES ('{{Guid.NewGuid()}}', '{{first}}', '{{illmatic}}', 9, '', '', '', '2026-01-01', true),
+                   ('{{Guid.NewGuid()}}', '{{first}}', '{{acidRap}}', 6, '', '', '', '2026-01-02', false),
+                   ('{{Guid.NewGuid()}}', '{{second}}', '{{illmatic}}', 7, '', '', '', '2026-01-03', false);
+            INSERT INTO backlog_entries (id, user_id, project_id, date_added, recommender, priority)
+            VALUES ('{{Guid.NewGuid()}}', '{{first}}', '{{acidRap}}', '2026-01-01T12:00:00Z', '', false),
+                   ('{{Guid.NewGuid()}}', '{{backlogOnly}}', '{{illmatic}}', '2026-01-01T12:00:00Z', '', false);
+            """);
+
+        Assert.Equal(0, await MigratorEntrypoint.RunAsync(connectionString, NullLogger.Instance));
+
+        Assert.Equal(3, await RowCountAsync(connectionString, "users"));
+        Assert.Equal(
+            3,
+            await RowCountAsync(
+                connectionString,
+                $"users WHERE clerk_user_id IS NULL AND id IN ('{first}', '{second}', '{backlogOnly}')"));
+        Assert.Equal(2, await RowCountAsync(connectionString, $"reviews WHERE user_id = '{first}'"));
+        Assert.Equal(1, await RowCountAsync(connectionString, $"reviews WHERE user_id = '{second}'"));
+        Assert.Equal(1, await RowCountAsync(connectionString, $"backlog_entries WHERE user_id = '{first}'"));
+        Assert.Equal(1, await RowCountAsync(connectionString, $"backlog_entries WHERE user_id = '{backlogOnly}'"));
     }
 
     private static async Task<bool> ColumnExistsAsync(string connectionString, string table, string column)

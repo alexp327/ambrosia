@@ -47,6 +47,7 @@ builder.Services.AddHealthChecks().AddDbContextCheck<AmbrosiaDbContext>();
 if (!writingOpenApi)
 {
     builder.Services.AddHostedService<PendingMigrationGuard>();
+    builder.Services.AddHostedService<ConfiguredUserProvisioning>();
 }
 else
 {

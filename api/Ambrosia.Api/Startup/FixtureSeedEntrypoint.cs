@@ -1,4 +1,5 @@
 using Ambrosia.Api.Data;
+using Ambrosia.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ambrosia.Api.Startup;
@@ -38,6 +39,9 @@ public static class FixtureSeedEntrypoint
 
     private static async Task SeedAsync(AmbrosiaDbContext db, ILogger logger, Guid userId)
     {
+        // The fixture Reviews' owner has to exist before they can, and on a
+        // new environment nothing has made them yet.
+        var userIsMissing = !await db.Users.AnyAsync(u => u.Id == userId);
         var existingProjects = await db.Projects.Select(p => p.Id).ToListAsync();
         var missingProjects = FixtureData.Projects.Where(p => !existingProjects.Contains(p.Id)).ToArray();
 
@@ -53,17 +57,23 @@ public static class FixtureSeedEntrypoint
                 e.Id == r.Id || (e.UserId == r.UserId && e.ProjectId == r.ProjectId)))
             .ToArray();
 
-        if (missingProjects.Length == 0 && missingReviews.Length == 0)
+        if (!userIsMissing && missingProjects.Length == 0 && missingReviews.Length == 0)
         {
             logger.LogInformation("Fixtures already present.");
             return;
+        }
+
+        if (userIsMissing)
+        {
+            db.Users.Add(User.Create(userId, DateTimeOffset.UtcNow));
         }
 
         db.Projects.AddRange(missingProjects);
         db.Reviews.AddRange(missingReviews);
         await db.SaveChangesAsync();
         logger.LogInformation(
-            "Seeded {Projects} fixture Project(s) and {Reviews} fixture Review(s).",
+            "Seeded {Users} User(s), {Projects} fixture Project(s) and {Reviews} fixture Review(s).",
+            userIsMissing ? 1 : 0,
             missingProjects.Length,
             missingReviews.Length);
     }

@@ -179,11 +179,39 @@ namespace Ambrosia.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Ambrosia.Api.Models.User", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ClerkUserId")
+                        .HasColumnType("text")
+                        .HasColumnName("clerk_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClerkUserId")
+                        .IsUnique();
+
+                    b.ToTable("users", (string)null);
+                });
+
             modelBuilder.Entity("Ambrosia.Api.Models.BacklogEntry", b =>
                 {
                     b.HasOne("Ambrosia.Api.Models.Project", "Project")
                         .WithMany("BacklogEntries")
                         .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ambrosia.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -195,6 +223,12 @@ namespace Ambrosia.Api.Data.Migrations
                     b.HasOne("Ambrosia.Api.Models.Project", "Project")
                         .WithMany("Reviews")
                         .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ambrosia.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

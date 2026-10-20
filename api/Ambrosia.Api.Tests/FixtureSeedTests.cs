@@ -21,6 +21,22 @@ public sealed class FixtureSeedTests(PostgresFixture postgres)
 
         Assert.Equal(FixtureData.Projects.Count, await RowCountAsync(connectionString, "projects"));
         Assert.Equal(FixtureData.ReviewsFor(UserId).Count, await RowCountAsync(connectionString, "reviews"));
+        Assert.Equal(1, await RowCountAsync(connectionString, $"users WHERE id = '{UserId}' AND clerk_user_id IS NULL"));
+    }
+
+    /// <summary>The configured User's row is theirs once it exists: seeding leaves it as found.</summary>
+    [Fact]
+    public async Task Leave_an_existing_User_alone()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        await ExecuteAsync(
+            connectionString,
+            $"INSERT INTO users (id, clerk_user_id, created_at) VALUES ('{UserId}', 'user_2abc', '2026-01-01T00:00:00Z');");
+
+        Assert.Equal(0, await SeedAsync(connectionString));
+
+        Assert.Equal(1, await RowCountAsync(connectionString, $"users WHERE clerk_user_id = 'user_2abc'"));
+        Assert.Equal(FixtureData.ReviewsFor(UserId).Count, await RowCountAsync(connectionString, "reviews"));
     }
 
     [Fact]
