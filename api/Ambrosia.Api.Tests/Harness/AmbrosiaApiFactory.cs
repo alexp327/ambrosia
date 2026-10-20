@@ -43,7 +43,7 @@ public sealed class AmbrosiaApiFactory(
     public HttpClient CreateClientWith(string token)
     {
         var client = CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        SendToken(client, token);
         return client;
     }
 
@@ -62,9 +62,11 @@ public sealed class AmbrosiaApiFactory(
     protected override void ConfigureClient(HttpClient client)
     {
         base.ConfigureClient(client);
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", TestTokens.For(DefaultClerkUserId));
+        SendToken(client, TestTokens.For(DefaultClerkUserId));
     }
+
+    private static void SendToken(HttpClient client, string token) =>
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

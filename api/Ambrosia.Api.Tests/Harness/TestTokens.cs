@@ -31,7 +31,7 @@ public static class TestTokens
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer,
-            Subject = new ClaimsIdentity([new Claim("sub", clerkUserId)]),
+            Subject = new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, clerkUserId)]),
             // Backdated, so an already expired token still has a valid shape.
             IssuedAt = expiry.AddMinutes(-10).UtcDateTime,
             NotBefore = expiry.AddMinutes(-10).UtcDateTime,
