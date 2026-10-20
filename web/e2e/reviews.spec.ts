@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { linerNoteDate, toIsoDate } from "../src/lib/date";
+import { signedInApi } from "./clerk";
 
 /**
  * The journeys a reviewer actually performs, against seeded fixture data: the
@@ -980,15 +981,17 @@ test("the Reviews list pages through every match, and keeps the page size it was
   // Written through the API the browser uses, and taken out again at the end,
   // or at the start of the next run if this one failed partway.
   const recommender = "The paging friend";
-  const leftOver = await page.request.get(
+  const api = signedInApi(page);
+  const leftOver = await api.get(
     `/api/reviews?q=${encodeURIComponent(recommender)}&page=1&size=500`,
   );
+  expect(leftOver.ok()).toBe(true);
   for (const { id } of ((await leftOver.json()) as { items: { id: string }[] }).items) {
-    expect((await page.request.delete(`/api/reviews/${id}`)).ok()).toBe(true);
+    expect((await api.delete(`/api/reviews/${id}`)).ok()).toBe(true);
   }
   const ids: string[] = [];
   for (let i = 1; i <= 30; i++) {
-    const response = await page.request.post("/api/reviews", {
+    const response = await api.post("/api/reviews", {
       data: {
         project: {
           musicBrainzId: crypto.randomUUID(),
@@ -1055,7 +1058,7 @@ test("the Reviews list pages through every match, and keeps the page size it was
   await expect(page).toHaveURL(/\?q=The%20Pagers&size=25$/);
   await expect(rows(page)).toHaveCount(25);
 
-  for (const id of ids) expect((await page.request.delete(`/api/reviews/${id}`)).ok()).toBe(true);
+  for (const id of ids) expect((await api.delete(`/api/reviews/${id}`)).ok()).toBe(true);
 });
 
 test("the Backlog pages through every match, and keeps a page size of its own", async ({ page }) => {
@@ -1064,13 +1067,15 @@ test("the Backlog pages through every match, and keeps a page size of its own", 
   // Written through the API the browser uses, and taken out again at the end,
   // or at the start of the next run if this one failed partway.
   const recommender = "The backlog paging friend";
-  const leftOver = await page.request.get(`/api/backlog?q=${encodeURIComponent(recommender)}&page=1&size=500`);
+  const api = signedInApi(page);
+  const leftOver = await api.get(`/api/backlog?q=${encodeURIComponent(recommender)}&page=1&size=500`);
+  expect(leftOver.ok()).toBe(true);
   for (const { project } of ((await leftOver.json()) as { items: { project: { id: string } }[] }).items) {
-    expect((await page.request.delete(`/api/backlog/${project.id}`)).ok()).toBe(true);
+    expect((await api.delete(`/api/backlog/${project.id}`)).ok()).toBe(true);
   }
   const projectIds: string[] = [];
   for (let i = 1; i <= 30; i++) {
-    const response = await page.request.post("/api/backlog", {
+    const response = await api.post("/api/backlog", {
       data: {
         project: {
           musicBrainzId: crypto.randomUUID(),
@@ -1128,5 +1133,5 @@ test("the Backlog pages through every match, and keeps a page size of its own", 
   await page.goto("/");
   await expect(sizePicker).toHaveText("100 per page");
 
-  for (const id of projectIds) expect((await page.request.delete(`/api/backlog/${id}`)).ok()).toBe(true);
+  for (const id of projectIds) expect((await api.delete(`/api/backlog/${id}`)).ok()).toBe(true);
 });
