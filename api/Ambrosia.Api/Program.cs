@@ -30,9 +30,9 @@ if (FixtureSeedEntrypoint.IsRequested(args))
     return await FixtureSeedEntrypoint.RunAsync(
         connectionString,
         seedLoggerFactory.CreateLogger("FixtureSeed"),
-        // Fixture Reviews belong to the deployment's user, or the app would
-        // filter every one of them out as somebody else's.
-        AmbrosiaConfiguration.ReadOptions(builder.Configuration).UserId);
+        // Fixture Reviews belong to whoever will sign in to look at them, or
+        // the app would filter every one of them out as somebody else's.
+        FixtureSeedEntrypoint.ClerkUserIdFrom(args));
 }
 
 // Writing the contract boots the app to read its routes back, but serves
@@ -40,14 +40,14 @@ if (FixtureSeedEntrypoint.IsRequested(args))
 // run rather than made to reach a database that is not there.
 var writingOpenApi = OpenApiEntrypoint.IsRequested(args);
 
-builder.Services.AddSingleton(AmbrosiaConfiguration.ReadOptions(builder.Configuration));
-builder.Services.AddScoped<ICurrentUser, ConfiguredCurrentUser>();
+// Every endpoint but health needs a signed-in User, resolved per request from
+// the token. ADR-0014.
+builder.Services.AddAmbrosiaAuthentication(AmbrosiaConfiguration.ReadAuthOptions(builder.Configuration));
 builder.Services.AddDbContext<AmbrosiaDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddHealthChecks().AddDbContextCheck<AmbrosiaDbContext>();
 if (!writingOpenApi)
 {
     builder.Services.AddHostedService<PendingMigrationGuard>();
-    builder.Services.AddHostedService<ConfiguredUserProvisioning>();
 }
 else
 {
@@ -78,13 +78,16 @@ builder.Services.AddAmbrosiaOpenApi();
 
 var app = builder.Build();
 
+app.UseAmbrosiaAuthentication();
+
 app.MapOpenApi();
 
 // TLS is terminated by Caddy, the only service with published ports; the API
-// only ever speaks plain HTTP on the compose network.
-app.MapHealthChecks("/health");
+// only ever speaks plain HTTP on the compose network. Health is the one thing
+// answered without a token: compose and Caddy probe it, and neither signs in.
+app.MapHealthChecks("/health").AllowAnonymous();
 // Also reachable through Caddy, which only proxies /api/* to this service.
-app.MapHealthChecks("/api/health");
+app.MapHealthChecks("/api/health").AllowAnonymous();
 
 // Explicit, one call per feature: the HTTP surface must be readable without
 // running the app. ADR-0006.

@@ -16,6 +16,7 @@
     <PackageReference Include="Ardalis.Specification.EntityFrameworkCore" Version="9.3.1" />
     <PackageReference Include="FluentValidation" Version="12.1.1" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.11" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.11" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.11">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -34,7 +35,7 @@
   <Target Name="WriteOpenApiDocument" AfterTargets="Build"
           Condition=" '$(GenerateOpenApiDocumentOnBuild)' == 'true' ">
     <Exec Command="dotnet &quot;$(TargetPath)&quot; --write-openapi &quot;$(MSBuildProjectDirectory)/openapi.json&quot;"
-          EnvironmentVariables="ConnectionStrings__Ambrosia=Host=openapi-document-generation;Ambrosia__UserId=00000000-0000-0000-0000-000000000000" />
+          EnvironmentVariables="ConnectionStrings__Ambrosia=Host=openapi-document-generation;Ambrosia__Auth__Authority=https://openapi-document-generation.invalid" />
   </Target>
 
 </Project>

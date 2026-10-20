@@ -11,8 +11,8 @@ public sealed class HealthEndpointTests(PostgresFixture postgres)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
 
-        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
-        using var client = factory.CreateClient();
+        await using var factory = new AmbrosiaApiFactory(connectionString);
+        using var client = factory.CreateAnonymousClient();
 
         var response = await client.GetAsync("/health");
 
@@ -24,8 +24,8 @@ public sealed class HealthEndpointTests(PostgresFixture postgres)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
 
-        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
-        using var client = factory.CreateClient();
+        await using var factory = new AmbrosiaApiFactory(connectionString);
+        using var client = factory.CreateAnonymousClient();
 
         var response = await client.GetAsync("/api/health");
 

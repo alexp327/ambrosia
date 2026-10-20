@@ -10,7 +10,7 @@ namespace Ambrosia.Api.Tests;
 [Collection(PostgresCollection.Name)]
 public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
 {
-    private const string SomeoneElse = "7c9e4a11-0000-4000-8000-000000000abc";
+    private const string SomeoneElse = "user_test_someone_else";
 
     private readonly List<AmbrosiaApiFactory> _factories = [];
 
@@ -19,7 +19,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
 
-        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await using var factory = new AmbrosiaApiFactory(connectionString);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync($"/api/reviews?{ListPages.Whole}");
@@ -33,7 +33,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
 
-        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await using var factory = new AmbrosiaApiFactory(connectionString);
         using var client = factory.CreateClient();
 
         var reviews = await client.ListReviewsAsync();
@@ -54,7 +54,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
 
-        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await using var factory = new AmbrosiaApiFactory(connectionString);
         using var client = factory.CreateClient();
 
         var reviews = await client.ListReviewsAsync();
@@ -68,7 +68,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
 
-        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await using var factory = new AmbrosiaApiFactory(connectionString);
         using var client = factory.CreateClient();
 
         var reviews = await client.ListReviewsAsync();
@@ -85,7 +85,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
 
-        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await using var factory = new AmbrosiaApiFactory(connectionString);
         using var client = factory.CreateClient();
 
         var reviews = await client.ListReviewsAsync();
@@ -106,9 +106,8 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
 
-        await using var factory = new AmbrosiaApiFactory(
-            connectionString, "7c9e4a11-0000-4000-8000-000000000abc");
-        using var client = factory.CreateClient();
+        await using var factory = new AmbrosiaApiFactory(connectionString);
+        using var client = factory.CreateClientFor("user_test_someone_else");
 
         var reviews = await client.ListReviewsAsync();
 
@@ -121,7 +120,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Page_through_the_list_showing_every_review_exactly_once()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await SaveMany(client, 30);
 
         var first = await PageOf(client, "page=1&size=25");
@@ -140,7 +139,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Count_every_match_of_the_filters_whatever_page_is_asked_for()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await SaveMany(client, 30);
 
         // Ratings run 1 to 10 three times over, so 1..9 is 27 of the 30.
@@ -154,7 +153,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Return_no_rows_but_the_real_total_for_a_page_past_the_end()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var page = await PageOf(client, "page=4&size=25");
 
@@ -181,7 +180,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Refuse_a_missing_or_invalid_page_or_size(string query, string parameter)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var response = await client.GetAsync($"/api/reviews?{query}");
 
@@ -206,7 +205,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Narrow_the_list_by_rating(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var reviews = await client.ListReviewsAsync(query);
 
@@ -228,7 +227,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Reject_a_parameter_it_does_not_understand(string query)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var response = await client.GetAsync($"/api/reviews?{ListPages.Whole}&{query}");
 
@@ -249,7 +248,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Sort_the_list_by_one_key_in_either_direction(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         (await client.PostAsJsonAsync("/api/reviews", NewReview.Of(FakeCatalog.Unreviewed, rating: 6)))
             .EnsureSuccessStatusCode();
 
@@ -268,7 +267,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Reject_a_sort_it_does_not_understand(string query)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var response = await client.GetAsync($"/api/reviews?{ListPages.Whole}&{query}");
 
@@ -285,7 +284,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         (await someoneElse.PostAsJsonAsync("/api/reviews", NewReview.Of(FakeCatalog.Unreviewed, rating: 9)))
             .EnsureSuccessStatusCode();
 
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         var reviews = await client.ListReviewsAsync("rating=9");
 
         Assert.Equal(["Illmatic"], TitlesOf(reviews!));
@@ -304,7 +303,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Narrow_the_list_by_the_exact_credited_artist(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var reviews = await client.ListReviewsAsync(query);
 
@@ -325,7 +324,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
         string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await Save(client, Candidate("Jay-Z & Kanye West", "Watch the Throne"), dateReviewed: "2026-03-01");
         await Save(client, Candidate("Jay-Z", "The Blueprint"), dateReviewed: "2026-03-02");
         await Save(client, Candidate("Tyler, The Creator", "IGOR"), dateReviewed: "2026-03-03");
@@ -351,7 +350,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Narrow_the_list_by_recommender_as_typed(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var reviews = await client.ListReviewsAsync(query);
 
@@ -377,7 +376,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Search_the_list(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var reviews = await client.ListReviewsAsync(query);
 
@@ -399,7 +398,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Reject_a_text_filter_it_cannot_read(string query, string parameter)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var response = await client.GetAsync($"/api/reviews?{ListPages.Whole}&{query}");
 
@@ -419,7 +418,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Sort_text_without_regard_to_case_keeping_a_leading_the(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await Save(client, Candidate("dvsn", "Sept. 5th", "2016-04-01"), "Zoe", "2026-03-01");
         await Save(client, Candidate("The Beatles", "Abbey Road", "1969-09-26"), "", "2026-03-02");
         await Save(client, Candidate("Arca", "Xen", "2014-11-03"), "Bob", "2026-03-03");
@@ -436,7 +435,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Put_an_undated_project_first_among_its_artists()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await Save(client, Candidate("Radiohead", "OK Computer", "1997-05-21"), dateReviewed: "2026-03-01");
         await Save(client, Candidate("Radiohead", "My Iron Lung", null), dateReviewed: "2026-03-02");
         await Save(client, Candidate("Radiohead", "Pablo Honey", "1993"), dateReviewed: "2026-03-03");
@@ -465,7 +464,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Narrow_and_sort_the_list_by_the_type_a_reviewer_sees(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await SaveTyped(client);
 
         var reviews = await client.ListReviewsAsync(query);
@@ -479,7 +478,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Filter_and_sort_by_type_agree_with_the_type_each_review_shows()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await SaveTyped(client);
 
         var all = await client.ListReviewsAsync();
@@ -506,7 +505,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Reject_a_type_filter_it_cannot_read(string query)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var response = await client.GetAsync($"/api/reviews?{ListPages.Whole}&{query}");
 
@@ -530,7 +529,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Narrow_the_list_by_part_of_the_title(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await SaveDated(client);
 
         var reviews = await client.ListReviewsAsync(query);
@@ -549,7 +548,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Narrow_the_list_by_release_year(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await SaveDated(client);
 
         var reviews = await client.ListReviewsAsync(query);
@@ -567,7 +566,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Narrow_the_list_by_date_reviewed(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await SaveDated(client);
 
         var reviews = await client.ListReviewsAsync(query);
@@ -586,7 +585,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Sort_by_title_or_release_date(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await SaveDated(client);
 
         var reviews = await client.ListReviewsAsync(query);
@@ -602,7 +601,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Break_a_release_date_tie_by_date_reviewed(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await Save(client, Candidate("Various", "Later", "2001-01-01"), dateReviewed: "2026-03-01");
         await Save(client, Candidate("Various", "Earlier", "2001-01-01"), dateReviewed: "2026-03-02");
         await Save(client, Candidate("Various", "Unknown", null), dateReviewed: "2026-03-03");
@@ -626,7 +625,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Narrow_and_sort_the_list_by_date_recommended(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await SaveRecommended(client);
 
         var reviews = await client.ListReviewsAsync(query);
@@ -659,7 +658,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Reject_a_title_or_date_filter_it_cannot_read(string query, string parameter)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var response = await client.GetAsync($"/api/reviews?{ListPages.Whole}&{query}");
 
@@ -682,7 +681,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Narrow_the_list_by_owned_physically_or_being_in_the_backlog(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await SaveFlagged(client, Client(connectionString, SomeoneElse));
 
         var reviews = await client.ListReviewsAsync(query);
@@ -701,7 +700,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Sort_by_owned_physically_or_being_in_the_backlog(string query, string[] titles)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await SaveFlagged(client, Client(connectionString, SomeoneElse));
 
         var reviews = await client.ListReviewsAsync(query);
@@ -713,7 +712,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Say_which_reviews_are_of_projects_in_the_backlog()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await SaveFlagged(client, Client(connectionString, SomeoneElse));
 
         var reviews = await client.ListReviewsAsync();
@@ -739,7 +738,7 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
     public async Task Reject_a_yes_or_no_filter_it_cannot_read(string query, string parameter)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var response = await client.GetAsync($"/api/reviews?{ListPages.Whole}&{query}");
 
@@ -849,9 +848,9 @@ public sealed class ReviewListTests(PostgresFixture postgres) : IDisposable
 
     private HttpClient Client(string connectionString, string userId)
     {
-        var factory = new AmbrosiaApiFactory(connectionString, userId);
+        var factory = new AmbrosiaApiFactory(connectionString);
         _factories.Add(factory);
-        return factory.CreateClient();
+        return factory.CreateClientFor(userId);
     }
 
     public void Dispose()

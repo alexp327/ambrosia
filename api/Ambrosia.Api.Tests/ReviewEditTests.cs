@@ -10,14 +10,11 @@ namespace Ambrosia.Api.Tests;
 public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
 {
     private readonly List<AmbrosiaApiFactory> _factories = [];
-
-    private static readonly Guid UserId = Guid.Parse(AmbrosiaApiFactory.DefaultUserId);
-
     [Fact]
     public async Task Change_every_authored_field_and_show_it_on_a_later_read()
     {
         using var client = await ClientAsync();
-        var id = FixtureData.ReviewsFor(UserId)[0].Id;
+        var id = Seeded.Reviews[0].Id;
 
         var response = await client.PatchAsJsonAsync($"/api/reviews/{id}", new
         {
@@ -48,7 +45,7 @@ public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
     public async Task Ignore_the_old_redux_flag()
     {
         using var client = await ClientAsync();
-        var id = FixtureData.ReviewsFor(UserId)[0].Id;
+        var id = Seeded.Reviews[0].Id;
 
         var response = await client.PatchAsJsonAsync($"/api/reviews/{id}", new { needsReduxReview = true });
 
@@ -78,7 +75,7 @@ public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
     public async Task Leave_alone_every_field_the_request_did_not_supply()
     {
         using var client = await ClientAsync();
-        var seeded = FixtureData.ReviewsFor(UserId)[0];
+        var seeded = Seeded.Reviews[0];
 
         var response = await client.PatchAsJsonAsync($"/api/reviews/{seeded.Id}", new { rating = 7 });
 
@@ -95,7 +92,7 @@ public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
     public async Task Clear_free_text_when_it_is_supplied_as_empty()
     {
         using var client = await ClientAsync();
-        var id = FixtureData.ReviewsFor(UserId)[0].Id;
+        var id = Seeded.Reviews[0].Id;
 
         var response = await client.PatchAsJsonAsync($"/api/reviews/{id}", new { notes = "" });
 
@@ -109,7 +106,7 @@ public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
     public async Task The_date_recommended_is_set_corrected_and_cleared()
     {
         using var client = await ClientAsync();
-        var seeded = FixtureData.ReviewsFor(UserId)[0];
+        var seeded = Seeded.Reviews[0];
 
         var set = await client.PatchAsJsonAsync($"/api/reviews/{seeded.Id}", new { dateRecommended = "2026-01-01" });
 
@@ -174,7 +171,7 @@ public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
     public async Task An_edit_to_a_future_or_malformed_date_recommended_is_rejected(string dateRecommended)
     {
         using var client = await ClientAsync(Today);
-        var seeded = FixtureData.ReviewsFor(UserId)[0];
+        var seeded = Seeded.Reviews[0];
         (await client.PatchAsJsonAsync($"/api/reviews/{seeded.Id}", new { dateRecommended = "2026-01-01" }))
             .EnsureSuccessStatusCode();
 
@@ -196,7 +193,7 @@ public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
     public async Task Reject_a_rating_outside_one_to_ten_and_persist_nothing(int rating)
     {
         using var client = await ClientAsync();
-        var seeded = FixtureData.ReviewsFor(UserId)[0];
+        var seeded = Seeded.Reviews[0];
 
         var response = await client.PatchAsJsonAsync(
             $"/api/reviews/{seeded.Id}", new { rating, notes = "Should not be saved." });
@@ -212,11 +209,10 @@ public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
     public async Task Do_not_edit_a_review_belonging_to_a_different_user()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        var seeded = FixtureData.ReviewsFor(UserId)[0];
+        var seeded = Seeded.Reviews[0];
 
-        await using var factory = new AmbrosiaApiFactory(
-            connectionString, "7c9e4a11-0000-4000-8000-000000000abc");
-        using var client = factory.CreateClient();
+        await using var factory = new AmbrosiaApiFactory(connectionString);
+        using var client = factory.CreateClientFor("user_test_someone_else");
 
         var response = await client.PatchAsJsonAsync($"/api/reviews/{seeded.Id}", new { rating = 1 });
 
@@ -229,7 +225,7 @@ public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
     private async Task<HttpClient> ClientAsync(TimeProvider? time = null)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId, time: time);
+        var factory = new AmbrosiaApiFactory(connectionString, time: time);
         _factories.Add(factory);
         return factory.CreateClient();
     }

@@ -51,7 +51,7 @@ public sealed class BacklogRandomTests(PostgresFixture postgres) : IDisposable
     public async Task Pick_from_the_whole_backlog_with_no_parameters()
     {
         _connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(_connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(_connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         (await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Dummy))).EnsureSuccessStatusCode();
 
         Assert.Equal("Dummy", await PickedTitleAsync(client, ""));
@@ -95,7 +95,7 @@ public sealed class BacklogRandomTests(PostgresFixture postgres) : IDisposable
     public async Task Say_so_when_the_backlog_is_empty()
     {
         _connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(_connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(_connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         await AssertNothingToPickAsync(client, "");
     }
@@ -133,8 +133,8 @@ public sealed class BacklogRandomTests(PostgresFixture postgres) : IDisposable
     public async Task Pick_only_from_the_users_own_backlog()
     {
         _connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(_connectionString, AmbrosiaApiFactory.DefaultUserId);
-        using var someoneElse = Client(_connectionString, "7c9e4a11-0000-4000-8000-000000000abc");
+        using var client = Client(_connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
+        using var someoneElse = Client(_connectionString, "user_test_someone_else");
         (await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Illmatic))).EnsureSuccessStatusCode();
         foreach (var candidate in new[] { Dummy, Illmatic })
         {
@@ -161,7 +161,7 @@ public sealed class BacklogRandomTests(PostgresFixture postgres) : IDisposable
     private async Task<HttpClient> BacklogAsync()
     {
         _connectionString = await postgres.CreateMigratedDatabaseAsync();
-        var client = Client(_connectionString, AmbrosiaApiFactory.DefaultUserId);
+        var client = Client(_connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         (ProjectCandidate Candidate, string? Recommender, bool Priority)[] added =
         [
@@ -201,9 +201,9 @@ public sealed class BacklogRandomTests(PostgresFixture postgres) : IDisposable
 
     private HttpClient Client(string connectionString, string userId)
     {
-        var factory = new AmbrosiaApiFactory(connectionString, userId);
+        var factory = new AmbrosiaApiFactory(connectionString);
         _factories.Add(factory);
-        return factory.CreateClient();
+        return factory.CreateClientFor(userId);
     }
 
     public void Dispose()

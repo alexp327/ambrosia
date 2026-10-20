@@ -54,7 +54,7 @@ public sealed class MigrationTests(PostgresFixture postgres)
     {
         var connectionString = await postgres.CreateDatabaseAsync();
 
-        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await using var factory = new AmbrosiaApiFactory(connectionString);
 
         var error = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
         Assert.Contains("pending migration", error.Message);

@@ -9,7 +9,7 @@ namespace Ambrosia.Api.Tests;
 [Collection(PostgresCollection.Name)]
 public sealed class FixtureSeedTests(PostgresFixture postgres)
 {
-    private static readonly Guid UserId = Guid.Parse(AmbrosiaApiFactory.DefaultUserId);
+    private const string Owner = "user_test_seed_owner";
 
     [Fact]
     public async Task Seed_every_fixture_and_stay_idempotent()
@@ -20,33 +20,51 @@ public sealed class FixtureSeedTests(PostgresFixture postgres)
         Assert.Equal(0, await SeedAsync(connectionString));
 
         Assert.Equal(FixtureData.Projects.Count, await RowCountAsync(connectionString, "projects"));
-        Assert.Equal(FixtureData.ReviewsFor(UserId).Count, await RowCountAsync(connectionString, "reviews"));
-        Assert.Equal(1, await RowCountAsync(connectionString, $"users WHERE id = '{UserId}' AND clerk_user_id IS NULL"));
+        Assert.Equal(Seeded.Reviews.Count, await RowCountAsync(connectionString, "reviews"));
+        Assert.Equal(1, await RowCountAsync(connectionString, $"users WHERE clerk_user_id = '{Owner}'"));
     }
 
-    /// <summary>The configured User's row is theirs once it exists: seeding leaves it as found.</summary>
     [Fact]
-    public async Task Leave_an_existing_User_alone()
+    public async Task Make_the_fixtures_visible_to_the_named_User_when_they_sign_in()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        await ExecuteAsync(
-            connectionString,
-            $"INSERT INTO users (id, clerk_user_id, created_at) VALUES ('{UserId}', 'user_2abc', '2026-01-01T00:00:00Z');");
 
         Assert.Equal(0, await SeedAsync(connectionString));
 
-        Assert.Equal(1, await RowCountAsync(connectionString, $"users WHERE clerk_user_id = 'user_2abc'"));
-        Assert.Equal(FixtureData.ReviewsFor(UserId).Count, await RowCountAsync(connectionString, "reviews"));
+        await using var factory = new AmbrosiaApiFactory(connectionString);
+        using var owner = factory.CreateClientFor(Owner);
+        using var someoneElse = factory.CreateClientFor("user_test_someone_else");
+        Assert.Equal(Seeded.Reviews.Count, (await owner.ListReviewsAsync()).Length);
+        Assert.Empty(await someoneElse.ListReviewsAsync());
+    }
+
+    /// <summary>
+    /// A User already bound to the Clerk ID is the one seeded into, so seeding
+    /// a staging owner's library never makes them a second, empty User.
+    /// </summary>
+    [Fact]
+    public async Task Seed_into_the_User_already_bound_to_the_Clerk_ID()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        var existing = Guid.NewGuid();
+        await ExecuteAsync(
+            connectionString,
+            $"INSERT INTO users (id, clerk_user_id, created_at) VALUES ('{existing}', '{Owner}', '2026-01-01T00:00:00Z');");
+
+        Assert.Equal(0, await SeedAsync(connectionString));
+
+        Assert.Equal(1, await RowCountAsync(connectionString, "users"));
+        Assert.Equal(Seeded.Reviews.Count, await RowCountAsync(connectionString, $"reviews WHERE user_id = '{existing}'"));
     }
 
     [Fact]
     public async Task Leave_a_fixture_Review_the_reviewer_replaced_alone()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        var fixture = FixtureData.ReviewsFor(UserId)[0];
+        var fixture = Seeded.Reviews[0];
         // Deleted outright, so it must come back: the replaced row is skipped,
         // not the whole run.
-        var deleted = FixtureData.ReviewsFor(UserId)[1];
+        var deleted = Seeded.Reviews[1];
         var replacement = Guid.NewGuid();
 
         Assert.Equal(0, await SeedAsync(connectionString));
@@ -55,7 +73,8 @@ public sealed class FixtureSeedTests(PostgresFixture postgres)
             $"""
             DELETE FROM reviews WHERE id IN ('{fixture.Id}', '{deleted.Id}');
             INSERT INTO reviews (id, user_id, project_id, rating, notes, highlights, recommender, date_reviewed, owned_physically)
-            VALUES ('{replacement}', '{UserId}', '{fixture.ProjectId}', 2, '', '', '', '2026-02-01', false);
+            SELECT '{replacement}', id, '{fixture.ProjectId}', 2, '', '', '', '2026-02-01', false
+            FROM users WHERE clerk_user_id = '{Owner}';
             """);
 
         Assert.Equal(0, await SeedAsync(connectionString));
@@ -84,7 +103,7 @@ public sealed class FixtureSeedTests(PostgresFixture postgres)
     }
 
     private static Task<int> SeedAsync(string connectionString) =>
-        FixtureSeedEntrypoint.RunAsync(connectionString, NullLogger.Instance, UserId);
+        FixtureSeedEntrypoint.RunAsync(connectionString, NullLogger.Instance, Owner);
 
     private static async Task ExecuteAsync(string connectionString, string sql)
     {
