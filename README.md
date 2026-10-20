@@ -99,7 +99,6 @@ One repo. Not two — a change touching schema, endpoint, and form must be one P
 
 ```
 api/          .NET 10 Web API + integration tests
-tools/        one-off importer (its own solution, never shipped in the app)
 web/          React SPA
 infra/        Caddyfile, deploy script, setup wizard
 scripts/      local env generation, stack test, image smoke test
@@ -288,23 +287,8 @@ No React component tests in MVP: low value, high churn.
 
 ## The import
 
-A one-off tool in `tools/Ambrosia.Import/`, run from a laptop — see its README
-for the columns it reads and the two commands. Never shipped in the app.
-No upload UI, no match-review screen, no re-import path.
-
-- **Pass 1** — for each spreadsheet row, query MusicBrainz. Auto-match on
-  `score >= 95` plus an artist string match. Write `matched.csv` and
-  `unmatched.csv`.
-- **Manual** — fill MBIDs into `unmatched.csv` by hand via the MusicBrainz web
-  UI. Rows left blank are dropped.
-- **Pass 2** — import both files, writing through the HTTP API rather than the
-  database, so there is exactly one write path into the data. Safe to re-run:
-  rows already imported come back as "already present".
-
-Expect ~20% to need manual attention. Budget an evening.
-
-The same two passes take the "Need to Listen to" sheet with `--kind backlog`,
-posting Backlog Entries with their Recommender, Priority and Date Recommended.
+The spreadsheet was imported once by a one-off tool, since retired; it is in
+git history.
 
 ## Explicitly not in MVP
 
