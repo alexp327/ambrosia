@@ -67,8 +67,8 @@ public static class FixtureData
         $"https://coverartarchive.org/release-group/{musicBrainzId}/front-250";
 
     /// <summary>
-    /// Reviews are stamped with the deployment's configured user identifier, so
-    /// staging shows them rather than filtering them all out as someone else's.
+    /// Reviews are stamped with the User they are seeded for, so that User sees
+    /// them rather than the app filtering them all out as someone else's.
     /// Every rating here is in range, so the factory cannot fail.
     /// </summary>
     public static IReadOnlyList<Review> ReviewsFor(Guid userId) =>

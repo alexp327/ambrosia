@@ -59,7 +59,7 @@ rule can change without a migration.
 | Column | Notes |
 |---|---|
 | `id` | uuid pk |
-| `user_id` | uuid — hardcoded single user for now, from config |
+| `user_id` | uuid fk → users: the User the Review belongs to |
 | `project_id` | uuid fk → projects |
 | `rating` | int, 1-10 |
 | `notes` | text |
@@ -76,7 +76,7 @@ a Project revises the Review in place; rating history is not kept.
 Four containers, one `docker-compose.yml`, one persistent volume for Postgres.
 
 ```
-caddy   → TLS (Let's Encrypt) + basic_auth. The only public surface.
+caddy   → TLS (Let's Encrypt) + routing. The only public surface.
 web     → React SPA
 api     → .NET 10 Web API
 db      → Postgres, persistent volume
@@ -87,8 +87,9 @@ runs EF Core migrations to completion before `api` starts
 (`depends_on: condition: service_completed_successfully`). Migrations never run
 on API startup — a deploy must fail loudly at a named step.
 
-The same image also seeds fixture reviews under `--seed-fixtures`, run by hand
-against a new environment (`make seed` locally). It is never part of a deploy:
+The same image also seeds fixture reviews under `--seed-fixtures <clerk-user-id>`,
+into that User's library, run by hand against a new environment (`make seed`
+locally). It is never part of a deploy:
 re-seeding a database someone has used would bring back every fixture they
 deleted.
 
@@ -129,9 +130,28 @@ test uses the fixture one. ADR-0009.
 
 ### Auth
 
-There is none, by design. Caddy does `basic_auth` with a bcrypt hash from an
-env var; the API trusts every request it receives. `user_id` is a single
-hardcoded UUID from config. No login page, no ASP.NET Identity, no cookie.
+Users sign in with [Clerk](https://clerk.com). Signed out, the SPA renders only
+Clerk's sign-in; there is no sign-up route, because the Clerk instance is
+invite-only: Users are invited from its dashboard. The header carries Clerk's
+account menu, which is how a User signs out.
+
+The SPA sends `Authorization: Bearer <token>` on every API request, from Clerk's
+`getToken()`. The API validates it as a standard JWT against the configured
+authority (`Ambrosia__Auth__Authority`, the Clerk instance's Frontend API URL)
+and refuses anything without a valid one with 401 — every endpoint but health.
+A 401 in the SPA signs the User out, back to sign-in. Caddy does no access
+control.
+
+Ambrosia keeps its own `users` table keyed by Guid, with the Clerk user ID as
+an external key and nothing else: no name, email or avatar. A User's row is
+made on their first signed-in request. Reviews and Backlog Entries belong to a
+User and are visible only to them; Projects are shared. See ADR-0014, including
+why an existing library's User must be bound to its owner's Clerk ID *before*
+they first sign in to that environment.
+
+The publishable key reaches the SPA at runtime, from `/config.js`, which the web
+container writes from `CLERK_PUBLISHABLE_KEY` when it starts. One web image runs
+on staging (development instance) and production (production instance).
 
 ## Deployment
 
@@ -141,8 +161,8 @@ One cheap cloud VM. Production runs the same compose file you run locally.
 - **staging** — `dev.yourdomain`, same VM, `docker compose -p staging` with its
   own database and ports, deployed from the PR branch. Not a copy of prod data;
   seeded with fixture reviews once, by hand, when the environment is new:
-  `bash /opt/ambrosia/staging/seed-on-vm.sh staging` on the VM, after its first
-  deploy. Deploys never seed.
+  `bash /opt/ambrosia/staging/seed-on-vm.sh staging <your-dev-clerk-user-id>` on
+  the VM, after its first deploy, into your staging library. Deploys never seed.
 
 ### Pipeline
 
@@ -172,13 +192,25 @@ accepts a branch or tag anyway.
 
 ### Secrets
 
-GitHub Actions repo secrets: `VM_SSH_HOST`, `VM_SSH_USER`, `VM_SSH_KEY`,
-`GHCR_READ_TOKEN`. Nothing else — a compromised Actions token cannot reach the
-database password.
+GitHub Actions repo secrets:
+
+- `VM_SSH_HOST`, `VM_SSH_USER`, `VM_SSH_KEY`, `GHCR_READ_TOKEN` — reaching the
+  VM and the registry.
+- `CLERK_PUBLISHABLE_KEY`, `CLERK_FRONTEND_API_URL` — the Clerk **development**
+  instance, used by CI's stack test and by the staging deploy.
+- `CLERK_SECRET_KEY`, `E2E_CLERK_USER_ID` — the development instance's secret
+  key and the e2e test User's ID, for the browser journeys' sign-in and the
+  stack test's fixture seed. Never reach the VM.
+- `PRODUCTION_CLERK_PUBLISHABLE_KEY`, `PRODUCTION_CLERK_FRONTEND_API_URL` — the
+  Clerk **production** instance, used by the production deploy only. Named
+  apart so production can never fall back to the development instance.
+
+Nothing else — a compromised Actions token cannot reach the database password.
 
 The VM holds `/opt/ambrosia/production.env` and `/opt/ambrosia/staging.env`,
-written once by `infra/wizard.sh` and never touched by CI: Postgres password,
-Caddy bcrypt hash, user UUID. Rotating a password requires no deploy.
+written once by `infra/wizard.sh` and never touched by CI: Postgres password and
+site addresses. Rotating a password requires no deploy. The Clerk values are
+not in them: each deploy passes its environment's.
 
 ### Setting up the VM
 
@@ -198,15 +230,22 @@ only to work on the code directly.
 
 ```
 make up          # generates local credentials if absent, then compose up
-                 # http://localhost:8080, basic auth ambrosia / ambrosia
-make seed        # fixture reviews for a new environment, once, with the stack up
+                 # http://localhost:8080, sign in with a development-instance User
+make seed        # fixture reviews into the e2e test User, once, with the stack up
+                 # (`make seed CLERK_USER_ID=user_...` for someone else)
 make test        # API integration tests, then the full stack test
 make test-api    # the app in-process against a throwaway Postgres, over HTTP
-make test-stack  # health, basic auth, isolation, persistence, migration failure
+make test-stack  # health, the token gate, isolation, persistence, migration failure
 ```
 
 `.env` is generated, gitignored, and holds the only credentials on the machine.
-`.env.example` documents every variable.
+Local stacks sign in against Clerk's development instance: `make up` asks for
+its publishable key, Frontend API URL and secret key, and the e2e test User's
+ID, unless they are already in the environment. `.env.example` documents every
+variable.
+
+The API tests need no Clerk at all: the test host trusts a signing key of its
+own, and hands out clients signed in as any Clerk user ID a test names.
 
 ### Tests
 
@@ -221,8 +260,11 @@ assertions read the database with SQL, because the schema is what is under test.
 See ADR-0004.
 
 `scripts/test-stack.sh` covers what in-process tests cannot: that the compose
-stack comes up healthy, that Caddy is the only way in, that data survives a
-restart, and that a failing migration stops the API from ever starting.
+stack comes up healthy, that Caddy is the only way in, that `/api/*` without a
+token is refused while health is not, that the publishable key is the
+container's rather than the build's, that data survives a restart, and that a
+failing migration stops the API from ever starting. Its browser journeys sign in
+with `@clerk/testing` as the e2e test User.
 
 `scripts/smoke-test-image.sh` runs a built image the way production runs it, so
 that a green build means the artifact works and not merely that the source did.
@@ -270,8 +312,9 @@ Each of these was considered and cut. Do not add them without deciding to.
 
 - **Recommendations** (the second spreadsheet tab) — P0 *after* MVP. Until
   then the `recommender` text field carries it. It will become its own table.
-- **Social** — friends, shared recommendation queues. The only concession made
-  now is `user_id` on `reviews` and UUID keys. Nothing else.
+- **Social** — friends, seeing other Users' Reviews, shared recommendation
+  queues. Users exist, but each library is private; Projects are the only
+  thing they share.
 - **Track-level reviews** — highlights are prose.
 - **Review history / rating over time** — Reviews are revised in place.
 - **Tags / playlists** — cut. Genre belongs to Project.
@@ -280,7 +323,8 @@ Each of these was considered and cut. Do not add them without deciding to.
 - **Sort controls, filter by rating/year/genre, stats pages, pagination.**
 - **Per-PR ephemeral environments** — one persistent staging stack instead.
 - **Prod→staging data sync.**
-- **Real authentication, user accounts, login page.**
+- **Deleting a User** and their data — done by hand if ever needed.
+- **Open sign-up** — Users are invited from the Clerk dashboard.
 - **CSV upload / import UI.**
 
 ## Suggested build order
@@ -290,8 +334,7 @@ Plumbing before features, but not before something exists to deploy.
 1. Compose stack up locally: Postgres + a .NET API returning hardcoded JSON +
    a React page rendering it. Nothing real.
 2. Domain + `migrator` service + the two tables.
-3. Buy the domain, provision the VM, Caddy with TLS and basic auth, deploy by
-   hand once.
+3. Buy the domain, provision the VM, Caddy with TLS, deploy by hand once.
 4. CI: build → GHCR → SSH deploy. Prod first, staging second.
 5. Review CRUD against real data. Now the tests are worth writing.
 6. `IProjectCatalog` + MusicBrainz search + New Review screen.

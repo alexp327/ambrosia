@@ -173,8 +173,8 @@ TanStack Query, all of it. Every read is a `useQuery`; every write is a
 in a per-feature factory object, never assembled inline at a call site.
 
 There is no hand-rolled fetching hook. Optimistic updates are deliberately not
-used — a rollback path is not worth maintaining for a single-user app on a
-local network.
+used — a rollback path is not worth maintaining for an app whose Users each
+edit only their own library.
 
 ### Types
 
@@ -218,7 +218,7 @@ short, by seam:
 |---|---|
 | HTTP, in-process, real Postgres | **Primary.** Every endpoint's behaviour. |
 | Handler with faked repository | Only handlers with ≥2 branches. |
-| Playwright vs. compose stack | Full journeys through Caddy and basic auth. |
+| Playwright vs. compose stack | Full journeys through Caddy, signed in with Clerk. |
 | Vitest on pure modules | Frontend derivations only. |
 | Stubbed `HttpMessageHandler` | Outbound behaviour only: retry, pacing, identification, caching, and which tags count as genres. ADR-0009. |
 
