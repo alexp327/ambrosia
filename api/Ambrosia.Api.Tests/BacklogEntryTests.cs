@@ -14,7 +14,7 @@ namespace Ambrosia.Api.Tests;
 [Collection(PostgresCollection.Name)]
 public sealed class BacklogEntryTests(PostgresFixture postgres) : IDisposable
 {
-    private const string SomeoneElse = "7c9e4a11-0000-4000-8000-000000000abc";
+    private const string SomeoneElse = "user_test_someone_else";
 
     private static readonly ProjectCandidate Fresh = FakeCatalog.Unreviewed;
 
@@ -473,11 +473,11 @@ public sealed class BacklogEntryTests(PostgresFixture postgres) : IDisposable
         (await response.Content.ReadFromJsonAsync<JsonElement>())
             .GetProperty("project").GetProperty("id").GetGuid();
 
-    private HttpClient Client(string connectionString, string? userId = null, TimeProvider? time = null)
+    private HttpClient Client(string connectionString, string userId = AmbrosiaApiFactory.DefaultClerkUserId, TimeProvider? time = null)
     {
-        var factory = new AmbrosiaApiFactory(connectionString, userId ?? AmbrosiaApiFactory.DefaultUserId, time: time);
+        var factory = new AmbrosiaApiFactory(connectionString, time: time);
         _factories.Add(factory);
-        return factory.CreateClient();
+        return factory.CreateClientFor(userId);
     }
 
     public void Dispose()

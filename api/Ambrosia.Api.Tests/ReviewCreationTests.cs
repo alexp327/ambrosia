@@ -11,8 +11,7 @@ namespace Ambrosia.Api.Tests;
 [Collection(PostgresCollection.Name)]
 public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
 {
-    private static readonly Guid UserId = Guid.Parse(AmbrosiaApiFactory.DefaultUserId);
-    private const string SomeoneElse = "7c9e4a11-0000-4000-8000-000000000abc";
+    private const string SomeoneElse = "user_test_someone_else";
 
     /// <summary>The candidate no fixture Project exists for, so saving creates one.</summary>
     private static readonly ProjectCandidate Fresh = FakeCatalog.Unreviewed;
@@ -26,7 +25,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task Read_a_created_review_back_with_every_field_intact()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
 
@@ -47,7 +46,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task A_review_has_no_date_recommended_unless_written_with_one()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
 
@@ -60,7 +59,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task A_review_is_written_with_a_date_recommended()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var created = await client.PostAsJsonAsync(
             "/api/reviews", NewReview.Of(Fresh, dateRecommended: "2026-02-14"));
@@ -83,7 +82,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task A_review_is_written_with_today_as_its_date_recommended()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId, time: Today);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId, time: Today);
 
         var created = await client.PostAsJsonAsync(
             "/api/reviews", NewReview.Of(Fresh, dateRecommended: "2026-03-01"));
@@ -99,7 +98,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task A_review_with_a_future_or_malformed_date_recommended_is_not_saved(string dateRecommended)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId, time: Today);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId, time: Today);
 
         var created = await client.PostAsJsonAsync(
             "/api/reviews", NewReview.Of(Fresh, dateRecommended: dateRecommended));
@@ -118,7 +117,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task Ignore_the_old_redux_flag()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var created = await client.PostAsJsonAsync("/api/reviews", new
         {
@@ -144,7 +143,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task Say_a_new_review_of_a_backlogged_project_is_in_the_backlog()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         (await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh))).EnsureSuccessStatusCode();
 
         var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
@@ -161,7 +160,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task Store_the_picked_candidate_as_a_project_of_our_own()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
 
@@ -187,7 +186,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task Reuse_the_project_when_the_candidate_has_been_reviewed_before()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var mine = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var mine = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         using var theirs = Client(connectionString, SomeoneElse);
 
         var first = await mine.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
@@ -211,7 +210,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         {
             Art = { [Fresh.MusicBrainzId] = "https://coverartarchive.example/front-250.jpg" },
         };
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId, coverArt: art);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId, coverArt: art);
 
         var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
 
@@ -226,7 +225,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task Save_a_review_of_a_project_the_archive_has_no_art_for()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
 
@@ -245,7 +244,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
         using var client = Client(
             connectionString,
-            AmbrosiaApiFactory.DefaultUserId,
+            AmbrosiaApiFactory.DefaultClerkUserId,
             coverArt: new FakeCoverArtSource { Failing = true });
 
         var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
@@ -259,7 +258,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task Show_a_created_review_in_the_list_straight_away()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh));
 
@@ -271,8 +270,8 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task Refuse_a_second_review_of_a_project_and_name_the_first()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
-        var alreadyReviewed = FixtureData.ReviewsFor(UserId)[0];
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
+        var alreadyReviewed = Seeded.Reviews[0];
 
         var response = await client.PostAsJsonAsync(
             "/api/reviews", NewReview.Of(FakeCatalog.FixtureCandidates[0]));
@@ -297,16 +296,16 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         var theirs = await someoneElse.ListReviewsAsync();
         Assert.Single(theirs!);
 
-        using var mine = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var mine = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         var ours = await mine.ListReviewsAsync();
-        Assert.Equal(FixtureData.ReviewsFor(UserId).Count, ours!.Length);
+        Assert.Equal(Seeded.Reviews.Count, ours!.Length);
     }
 
     [Fact]
     public async Task Ignore_a_user_identifier_sent_by_the_client()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var response = await client.PostAsJsonAsync("/api/reviews", new
         {
@@ -329,7 +328,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task Reject_a_rating_outside_one_to_ten_and_persist_nothing(int rating)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var response = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh, rating));
 
@@ -347,7 +346,7 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     public async Task Refuse_a_review_of_a_project_with_no_musicbrainz_identifier()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var response = await client.PostAsJsonAsync("/api/reviews", new
         {
@@ -373,9 +372,9 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
         ICoverArtSource? coverArt = null,
         TimeProvider? time = null)
     {
-        var factory = new AmbrosiaApiFactory(connectionString, userId, catalog, coverArt, time);
+        var factory = new AmbrosiaApiFactory(connectionString, catalog, coverArt, time);
         _factories.Add(factory);
-        return factory.CreateClient();
+        return factory.CreateClientFor(userId);
     }
 
     public void Dispose()

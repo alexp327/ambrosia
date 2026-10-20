@@ -109,7 +109,7 @@ public sealed class BacklogTests(PostgresFixture postgres) : IDisposable
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
         using var mine = Client(connectionString);
-        using var theirs = Client(connectionString, "7c9e4a11-0000-4000-8000-000000000abc");
+        using var theirs = Client(connectionString, "user_test_someone_else");
 
         var first = await theirs.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh));
         var second = await mine.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh));
@@ -185,7 +185,7 @@ public sealed class BacklogTests(PostgresFixture postgres) : IDisposable
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
         using var mine = Client(connectionString);
-        using var theirs = Client(connectionString, "7c9e4a11-0000-4000-8000-000000000abc");
+        using var theirs = Client(connectionString, "user_test_someone_else");
 
         (await theirs.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh))).EnsureSuccessStatusCode();
 
@@ -201,13 +201,12 @@ public sealed class BacklogTests(PostgresFixture postgres) : IDisposable
 
     private HttpClient Client(
         string connectionString,
-        string? userId = null,
+        string userId = AmbrosiaApiFactory.DefaultClerkUserId,
         ICoverArtSource? coverArt = null)
     {
-        var factory = new AmbrosiaApiFactory(
-            connectionString, userId ?? AmbrosiaApiFactory.DefaultUserId, coverArt: coverArt);
+        var factory = new AmbrosiaApiFactory(connectionString, coverArt: coverArt);
         _factories.Add(factory);
-        return factory.CreateClient();
+        return factory.CreateClientFor(userId);
     }
 
     public void Dispose()

@@ -91,6 +91,10 @@ Handlers never touch `AmbrosiaDbContext`. Reads and writes go through
   command with two writes has no rollback between them. See ADR-0007.
 - A repository method beyond the Ardalis base set is a smell. Reach for a
   specification first.
+- Code that runs outside dispatch — the request middleware that resolves the
+  current User, and the migrate and seed entrypoints — uses `AmbrosiaDbContext`
+  directly. Finding or making a User for a Clerk ID is `UserProvisioning`, and
+  both sign-in and the seed go through it.
 
 ### Domain model
 
@@ -153,7 +157,8 @@ if it is stale — a contract that is not diffable is a contract that drifts.
 ```
 web/src/
 ├── features/<feature>/   components, hooks and pure helpers for one feature
-├── chrome/               the header, bottom bar and footer every screen shares
+├── chrome/               the header, bottom bar and footer every screen shares,
+│                         and the sign-in session around them
 ├── listing/              filter chips, sort, pager and URL view every list shares; a
 │                         list declares its own fields in its feature
 ├── components/           controls more than one feature uses
@@ -173,8 +178,8 @@ TanStack Query, all of it. Every read is a `useQuery`; every write is a
 in a per-feature factory object, never assembled inline at a call site.
 
 There is no hand-rolled fetching hook. Optimistic updates are deliberately not
-used — a rollback path is not worth maintaining for a single-user app on a
-local network.
+used — a rollback path is not worth maintaining for an app whose Users each
+edit only their own library.
 
 ### Types
 
@@ -218,7 +223,7 @@ short, by seam:
 |---|---|
 | HTTP, in-process, real Postgres | **Primary.** Every endpoint's behaviour. |
 | Handler with faked repository | Only handlers with ≥2 branches. |
-| Playwright vs. compose stack | Full journeys through Caddy and basic auth. |
+| Playwright vs. compose stack | Full journeys through Caddy, signed in with Clerk. |
 | Vitest on pure modules | Frontend derivations only. |
 | Stubbed `HttpMessageHandler` | Outbound behaviour only: retry, pacing, identification, caching, and which tags count as genres. ADR-0009. |
 

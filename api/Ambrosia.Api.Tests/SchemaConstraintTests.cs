@@ -19,8 +19,10 @@ public sealed class SchemaConstraintTests(PostgresFixture postgres)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
 
+        var userId = await InsertUserAsync(connectionString, clerkUserId: null);
+
         var error = await Assert.ThrowsAsync<PostgresException>(
-            () => InsertReviewAsync(connectionString, DefaultUserId, FixtureData.Projects[0].Id, rating));
+            () => InsertReviewAsync(connectionString, userId, FixtureData.Projects[0].Id, rating));
 
         Assert.Contains("ck_reviews_rating_range", error.Message);
     }
@@ -109,9 +111,6 @@ public sealed class SchemaConstraintTests(PostgresFixture postgres)
         await InsertUserAsync(connectionString, clerkUserId: null);
         await InsertUserAsync(connectionString, clerkUserId: null);
     }
-
-    private static readonly Guid DefaultUserId = Guid.Parse(AmbrosiaApiFactory.DefaultUserId);
-
     private static async Task<Guid> InsertUserAsync(string connectionString, string? clerkUserId)
     {
         var id = Guid.NewGuid();

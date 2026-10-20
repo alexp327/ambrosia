@@ -12,7 +12,7 @@ namespace Ambrosia.Api.Tests;
 [Collection(PostgresCollection.Name)]
 public sealed class BacklogPickerValuesTests(PostgresFixture postgres) : IDisposable
 {
-    private const string SomeoneElse = "7c9e4a11-0000-4000-8000-000000000abc";
+    private const string SomeoneElse = "user_test_someone_else";
 
     private readonly List<AmbrosiaApiFactory> _factories = [];
 
@@ -21,7 +21,7 @@ public sealed class BacklogPickerValuesTests(PostgresFixture postgres) : IDispos
     public async Task Offer_nothing_while_the_backlog_is_empty()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var values = await client.GetFromJsonAsync<JsonElement>("/api/backlog/picker-values");
 
@@ -36,7 +36,7 @@ public sealed class BacklogPickerValuesTests(PostgresFixture postgres) : IDispos
     public async Task Offer_each_value_once_in_alphabetical_order()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await Backlog(client, Candidate("Radiohead", "OK Computer", "art rock", "alternative rock"), "bob");
         await Backlog(client, Candidate("Nas", "Illmatic", "hip hop"), "Bob");
         await Backlog(client, Candidate("Nas", "Stillmatic", "hip hop", "East Coast hip hop"), "");
@@ -55,7 +55,7 @@ public sealed class BacklogPickerValuesTests(PostgresFixture postgres) : IDispos
     public async Task Offer_each_type_once_as_a_reviewer_sees_it()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await Backlog(client, Candidate("Chance the Rapper", "Acid Rap") with { SecondaryTypes = ["Mixtape/Street"] }, "");
         await Backlog(client, Candidate("Radiohead", "My Iron Lung") with { PrimaryType = "EP" }, "");
         await Backlog(client, Candidate("Nas", "Illmatic"), "");
@@ -74,7 +74,7 @@ public sealed class BacklogPickerValuesTests(PostgresFixture postgres) : IDispos
         using var someoneElse = Client(connectionString, SomeoneElse);
         await Backlog(someoneElse, Candidate("Portishead", "Dummy", "trip hop") with { PrimaryType = "Single" }, "Their sister");
 
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await Backlog(client, Candidate("Nas", "Illmatic", "hip hop"), "A friend");
         var values = await client.GetFromJsonAsync<JsonElement>("/api/backlog/picker-values");
 
@@ -92,7 +92,7 @@ public sealed class BacklogPickerValuesTests(PostgresFixture postgres) : IDispos
     public async Task Offer_nothing_that_is_only_reviewed()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         (await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Candidate("Arca", "Xen", "electronic"), recommender: "My sister")))
             .EnsureSuccessStatusCode();
         await Backlog(client, Candidate("Nas", "Illmatic", "hip hop"), "A friend");
@@ -109,7 +109,7 @@ public sealed class BacklogPickerValuesTests(PostgresFixture postgres) : IDispos
     public async Task Ignore_any_list_parameters()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await Backlog(client, Candidate("Nas", "Illmatic", "hip hop"), "");
         await Backlog(client, Candidate("Radiohead", "OK Computer", "art rock"), "");
 
@@ -136,9 +136,9 @@ public sealed class BacklogPickerValuesTests(PostgresFixture postgres) : IDispos
 
     private HttpClient Client(string connectionString, string userId)
     {
-        var factory = new AmbrosiaApiFactory(connectionString, userId);
+        var factory = new AmbrosiaApiFactory(connectionString);
         _factories.Add(factory);
-        return factory.CreateClient();
+        return factory.CreateClientFor(userId);
     }
 
     public void Dispose()

@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted.
+Accepted. The basic auth described below has since been removed: Users sign
+in with Clerk and the API refuses requests without a token (ADR-0014), so Caddy
+only terminates TLS and routes.
 
 ## Context
 

@@ -29,6 +29,16 @@ inputs:
   repository:
     required: true
     description: owner/repo, used to derive image names
+  clerk-publishable-key:
+    required: true
+    description: >-
+      The Clerk instance's publishable key, served to the SPA at runtime. The
+      development instance for staging, the production instance for production.
+  clerk-frontend-api-url:
+    required: true
+    description: >-
+      The same instance's Frontend API URL: the issuer whose tokens the API
+      trusts.
 
 runs:
   using: composite
@@ -92,6 +102,8 @@ runs:
     - name: Pull and up
       shell: bash
       env:
+        CLERK_PUBLISHABLE_KEY: ${{ inputs.clerk-publishable-key }}
+        CLERK_FRONTEND_API_URL: ${{ inputs.clerk-frontend-api-url }}
         ENVIRONMENT: ${{ inputs.environment }}
         IMAGE_TAG: ${{ inputs.image-tag }}
         REGISTRY_TOKEN: ${{ inputs.registry-token }}
@@ -101,10 +113,15 @@ runs:
         SSH_USER: ${{ inputs.ssh-user }}
       run: |
         set -euo pipefail
+        # Missing, these would deploy an app nobody can sign in to.
+        : "${CLERK_PUBLISHABLE_KEY:?Set this environment's Clerk publishable key secret}"
+        : "${CLERK_FRONTEND_API_URL:?Set this environment's Clerk Frontend API URL secret}"
         # The token goes over stdin, never onto a command line that a process
-        # listing or a build log could capture.
+        # listing or a build log could capture. The Clerk values are public.
         ssh -i ~/.ssh/ambrosia_deploy "${SSH_USER}@${SSH_HOST}" \
           "REGISTRY_USERNAME='${REGISTRY_USERNAME}' \
+           CLERK_PUBLISHABLE_KEY='${CLERK_PUBLISHABLE_KEY}' \
+           CLERK_FRONTEND_API_URL='${CLERK_FRONTEND_API_URL}' \
            bash /opt/ambrosia/${ENVIRONMENT}/deploy-on-vm.sh \
              '${ENVIRONMENT}' 'ghcr.io/${REPOSITORY}' '${IMAGE_TAG}'" <<< "$REGISTRY_TOKEN"
 

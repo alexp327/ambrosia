@@ -8,20 +8,42 @@ namespace Ambrosia.Api.Startup;
 /// </summary>
 public static class OpenApiConfiguration
 {
-    public static IServiceCollection AddAmbrosiaOpenApi(this IServiceCollection services) =>
-        services.AddOpenApi(options => options.AddSchemaTransformer((schema, _, _) =>
-        {
-            // ASP.NET describes an integer as "integer or string", because
-            // System.Text.Json will read one out of a string. Nothing this API
-            // sends is a numeric string, and leaving it would generate
-            // `number | string` in TypeScript — narrowing at every call site,
-            // to rule out a value the API never sends.
-            if (schema.Type == (JsonSchemaType.Integer | JsonSchemaType.String))
-            {
-                schema.Type = JsonSchemaType.Integer;
-                schema.Pattern = null;
-            }
+    private const string BearerScheme = "Bearer";
 
-            return Task.CompletedTask;
-        }));
+    public static IServiceCollection AddAmbrosiaOpenApi(this IServiceCollection services) =>
+        services.AddOpenApi(options => options
+            .AddDocumentTransformer((document, _, _) =>
+            {
+                // Every operation in the document needs a signed-in User; only
+                // health, which is not in it, answers without a token.
+                document.Components ??= new OpenApiComponents();
+                document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+                document.Components.SecuritySchemes[BearerScheme] = new OpenApiSecurityScheme
+                {
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                };
+                document.Security =
+                [
+                    new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(BearerScheme, document)] = [] },
+                ];
+
+                return Task.CompletedTask;
+            })
+            .AddSchemaTransformer((schema, _, _) =>
+            {
+                // ASP.NET describes an integer as "integer or string", because
+                // System.Text.Json will read one out of a string. Nothing this API
+                // sends is a numeric string, and leaving it would generate
+                // `number | string` in TypeScript — narrowing at every call site,
+                // to rule out a value the API never sends.
+                if (schema.Type == (JsonSchemaType.Integer | JsonSchemaType.String))
+                {
+                    schema.Type = JsonSchemaType.Integer;
+                    schema.Pattern = null;
+                }
+
+                return Task.CompletedTask;
+            }));
 }

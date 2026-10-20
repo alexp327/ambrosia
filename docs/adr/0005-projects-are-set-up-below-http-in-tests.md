@@ -31,8 +31,8 @@ behaviour it drives.
 
 **Reviews are still only ever written over HTTP.** Nothing sets up a Review by
 reaching past the API. Where a test needs a Review that belongs to somebody
-else, it boots a second host configured with a different user identifier and
-posts through it, rather than inserting the row.
+else, it signs a second client in as that User on the same host
+(`CreateClientFor`) and posts through it, rather than inserting the row.
 
 **A pure derivation over stored values may be tested directly**, where it has no
 dependencies and its behaviour is also observable through HTTP. `DisplayType` is

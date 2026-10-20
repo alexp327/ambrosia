@@ -13,9 +13,9 @@ public sealed class ReviewDetailTests(PostgresFixture postgres)
     public async Task Return_every_recorded_field_with_the_project_embedded()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        var seeded = FixtureData.ReviewsFor(Guid.Parse(AmbrosiaApiFactory.DefaultUserId))[0];
+        var seeded = Seeded.Reviews[0];
 
-        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await using var factory = new AmbrosiaApiFactory(connectionString);
         using var client = factory.CreateClient();
 
         var review = await client.GetFromJsonAsync<JsonElement>($"/api/reviews/{seeded.Id}");
@@ -42,7 +42,7 @@ public sealed class ReviewDetailTests(PostgresFixture postgres)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
 
-        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await using var factory = new AmbrosiaApiFactory(connectionString);
         using var client = factory.CreateClient();
         var created = await (await client.PostAsJsonAsync("/api/reviews", NewReview.Of(FakeCatalog.Unreviewed)))
             .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
@@ -66,10 +66,10 @@ public sealed class ReviewDetailTests(PostgresFixture postgres)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
 
-        await using var mine = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
-        await using var theirs = new AmbrosiaApiFactory(connectionString, "7c9e4a11-0000-4000-8000-000000000abc");
+        await using var mine = new AmbrosiaApiFactory(connectionString);
+        await using var theirs = new AmbrosiaApiFactory(connectionString);
         using var client = mine.CreateClient();
-        using var other = theirs.CreateClient();
+        using var other = theirs.CreateClientFor("user_test_someone_else");
         var created = await (await client.PostAsJsonAsync("/api/reviews", NewReview.Of(FakeCatalog.Unreviewed)))
             .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
 
@@ -84,11 +84,10 @@ public sealed class ReviewDetailTests(PostgresFixture postgres)
     public async Task Do_not_return_a_review_belonging_to_a_different_user()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        var seeded = FixtureData.ReviewsFor(Guid.Parse(AmbrosiaApiFactory.DefaultUserId))[0];
+        var seeded = Seeded.Reviews[0];
 
-        await using var factory = new AmbrosiaApiFactory(
-            connectionString, "7c9e4a11-0000-4000-8000-000000000abc");
-        using var client = factory.CreateClient();
+        await using var factory = new AmbrosiaApiFactory(connectionString);
+        using var client = factory.CreateClientFor("user_test_someone_else");
 
         var response = await client.GetAsync($"/api/reviews/{seeded.Id}");
 
@@ -100,7 +99,7 @@ public sealed class ReviewDetailTests(PostgresFixture postgres)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
 
-        await using var factory = new AmbrosiaApiFactory(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        await using var factory = new AmbrosiaApiFactory(connectionString);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync($"/api/reviews/{Guid.NewGuid()}");

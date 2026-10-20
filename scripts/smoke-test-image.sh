@@ -36,13 +36,14 @@ done
 echo "==> Migrator entrypoint"
 docker run --rm --network "$NETWORK" \
   -e "ConnectionStrings__Ambrosia=${CONNECTION}" \
-  -e "Ambrosia__UserId=00000000-0000-0000-0000-000000000001" \
   "$IMAGE" --migrate
 
 echo "==> API entrypoint"
+# Required to start, never contacted: health answers without a token, and the
+# authority's keys are only fetched to check one.
 docker run -d --name "smoke-api-$$" --network "$NETWORK" \
   -e "ConnectionStrings__Ambrosia=${CONNECTION}" \
-  -e "Ambrosia__UserId=00000000-0000-0000-0000-000000000001" \
+  -e "Ambrosia__Auth__Authority=https://clerk.smoke-test.invalid" \
   "$IMAGE" >/dev/null
 
 for _ in $(seq 1 30); do

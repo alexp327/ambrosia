@@ -15,6 +15,8 @@ ARG APP_COMMIT=dev
 RUN npm run build
 
 FROM nginx:1.29-alpine AS runtime
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Rendered into conf.d at start from the container's environment, so the
+# Clerk publishable key is set per deployment rather than per build.
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /src/dist /usr/share/nginx/html
 EXPOSE 80

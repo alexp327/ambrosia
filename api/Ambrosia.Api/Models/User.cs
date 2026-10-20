@@ -28,14 +28,15 @@ public sealed class User
     public DateTimeOffset CreatedAt { get; private set; }
 
     /// <summary>
-    /// Unclaimed, because the only User made in code today is the configured
-    /// one, which no sign-in has reached yet. No <c>Result</c>: nothing here is
-    /// a rule an argument could break.
+    /// Always claimed: a User made in code is made for a Clerk ID, and
+    /// unclaimed rows only ever come from the migration. No <c>Result</c>:
+    /// nothing here is a rule an argument could break.
     /// </summary>
-    public static User Create(Guid id, DateTimeOffset createdAt) =>
+    public static User Create(Guid id, string clerkUserId, DateTimeOffset createdAt) =>
         new()
         {
             Id = id,
+            ClerkUserId = clerkUserId,
             CreatedAt = createdAt,
         };
 }

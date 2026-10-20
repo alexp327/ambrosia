@@ -9,16 +9,14 @@ namespace Ambrosia.Api.Tests;
 [Collection(PostgresCollection.Name)]
 public sealed class ReviewDeletionTests(PostgresFixture postgres) : IDisposable
 {
-    private static readonly Guid UserId = Guid.Parse(AmbrosiaApiFactory.DefaultUserId);
-
     private readonly List<AmbrosiaApiFactory> _factories = [];
 
     [Fact]
     public async Task Remove_a_review_from_both_the_single_read_and_the_list()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
-        var seeded = FixtureData.ReviewsFor(UserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
+        var seeded = Seeded.Reviews;
 
         var deleted = await client.DeleteAsync($"/api/reviews/{seeded[0].Id}");
 
@@ -35,9 +33,9 @@ public sealed class ReviewDeletionTests(PostgresFixture postgres) : IDisposable
     public async Task Leave_the_project_behind_so_it_can_be_reviewed_again()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
-        await client.DeleteAsync($"/api/reviews/{FixtureData.ReviewsFor(UserId)[0].Id}");
+        await client.DeleteAsync($"/api/reviews/{Seeded.Reviews[0].Id}");
 
         var recreated = await client.PostAsJsonAsync(
             "/api/reviews", NewReview.Of(FakeCatalog.FixtureCandidates[0]));
@@ -54,23 +52,23 @@ public sealed class ReviewDeletionTests(PostgresFixture postgres) : IDisposable
     public async Task Do_not_delete_a_review_belonging_to_a_different_user()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        var seeded = FixtureData.ReviewsFor(UserId)[0];
+        var seeded = Seeded.Reviews[0];
 
-        using var someoneElse = Client(connectionString, "7c9e4a11-0000-4000-8000-000000000abc");
+        using var someoneElse = Client(connectionString, "user_test_someone_else");
         var response = await someoneElse.DeleteAsync($"/api/reviews/{seeded.Id}");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
 
-        using var mine = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var mine = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         var read = await mine.GetAsync($"/api/reviews/{seeded.Id}");
         read.EnsureSuccessStatusCode();
     }
 
     private HttpClient Client(string connectionString, string userId)
     {
-        var factory = new AmbrosiaApiFactory(connectionString, userId);
+        var factory = new AmbrosiaApiFactory(connectionString);
         _factories.Add(factory);
-        return factory.CreateClient();
+        return factory.CreateClientFor(userId);
     }
 
     public void Dispose()

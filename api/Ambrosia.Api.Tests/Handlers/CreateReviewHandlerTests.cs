@@ -1,5 +1,4 @@
 using Ambrosia.Api.Abstractions;
-using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Data;
 using Ambrosia.Api.Features.Projects;
 using Ambrosia.Api.Features.Reviews;
@@ -17,7 +16,7 @@ namespace Ambrosia.Api.Tests.Handlers;
 /// </summary>
 public sealed class CreateReviewHandlerTests
 {
-    private static readonly Guid UserId = Guid.Parse(AmbrosiaApiFactory.DefaultUserId);
+    private static readonly Guid UserId = Guid.Parse("3f1c1c0e-9d3a-4a5f-9a0f-9c3f5b1c2d44");
 
     private static readonly Project Stored = FixtureData.Projects[0];
 
@@ -47,7 +46,7 @@ public sealed class CreateReviewHandlerTests
     {
         var reviews = new FakeReviewRepository(existingReviews);
         var projects = new FakeProjectRepository([Stored]);
-        var user = new ConfiguredCurrentUser(new AmbrosiaOptions { UserId = UserId });
+        var user = new FakeCurrentUser(UserId);
 
         return (
             new CreateReviewHandler(

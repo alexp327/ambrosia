@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
 /**
@@ -21,6 +22,23 @@ function buildCommit(): string {
   }
 }
 
+/**
+ * Serves `/config.js` to `npm run dev` the way nginx serves it in the image,
+ * from the shell's environment: `CLERK_PUBLISHABLE_KEY=pk_test_… npm run dev`.
+ */
+function runtimeConfig(): Plugin {
+  return {
+    name: "ambrosia-runtime-config",
+    configureServer(server) {
+      server.middlewares.use("/config.js", (_request, response) => {
+        const config = { clerkPublishableKey: process.env.CLERK_PUBLISHABLE_KEY ?? "" };
+        response.setHeader("content-type", "application/javascript");
+        response.end(`window.__AMBROSIA_CONFIG__ = ${JSON.stringify(config)};\n`);
+      });
+    },
+  };
+}
+
 const { version } = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf8"),
 ) as { version: string };
@@ -28,7 +46,7 @@ const { version } = JSON.parse(
 // The dev server proxies /api so `npm run dev` sees the same paths the
 // deployed SPA sees through Caddy.
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), runtimeConfig()],
   define: {
     __APP_VERSION__: JSON.stringify(version),
     __APP_COMMIT__: JSON.stringify(buildCommit()),

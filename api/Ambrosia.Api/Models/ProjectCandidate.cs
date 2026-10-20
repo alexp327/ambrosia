@@ -33,9 +33,9 @@ public sealed record ProjectCandidate
     public IReadOnlyList<string> Genres { get; init; } = [];
 
     /// <summary>
-    /// How well the catalogue thinks this answers the search, 0–100. Kept because
-    /// the importer's matching rule is a function of it; a person picking from a
-    /// list never sees it.
+    /// How well the catalogue thinks this answers the search, 0–100, as the
+    /// catalogue reports it. Not part of the search response and read by nothing
+    /// today: a person picking from a list judges the match themselves.
     /// </summary>
     public int Score { get; init; }
 

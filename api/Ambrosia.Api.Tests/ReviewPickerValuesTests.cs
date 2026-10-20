@@ -8,7 +8,7 @@ namespace Ambrosia.Api.Tests;
 [Collection(PostgresCollection.Name)]
 public sealed class ReviewPickerValuesTests(PostgresFixture postgres) : IDisposable
 {
-    private const string SomeoneElse = "7c9e4a11-0000-4000-8000-000000000abc";
+    private const string SomeoneElse = "user_test_someone_else";
 
     private readonly List<AmbrosiaApiFactory> _factories = [];
 
@@ -16,7 +16,7 @@ public sealed class ReviewPickerValuesTests(PostgresFixture postgres) : IDisposa
     public async Task Offer_nothing_before_anything_is_reviewed()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var values = await client.GetFromJsonAsync<JsonElement>("/api/reviews/picker-values");
 
@@ -30,7 +30,7 @@ public sealed class ReviewPickerValuesTests(PostgresFixture postgres) : IDisposa
     public async Task Offer_each_artist_and_recommender_once_in_alphabetical_order()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures: true);
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await Save(client, Candidate("Radiohead", "OK Computer"), "new release");
 
         var values = await client.GetFromJsonAsync<JsonElement>("/api/reviews/picker-values");
@@ -43,7 +43,7 @@ public sealed class ReviewPickerValuesTests(PostgresFixture postgres) : IDisposa
     public async Task Offer_recommenders_exactly_as_they_were_typed()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await Save(client, Candidate("dvsn", "Sept. 5th"), "bob");
         await Save(client, Candidate("The Beatles", "Abbey Road"), "Bob");
         await Save(client, Candidate("Arca", "Xen"), "Bob ");
@@ -60,7 +60,7 @@ public sealed class ReviewPickerValuesTests(PostgresFixture postgres) : IDisposa
     public async Task Offer_each_type_once_as_a_reviewer_sees_it()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await Save(client, Candidate("Chance the Rapper", "Coloring Book") with { SecondaryTypes = ["Mixtape/Street"] }, "");
         await Save(client, Candidate("Lil Nas X", "7") with { PrimaryType = "EP" }, "");
         await Save(client, Candidate("Nas", "Illmatic"), "");
@@ -79,7 +79,7 @@ public sealed class ReviewPickerValuesTests(PostgresFixture postgres) : IDisposa
         using var someoneElse = Client(connectionString, SomeoneElse);
         await Save(someoneElse, Candidate("Portishead", "Dummy") with { PrimaryType = "Single" }, "Their sister");
 
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         var values = await client.GetFromJsonAsync<JsonElement>("/api/reviews/picker-values");
 
         Assert.DoesNotContain("Portishead", Strings(values, "artists"));
@@ -94,7 +94,7 @@ public sealed class ReviewPickerValuesTests(PostgresFixture postgres) : IDisposa
     public async Task Offer_recommenders_that_appear_only_in_the_backlog()
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
-        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
         await Save(client, Candidate("Nas", "Illmatic"), "A friend");
         (await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Candidate("Arca", "Xen"), "My sister")))
             .EnsureSuccessStatusCode();
@@ -123,9 +123,9 @@ public sealed class ReviewPickerValuesTests(PostgresFixture postgres) : IDisposa
 
     private HttpClient Client(string connectionString, string userId)
     {
-        var factory = new AmbrosiaApiFactory(connectionString, userId);
+        var factory = new AmbrosiaApiFactory(connectionString);
         _factories.Add(factory);
-        return factory.CreateClient();
+        return factory.CreateClientFor(userId);
     }
 
     public void Dispose()

@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Runs on the VM. Reads the GHCR token from stdin so it never appears in a
 # process listing or a log. Credentials for the app itself live only in the
-# environment file on this box, which CI never writes.
+# environment file on this box, which CI never writes. The Clerk instance this
+# environment signs in with arrives from CI instead, as CLERK_PUBLISHABLE_KEY
+# and CLERK_FRONTEND_API_URL: both are public, and keeping them with the deploy
+# means staging and production cannot be pointed at each other's instance by
+# an edit on the box.
 set -euo pipefail
 
 environment="$1"
@@ -12,6 +16,10 @@ project_directory="/opt/ambrosia/${environment}"
 env_file="/opt/ambrosia/${environment}.env"
 
 [[ -f "$env_file" ]] || { echo "Missing ${env_file}; create it with the wizard." >&2; exit 1; }
+: "${CLERK_PUBLISHABLE_KEY:?CLERK_PUBLISHABLE_KEY is required; the deploy passes it}"
+: "${CLERK_FRONTEND_API_URL:?CLERK_FRONTEND_API_URL is required; the deploy passes it}"
+# Exported, because the shell's environment beats the env file in compose.
+export CLERK_PUBLISHABLE_KEY CLERK_FRONTEND_API_URL
 
 read -rs registry_token
 echo "$registry_token" | docker login ghcr.io -u "${REGISTRY_USERNAME}" --password-stdin

@@ -50,7 +50,7 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
         using var client = Client(
             connectionString,
-            AmbrosiaApiFactory.DefaultUserId,
+            AmbrosiaApiFactory.DefaultClerkUserId,
             new FixedClock(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero)));
         foreach (var candidate in new[] { Dummy, Illmatic, AcidRap, MyIronLung })
         {
@@ -256,7 +256,7 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
     public async Task Count_only_the_users_own_review_as_reviewed()
     {
         using var client = await BacklogAsync();
-        using var someoneElse = Client(_connectionString!, "7c9e4a11-0000-4000-8000-000000000abc");
+        using var someoneElse = Client(_connectionString!, "user_test_someone_else");
         (await someoneElse.PostAsJsonAsync("/api/reviews", NewReview.Of(Dummy))).EnsureSuccessStatusCode();
 
         Assert.Equal(["Acid Rap", "Dummy"], await TitlesAsync(client, "reviewed=no"));
@@ -266,7 +266,7 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
     {
         _connectionString = await postgres.CreateMigratedDatabaseAsync();
         var clock = new FixedClock(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
-        var client = Client(_connectionString, AmbrosiaApiFactory.DefaultUserId, clock);
+        var client = Client(_connectionString, AmbrosiaApiFactory.DefaultClerkUserId, clock);
 
         (ProjectCandidate Candidate, string? Recommender, int Month, bool Priority, string? Recommended)[] added =
         [
@@ -317,7 +317,7 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
         _connectionString = await postgres.CreateMigratedDatabaseAsync();
         var client = Client(
             _connectionString,
-            AmbrosiaApiFactory.DefaultUserId,
+            AmbrosiaApiFactory.DefaultClerkUserId,
             new FixedClock(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero)));
 
         for (var i = 0; i < count; i++)
@@ -349,9 +349,9 @@ public sealed class BacklogListTests(PostgresFixture postgres) : IDisposable
 
     private HttpClient Client(string connectionString, string userId, TimeProvider? time = null)
     {
-        var factory = new AmbrosiaApiFactory(connectionString, userId, time: time);
+        var factory = new AmbrosiaApiFactory(connectionString, time: time);
         _factories.Add(factory);
-        return factory.CreateClient();
+        return factory.CreateClientFor(userId);
     }
 
     public void Dispose()

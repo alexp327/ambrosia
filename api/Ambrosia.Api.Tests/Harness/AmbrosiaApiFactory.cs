@@ -1,9 +1,13 @@
+using System.Net.Http.Headers;
 using Ambrosia.Api.Abstractions;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace Ambrosia.Api.Tests.Harness;
 
@@ -12,23 +16,62 @@ namespace Ambrosia.Api.Tests.Harness;
 /// is the primary test seam: everything below it is reached into only where an
 /// ADR says so.
 ///
+/// Clients are signed in the way a browser is, with a bearer token, so the real
+/// authentication pipeline runs on every request. The one thing swapped is the
+/// key the tokens are checked against: the host trusts
+/// <see cref="TestTokens.SigningKey"/> rather than fetching the identity
+/// provider's.
+///
 /// The two outbound services are always replaced, never merely defaulted: a run
 /// of this suite must not be able to contact MusicBrainz even by accident.
 /// ADR-0009.
 /// </summary>
 public sealed class AmbrosiaApiFactory(
     string? connectionString,
-    string? userId,
     IProjectCatalog? catalog = null,
     ICoverArtSource? coverArt = null,
-    TimeProvider? time = null) : WebApplicationFactory<Program>
+    TimeProvider? time = null,
+    string? authority = TestTokens.Issuer) : WebApplicationFactory<Program>
 {
-    public static readonly string DefaultUserId = "3f1c1c0e-9d3a-4a5f-9a0f-9c3f5b1c2d44";
+    /// <summary>Who <see cref="WebApplicationFactory{T}.CreateClient()"/> signs in as.</summary>
+    public const string DefaultClerkUserId = "user_test_default";
+
+    /// <summary>A client signed in as the named Clerk user.</summary>
+    public HttpClient CreateClientFor(string clerkUserId) => CreateClientWith(TestTokens.For(clerkUserId));
+
+    /// <summary>A client that sends this exact bearer token, valid or not.</summary>
+    public HttpClient CreateClientWith(string token)
+    {
+        var client = CreateClient();
+        SendToken(client, token);
+        return client;
+    }
+
+    /// <summary>A client that sends no token at all.</summary>
+    public HttpClient CreateAnonymousClient()
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = null;
+        return client;
+    }
+
+    /// <summary>
+    /// Every client starts signed in as <see cref="DefaultClerkUserId"/>, so the
+    /// tests that are not about identity never mention it.
+    /// </summary>
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        SendToken(client, TestTokens.For(DefaultClerkUserId));
+    }
+
+    private static void SendToken(HttpClient client, string token) =>
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Ambrosia", connectionString);
-        builder.UseSetting("Ambrosia:UserId", userId);
+        builder.UseSetting("Ambrosia:Auth:Authority", authority);
         builder.UseEnvironment("Testing");
 
         builder.ConfigureTestServices(services =>
@@ -37,6 +80,17 @@ public sealed class AmbrosiaApiFactory(
             services.RemoveAll<ICoverArtSource>();
             services.AddSingleton<IProjectCatalog>(catalog ?? new FakeCatalog());
             services.AddSingleton<ICoverArtSource>(coverArt ?? new FakeCoverArtSource());
+
+            // Runs after the app's own bearer setup, so it replaces the
+            // metadata the app would fetch from the authority with a document
+            // naming the test key. Issuer and lifetime are still checked.
+            services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+            {
+                var configuration = new OpenIdConnectConfiguration { Issuer = TestTokens.Issuer };
+                configuration.SigningKeys.Add(TestTokens.SigningKey);
+                options.ConfigurationManager =
+                    new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+            });
 
             if (time is not null)
             {

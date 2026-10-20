@@ -1,0 +1,22 @@
+# A template: nginx's entrypoint substitutes the container's environment
+# variables into it at start, which is how one image serves any deployment.
+# Only variables that are set are replaced, so nginx's own $uri is left alone.
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    # The SPA's runtime configuration. The publishable key differs between
+    # staging and production, and the image does not. Never cached, so
+    # changing the key takes effect on the next load.
+    location = /config.js {
+        default_type application/javascript;
+        add_header Cache-Control "no-store";
+        return 200 'window.__AMBROSIA_CONFIG__ = { clerkPublishableKey: "${CLERK_PUBLISHABLE_KEY}" };\n';
+    }
+
+    # Single-page app: unknown paths are routes, not missing files.
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

@@ -9,23 +9,28 @@ public static class AmbrosiaConfiguration
 {
     public const string ConnectionStringName = "Ambrosia";
 
-    public static AmbrosiaOptions ReadOptions(IConfiguration configuration)
+    /// <summary>
+    /// Who signs the tokens the API trusts. Required: an API that started
+    /// without it would refuse every request with nothing to say why.
+    /// </summary>
+    public static AuthOptions ReadAuthOptions(IConfiguration configuration)
     {
-        var raw = configuration[$"{AmbrosiaOptions.SectionName}:UserId"];
+        var key = $"{AuthOptions.SectionName}:Authority";
+        var raw = configuration[key];
 
         if (string.IsNullOrWhiteSpace(raw))
         {
-            throw new InvalidOperationException(
-                $"Configuration '{AmbrosiaOptions.SectionName}:UserId' is required and was not set.");
+            throw new InvalidOperationException($"Configuration '{key}' is required and was not set.");
         }
 
-        if (!Guid.TryParse(raw, out var userId))
+        // Tokens are checked against keys fetched from here, so it must be
+        // the real thing over TLS; a bare instance name is a likely typo.
+        if (!Uri.TryCreate(raw, UriKind.Absolute, out var authority) || authority.Scheme != Uri.UriSchemeHttps)
         {
-            throw new InvalidOperationException(
-                $"Configuration '{AmbrosiaOptions.SectionName}:UserId' must be a UUID; got '{raw}'.");
+            throw new InvalidOperationException($"Configuration '{key}' must be an https URL; got '{raw}'.");
         }
 
-        return new AmbrosiaOptions { UserId = userId };
+        return new AuthOptions { Authority = raw.TrimEnd('/') };
     }
 
     /// <summary>

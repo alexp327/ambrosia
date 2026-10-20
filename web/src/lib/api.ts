@@ -1,3 +1,4 @@
+import { getToken } from "@clerk/react";
 import type { components } from "./api-types";
 import { failure } from "./problem";
 
@@ -142,7 +143,7 @@ export async function updateBacklogEntry(
 
 /** Takes the Project out of the Backlog; the Project and any Review of it stay. */
 export async function removeFromBacklog(projectId: string): Promise<void> {
-  const response = await fetch(`/api/backlog/${projectId}`, { method: "DELETE" });
+  const response = await send(`/api/backlog/${projectId}`, { method: "DELETE" });
   if (!response.ok) throw await failure(response);
 }
 
@@ -155,17 +156,52 @@ export async function updateReview(id: string, edit: ReviewEdit): Promise<Review
 }
 
 export async function deleteReview(id: string): Promise<void> {
-  const response = await fetch(`/api/reviews/${id}`, { method: "DELETE" });
+  const response = await send(`/api/reviews/${id}`, { method: "DELETE" });
   if (!response.ok) throw await failure(response);
 }
 
+const signedOutHandlers = new Set<() => void>();
+
+/**
+ * What to do when the API says the session is over. Registered by the session,
+ * which owns signing out; returns the unregister, for an effect's cleanup. A
+ * set rather than one slot, so a remount registering before the old cleanup
+ * runs can't drop either.
+ */
+export function onSignedOut(handler: () => void): () => void {
+  signedOutHandlers.add(handler);
+  return () => {
+    signedOutHandlers.delete(handler);
+  };
+}
+
+function signedOut(): void {
+  for (const handler of signedOutHandlers) handler();
+}
+
+/**
+ * Every API call goes through here. The API trusts nobody without a token, so
+ * each request carries the signed-in User's, fresh from Clerk: it refreshes
+ * them on its own schedule and caches them in between. A 401 means the session
+ * is gone, whatever the request was, so it ends here too.
+ */
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  const token = await getToken();
+  if (token !== null) headers.set("authorization", `Bearer ${token}`);
+
+  const response = await fetch(path, { ...init, headers });
+  if (response.status === 401) signedOut();
+  return response;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  return await read<T>(await fetch(path, init));
+  return await read<T>(await send(path, init));
 }
 
 /** As {@link request}, for a read whose not-found is an answer, null, rather than a failure. */
 async function requestOrNull<T>(path: string, init?: RequestInit): Promise<T | null> {
-  const response = await fetch(path, init);
+  const response = await send(path, init);
   if (response.status === 404) return null;
   return await read<T>(response);
 }

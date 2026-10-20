@@ -15,8 +15,7 @@ namespace Ambrosia.Api.Tests;
 [Collection(PostgresCollection.Name)]
 public sealed class ProjectSearchTests(PostgresFixture postgres) : IDisposable
 {
-    private static readonly Guid UserId = Guid.Parse(AmbrosiaApiFactory.DefaultUserId);
-    private const string SomeoneElse = "7c9e4a11-0000-4000-8000-000000000abc";
+    private const string SomeoneElse = "user_test_someone_else";
 
     private readonly List<AmbrosiaApiFactory> _factories = [];
 
@@ -48,7 +47,7 @@ public sealed class ProjectSearchTests(PostgresFixture postgres) : IDisposable
         const string art = "https://art.example/dummy.jpg";
         using var client = Client(
             connectionString,
-            AmbrosiaApiFactory.DefaultUserId,
+            AmbrosiaApiFactory.DefaultClerkUserId,
             coverArt: new FakeCoverArtSource
             {
                 Art = { [FakeCatalog.Unreviewed.MusicBrainzId] = art },
@@ -96,7 +95,7 @@ public sealed class ProjectSearchTests(PostgresFixture postgres) : IDisposable
     public async Task Name_the_review_this_reviewer_already_wrote()
     {
         using var client = await ClientAsync(seedFixtures: true);
-        var alreadyReviewed = FixtureData.ReviewsFor(UserId)[0];
+        var alreadyReviewed = Seeded.Reviews[0];
 
         var candidates = await client.GetFromJsonAsync<JsonElement[]>(
             $"/api/projects/search?query={Uri.EscapeDataString(FixtureData.Projects[0].Title)}");
@@ -171,7 +170,7 @@ public sealed class ProjectSearchTests(PostgresFixture postgres) : IDisposable
         var added = await theirs.PostAsJsonAsync(
             "/api/backlog", NewBacklogEntry.Of(FakeCatalog.Unreviewed, "Their friend"));
         added.EnsureSuccessStatusCode();
-        using var mine = Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        using var mine = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
 
         var candidates = await mine.GetFromJsonAsync<JsonElement[]>("/api/projects/search?query=Portishead");
 
@@ -189,7 +188,7 @@ public sealed class ProjectSearchTests(PostgresFixture postgres) : IDisposable
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
         using var client = Client(
-            connectionString, AmbrosiaApiFactory.DefaultUserId, new FakeCatalog { Failing = true });
+            connectionString, AmbrosiaApiFactory.DefaultClerkUserId, new FakeCatalog { Failing = true });
 
         var response = await client.GetAsync("/api/projects/search?query=Illmatic");
 
@@ -212,7 +211,7 @@ public sealed class ProjectSearchTests(PostgresFixture postgres) : IDisposable
     private async Task<HttpClient> ClientAsync(bool seedFixtures = false)
     {
         var connectionString = await postgres.CreateMigratedDatabaseAsync(seedFixtures);
-        return Client(connectionString, AmbrosiaApiFactory.DefaultUserId);
+        return Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
     }
 
     private HttpClient Client(
@@ -221,9 +220,9 @@ public sealed class ProjectSearchTests(PostgresFixture postgres) : IDisposable
         FakeCatalog? catalog = null,
         FakeCoverArtSource? coverArt = null)
     {
-        var factory = new AmbrosiaApiFactory(connectionString, userId, catalog, coverArt);
+        var factory = new AmbrosiaApiFactory(connectionString, catalog, coverArt);
         _factories.Add(factory);
-        return factory.CreateClient();
+        return factory.CreateClientFor(userId);
     }
 
     public void Dispose()
