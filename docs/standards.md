@@ -91,6 +91,10 @@ Handlers never touch `AmbrosiaDbContext`. Reads and writes go through
   command with two writes has no rollback between them. See ADR-0007.
 - A repository method beyond the Ardalis base set is a smell. Reach for a
   specification first.
+- Code that runs outside dispatch — the request middleware that resolves the
+  current User, and the migrate and seed entrypoints — uses `AmbrosiaDbContext`
+  directly. Finding or making a User for a Clerk ID is `UserProvisioning`, and
+  both sign-in and the seed go through it.
 
 ### Domain model
 

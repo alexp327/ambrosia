@@ -32,7 +32,11 @@ public sealed class PostgresFixture : IAsyncLifetime
         }
 
         if (seedFixtures && await FixtureSeedEntrypoint.RunAsync(
-                connectionString, NullLogger.Instance, AmbrosiaApiFactory.DefaultClerkUserId) != 0)
+                connectionString,
+                NullLogger.Instance,
+                AmbrosiaApiFactory.DefaultClerkUserId,
+                TimeProvider.System,
+                CancellationToken.None) != 0)
         {
             throw new InvalidOperationException("Seeding fixtures failed while setting up a test database.");
         }

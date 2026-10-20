@@ -57,6 +57,22 @@ public sealed class FixtureSeedTests(PostgresFixture postgres)
         Assert.Equal(Seeded.Reviews.Count, await RowCountAsync(connectionString, $"reviews WHERE user_id = '{existing}'"));
     }
 
+    /// <summary>
+    /// Seeding makes the owner exactly as a first sign-in would, dated by the
+    /// same clock, so the two can never disagree about what a new User is.
+    /// </summary>
+    [Fact]
+    public async Task Date_a_User_it_makes_by_the_clock_it_is_given()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        var now = new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero);
+
+        Assert.Equal(0, await SeedAsync(connectionString, new FixedClock(now)));
+
+        Assert.Equal(1, await RowCountAsync(
+            connectionString, $"users WHERE clerk_user_id = '{Owner}' AND created_at = '{now:O}'"));
+    }
+
     [Fact]
     public async Task Leave_a_fixture_Review_the_reviewer_replaced_alone()
     {
@@ -102,8 +118,9 @@ public sealed class FixtureSeedTests(PostgresFixture postgres)
         Assert.Equal(1, await SeedAsync(connectionString));
     }
 
-    private static Task<int> SeedAsync(string connectionString) =>
-        FixtureSeedEntrypoint.RunAsync(connectionString, NullLogger.Instance, Owner);
+    private static Task<int> SeedAsync(string connectionString, TimeProvider? time = null) =>
+        FixtureSeedEntrypoint.RunAsync(
+            connectionString, NullLogger.Instance, Owner, time ?? TimeProvider.System, CancellationToken.None);
 
     private static async Task ExecuteAsync(string connectionString, string sql)
     {

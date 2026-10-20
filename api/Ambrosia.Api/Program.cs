@@ -32,7 +32,9 @@ if (FixtureSeedEntrypoint.IsRequested(args))
         seedLoggerFactory.CreateLogger("FixtureSeed"),
         // Fixture Reviews belong to whoever will sign in to look at them, or
         // the app would filter every one of them out as somebody else's.
-        FixtureSeedEntrypoint.ClerkUserIdFrom(args));
+        FixtureSeedEntrypoint.ClerkUserIdFrom(args),
+        TimeProvider.System,
+        CancellationToken.None);
 }
 
 // Writing the contract boots the app to read its routes back, but serves

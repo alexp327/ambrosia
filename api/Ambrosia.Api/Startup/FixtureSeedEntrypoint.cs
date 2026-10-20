@@ -1,5 +1,4 @@
 using Ambrosia.Api.Data;
-using Ambrosia.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ambrosia.Api.Startup;
@@ -11,8 +10,8 @@ namespace Ambrosia.Api.Startup;
 /// deploy that re-seeds it brings back every fixture they deleted. Keeping it
 /// out of the migrator also keeps a fixture from ever stopping the API.
 ///
-/// The fixtures go to the User a Clerk ID names, found or made here as a first
-/// sign-in would make them, so whoever signs in as that ID sees them.
+/// The fixtures go to the User a Clerk ID names, found or made exactly as a
+/// first sign-in would make them, so whoever signs in as that ID sees them.
 /// </summary>
 public static class FixtureSeedEntrypoint
 {
@@ -26,7 +25,12 @@ public static class FixtureSeedEntrypoint
         ?? throw new InvalidOperationException(
             $"{SeedFlag} needs the Clerk user ID to seed the fixtures into, e.g. {SeedFlag} user_2abc.");
 
-    public static async Task<int> RunAsync(string connectionString, ILogger logger, string clerkUserId)
+    public static async Task<int> RunAsync(
+        string connectionString,
+        ILogger logger,
+        string clerkUserId,
+        TimeProvider time,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -36,7 +40,7 @@ public static class FixtureSeedEntrypoint
 
             await using var db = new AmbrosiaDbContext(options);
 
-            await SeedAsync(db, logger, clerkUserId);
+            await SeedAsync(db, logger, clerkUserId, time, cancellationToken);
             return 0;
         }
         catch (Exception ex)
@@ -46,21 +50,23 @@ public static class FixtureSeedEntrypoint
         }
     }
 
-    private static async Task SeedAsync(AmbrosiaDbContext db, ILogger logger, string clerkUserId)
+    private static async Task SeedAsync(
+        AmbrosiaDbContext db,
+        ILogger logger,
+        string clerkUserId,
+        TimeProvider time,
+        CancellationToken cancellationToken)
     {
         // The fixture Reviews' owner has to exist before they can, and on a
         // new environment nobody has signed in to make them yet.
-        var user = await db.Users.SingleOrDefaultAsync(u => u.ClerkUserId == clerkUserId);
-        var userIsMissing = user is null;
-        user ??= User.Create(Guid.NewGuid(), clerkUserId, DateTimeOffset.UtcNow);
-        var userId = user.Id;
-        var existingProjects = await db.Projects.Select(p => p.Id).ToListAsync();
+        var userId = await UserProvisioning.FindOrCreateAsync(db, clerkUserId, time, cancellationToken);
+        var existingProjects = await db.Projects.Select(p => p.Id).ToListAsync(cancellationToken);
         var missingProjects = FixtureData.Projects.Where(p => !existingProjects.Contains(p.Id)).ToArray();
 
         var reviews = FixtureData.ReviewsFor(userId);
         var existingReviews = await db.Reviews
             .Select(r => new { r.Id, r.UserId, r.ProjectId })
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
         // A reviewer who deleted a fixture Review and reviewed the Project again
         // has said what that row should be. Its id is gone but its
         // (user, Project) pair is taken, and seeding must not argue with it.
@@ -69,23 +75,17 @@ public static class FixtureSeedEntrypoint
                 e.Id == r.Id || (e.UserId == r.UserId && e.ProjectId == r.ProjectId)))
             .ToArray();
 
-        if (!userIsMissing && missingProjects.Length == 0 && missingReviews.Length == 0)
+        if (missingProjects.Length == 0 && missingReviews.Length == 0)
         {
             logger.LogInformation("Fixtures already present.");
             return;
         }
 
-        if (userIsMissing)
-        {
-            db.Users.Add(user);
-        }
-
         db.Projects.AddRange(missingProjects);
         db.Reviews.AddRange(missingReviews);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation(
-            "Seeded {Users} User(s), {Projects} fixture Project(s) and {Reviews} fixture Review(s).",
-            userIsMissing ? 1 : 0,
+            "Seeded {Projects} fixture Project(s) and {Reviews} fixture Review(s).",
             missingProjects.Length,
             missingReviews.Length);
     }
