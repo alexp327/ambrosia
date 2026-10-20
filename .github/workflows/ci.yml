@@ -97,11 +97,17 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
 
-      # Health, basic auth, isolation, persistence and a failing migration, plus
-      # the browser journeys through Caddy against the built frontend — one
+      # Health, the token gate, isolation, persistence and a failing migration,
+      # plus the browser journeys through Caddy against the built frontend — one
       # script, so the compose stack is built and booted once. Publishing is
-      # gated on this job, so a broken journey cannot reach production.
+      # gated on this job, so a broken journey cannot reach production. The
+      # journeys sign in to Clerk's development instance as the e2e test User.
       - name: Full compose stack
+        env:
+          CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
+          CLERK_FRONTEND_API_URL: ${{ secrets.CLERK_FRONTEND_API_URL }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          E2E_CLERK_USER_ID: ${{ secrets.E2E_CLERK_USER_ID }}
         run: ./scripts/test-stack.sh
 
       - name: Upload Playwright artifacts
@@ -184,6 +190,9 @@ jobs:
           registry-username: ${{ github.actor }}
           registry-token: ${{ secrets.GHCR_READ_TOKEN }}
           repository: ${{ github.repository }}
+          # Staging signs in against the development instance, as CI does.
+          clerk-publishable-key: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
+          clerk-frontend-api-url: ${{ secrets.CLERK_FRONTEND_API_URL }}
 
   deploy-production:
     name: Deploy production
@@ -217,3 +226,7 @@ jobs:
           registry-username: ${{ github.actor }}
           registry-token: ${{ secrets.GHCR_READ_TOKEN }}
           repository: ${{ github.repository }}
+          # Named apart from the development ones on purpose: a production
+          # deploy that fell back to them would trust test accounts.
+          clerk-publishable-key: ${{ secrets.PRODUCTION_CLERK_PUBLISHABLE_KEY }}
+          clerk-frontend-api-url: ${{ secrets.PRODUCTION_CLERK_FRONTEND_API_URL }}

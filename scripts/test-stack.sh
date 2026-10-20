@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # Asserts externally observable behaviour of the deployed stack: every service
-# reports healthy, Caddy is the only way in, data survives a restart, and a
-# failing migration stops the API from ever starting.
+# reports healthy, Caddy is the only way in, the API refuses anyone without a
+# token, data survives a restart, and a failing migration stops the API from
+# ever starting.
+#
+# Signs in against Clerk's development instance, so it needs the CLERK_* and
+# E2E_CLERK_USER_ID values: from the environment in CI, from .env locally.
 set -euo pipefail
 
 # shellcheck source=lib/credentials.sh
 source "$(dirname "$0")/lib/credentials.sh"
 
 cd "$(dirname "$0")/.."
+
+require_clerk_test_env .env
 
 PROJECT="ambrosia-stacktest"
 # The edge network is shared with every stack on this machine, a running dev
@@ -17,8 +23,6 @@ PROJECT="ambrosia-stacktest"
 export EDGE_ALIAS_PREFIX="$PROJECT"
 PORT="${STACK_TEST_PORT:-18080}"
 BASE="http://localhost:${PORT}"
-USER_NAME="ambrosia"
-PASSWORD="$(random_password)"
 
 compose() {
   docker compose -p "$PROJECT" --env-file "$ENV_FILE" "$@"
@@ -36,15 +40,13 @@ pass() {
 }
 
 ENV_FILE="$(mktemp)"
-HASH="$(hash_password "$PASSWORD")"
 cat > "$ENV_FILE" <<ENV
 POSTGRES_PASSWORD=$(random_password)
-AMBROSIA_USER_ID=11111111-2222-3333-4444-555555555555
+CLERK_PUBLISHABLE_KEY=${CLERK_PUBLISHABLE_KEY}
+CLERK_FRONTEND_API_URL=${CLERK_FRONTEND_API_URL}
 # Never MusicBrainz: a suite that depends on a service failing one call in four
 # is a suite that fails at random. ADR-0009.
 AMBROSIA_CATALOG_SOURCE=fixture
-AMBROSIA_BASIC_AUTH_USER=${USER_NAME}
-AMBROSIA_BASIC_AUTH_HASH=${HASH}
 AMBROSIA_SITE_ADDRESS=
 CADDY_HTTP_PORT=${PORT}
 CADDY_HTTPS_PORT=18443
@@ -77,10 +79,10 @@ migrator="$(compose ps -aq migrator)"
 pass "migrator completed"
 
 # The browser journeys below are written against these rows rather than an
-# empty database. A deploy never seeds; this is the same one-off command a new
-# environment is seeded with by hand.
+# empty database, seeded into the User they sign in as. A deploy never seeds;
+# this is the same one-off command a new environment is seeded with by hand.
 echo "==> Fixtures seed on request"
-compose run --rm migrator --seed-fixtures >/dev/null || fail "seeding fixtures failed"
+compose run --rm migrator --seed-fixtures "$E2E_CLERK_USER_ID" >/dev/null || fail "seeding fixtures failed"
 pass "fixtures seeded"
 
 echo "==> Caddy is the only service publishing ports"
@@ -96,28 +98,32 @@ for port in 5432 8080; do
   pass "host port $port refuses connections"
 done
 
-echo "==> Basic auth"
-code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/")"
-[[ "$code" == "401" ]] || fail "unauthenticated request returned $code, expected 401"
-pass "unauthenticated request returns 401"
+echo "==> The API refuses anyone without a token"
+code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/reviews?page=1&size=10")"
+[[ "$code" == "401" ]] || fail "an /api/* request without a token returned $code, expected 401"
+pass "an /api/* request without a token returns 401"
 
-code="$(curl -s -o /dev/null -w '%{http_code}' -u "wrong:credentials" "$BASE/")"
-[[ "$code" == "401" ]] || fail "wrong credentials returned $code, expected 401"
-pass "wrong credentials return 401"
+code="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer not-a-token" "$BASE/api/reviews?page=1&size=10")"
+[[ "$code" == "401" ]] || fail "an /api/* request with a bad token returned $code, expected 401"
+pass "an /api/* request with a bad token returns 401"
 
-body="$(curl -sf -u "${USER_NAME}:${PASSWORD}" "$BASE/")" || fail "authenticated request to the SPA failed"
-grep -q "<title>Ambrosia</title>" <<<"$body" || fail "the SPA was not served"
-pass "authenticated request reaches the SPA"
-
-code="$(curl -s -o /dev/null -w '%{http_code}' -u "${USER_NAME}:${PASSWORD}" "$BASE/api/health")"
+code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health")"
 [[ "$code" == "200" ]] || fail "API health through Caddy returned $code"
-pass "API routes reach the API"
+pass "health is reachable without one"
+
+body="$(curl -sf "$BASE/")" || fail "the SPA was not served"
+grep -q "<title>Ambrosia</title>" <<<"$body" || fail "the SPA was not served"
+pass "the SPA is served, to show sign-in"
+
+# The key is the container's, not the build's: one image, any Clerk instance.
+config="$(curl -sf "$BASE/config.js")" || fail "the SPA's runtime config was not served"
+grep -qF "\"${CLERK_PUBLISHABLE_KEY}\"" <<<"$config" || fail "config.js does not carry the configured publishable key"
+pass "the publishable key is read at runtime"
 
 # Running here rather than in a job of their own is what keeps the stack
 # booting once.
 echo "==> End-to-end journeys through the browser"
-E2E_BASE_URL="$BASE" E2E_USER="$USER_NAME" E2E_PASSWORD="$PASSWORD" \
-  ./scripts/test-e2e.sh || fail "the end-to-end journeys did not pass"
+E2E_BASE_URL="$BASE" ./scripts/test-e2e.sh || fail "the end-to-end journeys did not pass"
 
 echo "==> Postgres data survives a restart"
 compose exec -T db psql -U ambrosia -d ambrosia -c \

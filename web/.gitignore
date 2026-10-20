@@ -26,3 +26,6 @@ dist-ssr
 # Playwright
 playwright-report
 test-results
+
+# The e2e test User's session, written by the sign-in setup
+playwright/.auth

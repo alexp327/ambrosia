@@ -11,8 +11,11 @@ down:
 
 # Fixture rows for a new environment, run once by hand against a stack that is
 # up. Never part of a deploy: it would bring back every fixture you deleted.
+# Seeded into the e2e test User from .env; `make seed CLERK_USER_ID=user_...`
+# seeds them into someone else.
 seed:
-	docker compose run --rm migrator --seed-fixtures
+	clerk_user_id="$${CLERK_USER_ID:-$$(sed -n 's/^E2E_CLERK_USER_ID=//p' .env)}"; \
+	  docker compose run --rm migrator --seed-fixtures "$${clerk_user_id:?no CLERK_USER_ID given and no E2E_CLERK_USER_ID in .env}"
 
 test: test-api test-import test-web test-stack test-e2e
 
@@ -31,7 +34,7 @@ test-web:
 	cd web && npm ci && npm test
 
 # Brings the full compose stack up and asserts its externally observable
-# behaviour: health, basic auth, isolation, persistence, migration failure.
+# behaviour: health, the token gate, isolation, persistence, migration failure.
 test-stack:
 	./scripts/test-stack.sh
 

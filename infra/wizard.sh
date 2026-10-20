@@ -204,12 +204,10 @@ REMOTE
 fi
 
 step "6. Write the environment files on the VM"
-note "These hold the Postgres password, the Caddy bcrypt hash, and the user"
-note "UUID. They are created here once and never written by CI, so rotating a"
-note "password is an edit on the box rather than a deploy."
-note ""
-note "Both sites' basic auth credentials live in the production file: one Caddy"
-note "per VM serves both hostnames, and it reads that file. See ADR-0003."
+note "These hold the Postgres password and the site addresses. They are created"
+note "here once and never written by CI, so rotating a password is an edit on"
+note "the box rather than a deploy. The Clerk values are not here: each deploy"
+note "brings its environment's from CI secrets (step 7)."
 for environment in production staging; do
   if checkpoint "env:${VM_HOST}:${environment}" "${environment} environment file"; then
     if vm_ssh "test -f /opt/ambrosia/${environment}.env"; then
@@ -217,24 +215,7 @@ for environment in production staging; do
       confirm "Overwrite it?" || { mark_done "env:${VM_HOST}:${environment}"; continue; }
     fi
 
-    if [[ "$environment" == "production" ]]; then
-      basic_auth_user="$(ask 'Basic auth username for production' 'ambrosia')"
-      read -rsp "   Basic auth password for production: " basic_auth_password; echo
-      hash="$(hash_password "$basic_auth_password")"
-      unset basic_auth_password
-
-      staging_basic_auth_user="$(ask 'Basic auth username for staging' 'ambrosia')"
-      read -rsp "   Basic auth password for staging: " staging_basic_auth_password; echo
-      staging_hash="$(hash_password "$staging_basic_auth_password")"
-      unset staging_basic_auth_password
-    else
-      # Staging runs no Caddy, so it checks no credentials of its own; the
-      # public Caddy in the production project checks them for it.
-      basic_auth_user="unused"
-      hash="unused"
-    fi
     postgres_password="$(openssl rand -hex 24)"
-    user_uuid="$(ask "User UUID for ${environment}" "$(uuidgen | tr '[:upper:]' '[:lower:]')")"
 
     if [[ "$environment" == "production" ]]; then
       site_address="${DOMAIN}"
@@ -254,13 +235,8 @@ for environment in production staging; do
 
     vm_ssh "cat > /opt/ambrosia/${environment}.env && chmod 600 /opt/ambrosia/${environment}.env" <<ENV
 POSTGRES_PASSWORD=${postgres_password}
-AMBROSIA_USER_ID=${user_uuid}
-AMBROSIA_BASIC_AUTH_USER=${basic_auth_user}
-AMBROSIA_BASIC_AUTH_HASH=${hash}
 AMBROSIA_SITE_ADDRESS=${site_address}
 AMBROSIA_STAGING_SITE_ADDRESS=${staging_site_address}
-AMBROSIA_STAGING_BASIC_AUTH_USER=${staging_basic_auth_user:-}
-AMBROSIA_STAGING_BASIC_AUTH_HASH=${staging_hash:-}
 AMBROSIA_ACME_EMAIL=${acme_email}
 EDGE_ALIAS_PREFIX=${alias_prefix}
 CADDY_HTTP_PORT=${http_port}
@@ -272,8 +248,14 @@ ENV
 done
 
 step "7. Set the GitHub Actions secrets"
-note "CI holds only what it needs to reach the VM and the registry. The database"
-note "password is deliberately not among them."
+note "CI holds what it needs to reach the VM and the registry, and the Clerk"
+note "values each environment signs in with. The database password is"
+note "deliberately not among them."
+note ""
+note "Clerk: the development instance serves CI's browser journeys and staging;"
+note "the production instance serves production only. Publishable keys, secret"
+note "key and Frontend API URLs are on each instance's API keys page; the e2e"
+note "test User's ID is on their user page in the development instance."
 if checkpoint "secrets:${REPO}" "repository secrets"; then
   if confirm "Set them now with the gh CLI?"; then
     gh secret set VM_SSH_HOST --repo "$REPO" --body "$VM_HOST"
@@ -285,8 +267,19 @@ if checkpoint "secrets:${REPO}" "repository secrets"; then
     unset ghcr_token
     gh variable set PRODUCTION_HOST --repo "$REPO" --body "$DOMAIN"
     gh variable set STAGING_HOST --repo "$REPO" --body "dev.${DOMAIN}"
+
+    for secret in CLERK_PUBLISHABLE_KEY CLERK_FRONTEND_API_URL E2E_CLERK_USER_ID \
+                  PRODUCTION_CLERK_PUBLISHABLE_KEY PRODUCTION_CLERK_FRONTEND_API_URL; do
+      gh secret set "$secret" --repo "$REPO" --body "$(ask "$secret" '')"
+    done
+    read -rsp "   CLERK_SECRET_KEY (development instance): " clerk_secret_key; echo
+    gh secret set CLERK_SECRET_KEY --repo "$REPO" --body "$clerk_secret_key"
+    unset clerk_secret_key
   else
-    note "Set manually: VM_SSH_HOST, VM_SSH_USER, VM_SSH_KEY, GHCR_READ_TOKEN."
+    note "Set manually: VM_SSH_HOST, VM_SSH_USER, VM_SSH_KEY, GHCR_READ_TOKEN,"
+    note "CLERK_PUBLISHABLE_KEY, CLERK_FRONTEND_API_URL, CLERK_SECRET_KEY and"
+    note "E2E_CLERK_USER_ID (development instance), and"
+    note "PRODUCTION_CLERK_PUBLISHABLE_KEY and PRODUCTION_CLERK_FRONTEND_API_URL."
   fi
   mark_done "secrets:${REPO}"
 fi

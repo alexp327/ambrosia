@@ -5,7 +5,10 @@ name: ${COMPOSE_PROJECT_NAME:-ambrosia}
 
 x-api-environment: &api-environment
   ConnectionStrings__Ambrosia: Host=db;Port=5432;Database=ambrosia;Username=ambrosia;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-  Ambrosia__UserId: ${AMBROSIA_USER_ID:?AMBROSIA_USER_ID is required}
+  # Whose sign-in tokens the API trusts: the Clerk instance's Frontend API URL.
+  # Development instance locally, in CI and on staging; production instance in
+  # production.
+  Ambrosia__Auth__Authority: ${CLERK_FRONTEND_API_URL:?CLERK_FRONTEND_API_URL is required}
   # Which catalogue answers a search. A stack under test uses the fixture one:
   # ADR-0002 measured MusicBrainz failing roughly one call in four, and a
   # browser journey that inherits that fails at random.
@@ -68,6 +71,10 @@ services:
       context: ./web
       args:
         APP_COMMIT: ${APP_COMMIT:-dev}
+    environment:
+      # Read when the container starts, not when the image is built, so the one
+      # image runs against staging's Clerk instance and production's.
+      CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY:?CLERK_PUBLISHABLE_KEY is required}
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/ || exit 1"]
       interval: 10s
@@ -80,7 +87,8 @@ services:
           - ${EDGE_ALIAS_PREFIX:-local}-web
     restart: unless-stopped
 
-  # The only service publishing ports. Terminates TLS, enforces basic auth.
+  # The only service publishing ports. Terminates TLS and routes; access control
+  # is the API's, which refuses any request without a sign-in token.
   caddy:
     image: caddy:2-alpine
     environment:
@@ -89,14 +97,7 @@ services:
       # names: compose registers those on every network a service joins, so on
       # the shared edge network `api` answers for staging's container as well.
       EDGE_ALIAS_PREFIX: ${EDGE_ALIAS_PREFIX:-local}
-      AMBROSIA_BASIC_AUTH_USER: ${AMBROSIA_BASIC_AUTH_USER:?AMBROSIA_BASIC_AUTH_USER is required}
-      AMBROSIA_BASIC_AUTH_HASH: ${AMBROSIA_BASIC_AUTH_HASH:?AMBROSIA_BASIC_AUTH_HASH is required}
       AMBROSIA_STAGING_SITE_ADDRESS: ${AMBROSIA_STAGING_SITE_ADDRESS:-:81}
-      # Staging has its own credentials on the VM. Where none are configured the
-      # block still has to parse, so it falls back to this site's own hash: a
-      # placeholder string is not a valid bcrypt hash and Caddy refuses to start.
-      AMBROSIA_STAGING_BASIC_AUTH_USER: ${AMBROSIA_STAGING_BASIC_AUTH_USER:-${AMBROSIA_BASIC_AUTH_USER}}
-      AMBROSIA_STAGING_BASIC_AUTH_HASH: ${AMBROSIA_STAGING_BASIC_AUTH_HASH:-${AMBROSIA_BASIC_AUTH_HASH}}
       AMBROSIA_ACME_EMAIL: ${AMBROSIA_ACME_EMAIL:-admin@example.com}
     ports:
       - "${CADDY_HTTP_PORT:-8080}:80"
