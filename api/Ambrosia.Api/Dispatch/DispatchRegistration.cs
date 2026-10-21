@@ -16,9 +16,11 @@ public static class DispatchRegistration
         services.AddScoped<IDispatcher, Dispatcher>();
 
         // Registration order is pipeline order, outermost first: a request is
-        // logged whether or not validation lets it through.
+        // logged whether or not validation lets it through, and a transaction
+        // is only opened for a command that passed it.
         services.AddScoped<IPipelineBehaviour, LoggingBehaviour>();
         services.AddScoped<IPipelineBehaviour, ValidationBehaviour>();
+        services.AddScoped<IPipelineBehaviour, TransactionBehaviour>();
 
         var assembly = typeof(DispatchRegistration).Assembly;
 

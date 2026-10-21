@@ -107,8 +107,8 @@ public sealed class UpdateBacklogEntryHandler(
 
         await backlog.UpdateAsync(entry, cancellationToken);
 
-        // Read after the write, not before: the command's one write is the
-        // entry, and the summary is only what the response shows beside it.
+        // Read after the write, not before: the command writes the entry,
+        // and the summary is only what the response shows beside it.
         var review = await reviews.FirstOrDefaultAsync(
             new ReviewOfRevisedEntry(request.ProjectId, user.Id), cancellationToken);
 

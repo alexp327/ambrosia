@@ -185,6 +185,8 @@ export interface components {
             dateReviewed: string;
             ownedPhysically: boolean;
             dateRecommended?: null | string;
+            /** @default false */
+            removeFromBacklog: boolean;
         };
         ListPageOfBacklogEntryResponse: {
             items: components["schemas"]["BacklogEntryResponse"][];
@@ -271,6 +273,8 @@ export interface components {
             dateReviewed: null | string;
             ownedPhysically: null | boolean;
             dateRecommended?: null | string;
+            /** @default false */
+            removeFromBacklog: boolean;
         };
     };
     responses: never;

@@ -153,6 +153,54 @@ public sealed class ReviewCreationTests(PostgresFixture postgres) : IDisposable
     }
 
     /// <summary>
+    /// The reviewer said, before saving, to take it out: the Review and the
+    /// removal are one request, so the response already says it is gone.
+    /// </summary>
+    [Fact]
+    public async Task Take_a_project_out_of_the_backlog_when_its_first_review_asks_to()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
+        (await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh))).EnsureSuccessStatusCode();
+
+        var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh, removeFromBacklog: true));
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.False((await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("inBacklog").GetBoolean());
+        Assert.Empty(await client.ListBacklogAsync());
+    }
+
+    /// <summary>
+    /// Already gone — taken out in another tab, or never in — is what the
+    /// reviewer asked for, so the Review saves.
+    /// </summary>
+    [Fact]
+    public async Task Save_a_review_that_asks_to_leave_a_backlog_it_is_not_in()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var client = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
+
+        var created = await client.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh, removeFromBacklog: true));
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.False((await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("inBacklog").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Leave_someone_elses_backlog_alone_when_a_review_asks_to_leave_the_backlog()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        using var mine = Client(connectionString, AmbrosiaApiFactory.DefaultClerkUserId);
+        using var theirs = Client(connectionString, SomeoneElse);
+        (await theirs.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(Fresh))).EnsureSuccessStatusCode();
+
+        (await mine.PostAsJsonAsync("/api/reviews", NewReview.Of(Fresh, removeFromBacklog: true)))
+            .EnsureSuccessStatusCode();
+
+        Assert.Single(await theirs.ListBacklogAsync());
+    }
+
+    /// <summary>
     /// The denormalisation ADR-0002 rests on: what the catalogue said at search
     /// time is now this application's own, and a later read never asks again.
     /// </summary>

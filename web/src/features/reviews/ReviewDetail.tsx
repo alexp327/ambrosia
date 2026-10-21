@@ -73,11 +73,14 @@ export function ReviewDetail() {
         <ReviewForm
           initial={valuesOf(review)}
           submitLabel="Save"
+          inBacklog={review.inBacklog}
           onCancel={() => setEditing(false)}
-          onSubmit={async (values) => {
-            await update.mutateAsync(values);
+          onSubmit={async (values, removeFromBacklog) => {
+            await update.mutateAsync({ ...values, removeFromBacklog });
             setEditing(false);
-            toast.success("Review saved");
+            toast.success(
+              removeFromBacklog ? "Review saved, removed from the backlog" : "Review saved",
+            );
           }}
         />
       ) : (

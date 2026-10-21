@@ -123,8 +123,8 @@ public sealed class AddToBacklogHandler(
             DateRecommendedRule.Parse(request.DateRecommended),
             projectIsNew: stored is null);
 
-        // The single write this command performs, inserting the Project with it
-        // where the Project is new. ADR-0007.
+        // Inserting the Project with it where the Project is new, in one
+        // write. ADR-0007.
         await backlog.AddAsync(entry, cancellationToken);
 
         // A new Project cannot have been reviewed; a stored one may have been.

@@ -4,6 +4,8 @@
 
 Accepted and applied, in
 [#25](https://github.com/alexp327/ambrosia/issues/25).
+Amended in [#159](https://github.com/alexp327/ambrosia/issues/159): every
+command is one transaction.
 
 ## Context
 
@@ -68,3 +70,24 @@ returns success, was considered and rejected for ceremony.
 - Method-name sprawl is the failure mode — `GetReviewsByUserOrderedByDate...`.
   Specifications exist to prevent it. Any repository method beyond the Ardalis
   base set should be treated as a smell and justified.
+
+## Amendment ([#159](https://github.com/alexp327/ambrosia/issues/159))
+
+The day came. Saving a Review can now also take its Project out of the Backlog,
+when the reviewer says to before saving, and a Review saved with the entry left
+behind is not what they asked for. So the unit-of-work behaviour rejected above
+is adopted, in its lighter form: `TransactionBehaviour` opens a transaction
+around every command, commits it when the handler returns success, and rolls it
+back on a returned failure or a throw. Queries are left alone.
+
+Repository writes still call `SaveChangesAsync` themselves; they now do it
+inside the transaction. Nothing about repositories or specifications changes.
+
+- "Commands must perform a single write" no longer holds. A command may write
+  more than once, and its writes commit or roll back together.
+- "The transaction boundary is invisible at the call site" now has a simple
+  answer: it is the command.
+- Pipeline behaviours are validation, logging and this transaction (ADR-0006).
+- The behaviour is tested by dispatching a test-only command that writes and
+  then fails, against real Postgres: no real use case can be made to fail
+  between its writes over HTTP (ADR-0004).

@@ -31,7 +31,8 @@ sibling folders: `Models/` for the domain, `Abstractions/` for contracts,
 Use cases are invoked through a **hand-rolled dispatcher**. Commands and
 queries are distinguished by marker interfaces but flow through the same
 pipeline and have the same shape, so reads and writes need only one mental
-model. Pipeline behaviours are validation and logging, and nothing else.
+model. Pipeline behaviours are validation, logging and (since ADR-0007's
+amendment) the transaction every command runs in, and nothing else.
 
 Handlers are registered by **assembly scan**; endpoints are registered
 **explicitly**, one call per feature from `Program.cs`.

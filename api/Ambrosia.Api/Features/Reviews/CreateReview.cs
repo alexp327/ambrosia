@@ -18,6 +18,12 @@ namespace Ambrosia.Api.Features.Reviews;
 /// Date Recommended is optional, as YYYY-MM-DD, and none when left out or
 /// empty. A first Review of a backlogged Project arrives with the entry's
 /// because the form carried it, not because this reads the Backlog.
+///
+/// Remove From Backlog is the reviewer's answer, given before saving, to
+/// whether a backlogged Project should leave the Backlog. Left out, it stays:
+/// an entry is never removed silently. Asked of a Project that is not in the
+/// Backlog, or no longer is, there is nothing to take out and that is not a
+/// failure.
 /// </summary>
 public sealed record CreateReview(
     PickedCandidate Project,
@@ -27,7 +33,8 @@ public sealed record CreateReview(
     string? Recommender,
     DateOnly DateReviewed,
     bool OwnedPhysically,
-    string? DateRecommended = null) : ICommand<ReviewResponse>;
+    string? DateRecommended = null,
+    bool RemoveFromBacklog = false) : ICommand<ReviewResponse>;
 
 /// <summary>
 /// Shape only. Whether the rating is in range is the entity's rule, and whether
@@ -75,16 +82,14 @@ internal sealed class ReviewOfProjectForUser : Specification<Review>
 }
 
 /// <summary>
-/// Whether the Project is already in the reviewer's Backlog. Reviewing it
-/// does not take it out: only the reviewer does that. ADR-0012.
+/// The reviewer's Backlog Entry for the Project, if there is one. Reviewing it
+/// does not take it out: only the reviewer does that. ADR-0012. Tracked,
+/// because the reviewer may have asked for it to be deleted.
 /// </summary>
 internal sealed class BacklogEntryOfProjectToReview : Specification<BacklogEntry>
 {
-    public BacklogEntryOfProjectToReview(Guid projectId, Guid userId)
-    {
+    public BacklogEntryOfProjectToReview(Guid projectId, Guid userId) =>
         Query.Where(e => e.UserId == userId && e.ProjectId == projectId);
-        Query.AsNoTracking();
-    }
 }
 
 public sealed class CreateReviewHandler(
@@ -124,7 +129,7 @@ public sealed class CreateReviewHandler(
         }
 
         // A Project nobody has saved rides along on the Review's navigation, so
-        // the two are inserted together by the single write below. ADR-0007.
+        // the two are inserted together by the one write below. ADR-0007.
         var project = stored ?? Project.From(
             candidate, await CoverArtUrlAsync(candidate.MusicBrainzId, cancellationToken));
 
@@ -150,13 +155,21 @@ public sealed class CreateReviewHandler(
             return review.Error;
         }
 
-        // The single write this command performs, inserting the Project with it
-        // where the Project is new. ADR-0007.
+        // Inserting the Project with it where the Project is new. ADR-0007.
         await reviews.AddAsync(review.Value, cancellationToken);
 
         // A Project nobody had stored cannot be in anyone's Backlog.
-        var inBacklog = stored is not null && await backlog.AnyAsync(
+        var entry = stored is null ? null : await backlog.FirstOrDefaultAsync(
             new BacklogEntryOfProjectToReview(stored.Id, user.Id), cancellationToken);
+
+        if (entry is not null && request.RemoveFromBacklog)
+        {
+            // A second write, committed or rolled back with the first: the
+            // command runs in one transaction. ADR-0007.
+            await backlog.DeleteAsync(entry, cancellationToken);
+        }
+
+        var inBacklog = entry is not null && !request.RemoveFromBacklog;
 
         return ReviewResponse.From(review.Value, project, inBacklog);
     }

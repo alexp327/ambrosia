@@ -104,8 +104,8 @@ public sealed class Review
     /// A Review of a Project, given the Project itself.
     ///
     /// When the Project is new it rides along on the navigation, so that adding
-    /// the Review inserts both in one write — ADR-0007 allows a command exactly
-    /// one. When it is not — reviewed by someone else, or backlogged first — only
+    /// the Review inserts both in one write. ADR-0007. When it is not —
+    /// reviewed by someone else, or backlogged first — only
     /// its identifier is taken: the row was read untracked, and attaching it
     /// would ask EF to insert it again.
     /// </summary>

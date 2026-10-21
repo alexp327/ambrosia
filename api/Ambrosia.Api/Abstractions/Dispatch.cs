@@ -6,7 +6,7 @@ namespace Ambrosia.Api.Abstractions;
 /// </summary>
 public interface IRequest<TResponse>;
 
-/// <summary>A use case that writes. ADR-0007: it performs a single write.</summary>
+/// <summary>A use case that writes. ADR-0007: it runs in one transaction.</summary>
 public interface ICommand<TResponse> : IRequest<TResponse>;
 
 /// <summary>A use case that reads.</summary>
@@ -23,8 +23,9 @@ public interface IHandler<in TRequest, TResponse>
 }
 
 /// <summary>
-/// Wraps every dispatch. Validation and logging, and nothing else — mapping a
-/// throw to a response belongs to ASP.NET's exception handler. ADR-0006.
+/// Wraps every dispatch. Validation, logging and the command's transaction,
+/// and nothing else — mapping a throw to a response belongs to ASP.NET's
+/// exception handler. ADR-0006, ADR-0007.
 /// </summary>
 public interface IPipelineBehaviour
 {

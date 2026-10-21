@@ -12,7 +12,9 @@ namespace Ambrosia.Api.Features.Reviews;
 /// supplied" and "cleared" apart without a wrapper type on every property.
 /// A Date Recommended is cleared the same way, so it arrives as text.
 ///
-/// Nothing here reads the Backlog: revising a Review keeps what it recorded.
+/// Nothing is carried from the Backlog: revising a Review keeps what it
+/// recorded. Remove From Backlog is the reviewer's answer, given before saving,
+/// to whether the Project should now leave it, as on a first Review.
 /// </summary>
 public sealed record UpdateReview(
     Guid Id,
@@ -22,7 +24,8 @@ public sealed record UpdateReview(
     string? Recommender,
     DateOnly? DateReviewed,
     bool? OwnedPhysically,
-    string? DateRecommended = null) : ICommand<ReviewResponse>;
+    string? DateRecommended = null,
+    bool RemoveFromBacklog = false) : ICommand<ReviewResponse>;
 
 /// <summary>
 /// The body as it arrives. The Review's id is in the route, so binding it here
@@ -35,10 +38,12 @@ public sealed record UpdateReviewRequest(
     string? Recommender,
     DateOnly? DateReviewed,
     bool? OwnedPhysically,
-    string? DateRecommended = null)
+    string? DateRecommended = null,
+    bool RemoveFromBacklog = false)
 {
     public UpdateReview For(Guid id) => new(
-        id, Rating, Notes, Highlights, Recommender, DateReviewed, OwnedPhysically, DateRecommended);
+        id, Rating, Notes, Highlights, Recommender, DateReviewed, OwnedPhysically, DateRecommended,
+        RemoveFromBacklog);
 }
 
 public sealed class UpdateReviewValidator : AbstractValidator<UpdateReview>
@@ -65,16 +70,14 @@ internal sealed class ReviewToRevise : Specification<Review>
 }
 
 /// <summary>
-/// Whether the revised Review's Project is in the reviewer's Backlog. Revising
-/// a Review never takes it out. ADR-0012.
+/// The reviewer's Backlog Entry for the revised Review's Project, if there is
+/// one. Revising never takes it out unless the reviewer asked. ADR-0012.
+/// Tracked, because they may have.
 /// </summary>
 internal sealed class BacklogEntryOfRevised : Specification<BacklogEntry>
 {
-    public BacklogEntryOfRevised(Guid projectId, Guid userId)
-    {
+    public BacklogEntryOfRevised(Guid projectId, Guid userId) =>
         Query.Where(e => e.UserId == userId && e.ProjectId == projectId);
-        Query.AsNoTracking();
-    }
 }
 
 public sealed class UpdateReviewHandler(
@@ -117,8 +120,17 @@ public sealed class UpdateReviewHandler(
 
         await reviews.UpdateAsync(review, cancellationToken);
 
-        var inBacklog = await backlog.AnyAsync(
+        var entry = await backlog.FirstOrDefaultAsync(
             new BacklogEntryOfRevised(review.ProjectId, user.Id), cancellationToken);
+
+        if (entry is not null && request.RemoveFromBacklog)
+        {
+            // A second write, committed or rolled back with the first: the
+            // command runs in one transaction. ADR-0007.
+            await backlog.DeleteAsync(entry, cancellationToken);
+        }
+
+        var inBacklog = entry is not null && !request.RemoveFromBacklog;
 
         return ReviewResponse.From(review, inBacklog);
     }

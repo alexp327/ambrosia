@@ -17,6 +17,7 @@ import {
   type ReviewEdit,
 } from "../../lib/api";
 import { backlogKeys } from "../backlog/queries";
+import { projectKeys } from "../projects/queries";
 
 /**
  * Every key this feature caches under, in one object. Invalidation targets are
@@ -35,13 +36,16 @@ export const reviewKeys = {
 /**
  * Invalidated with the lists: any write can add, rename or remove the last
  * Review with an artist, recommender or type. The Backlog too, because every
- * entry carries a summary of its Project's Review.
+ * entry carries a summary of its Project's Review, and a save can take its
+ * Project out of it. Search results carry their Backlog Entry, so they are
+ * marked stale, but not refetched: none is on screen during a save.
  */
 async function invalidateLists(queryClient: QueryClient) {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: reviewKeys.lists() }),
     queryClient.invalidateQueries({ queryKey: reviewKeys.pickerValues() }),
     queryClient.invalidateQueries({ queryKey: backlogKeys.all }),
+    queryClient.invalidateQueries({ queryKey: projectKeys.all, refetchType: "none" }),
   ]);
 }
 

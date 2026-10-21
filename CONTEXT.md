@@ -78,9 +78,9 @@ and ones already reviewed that they want to revisit. One list; the two are not
 told apart. A Project is either in a User's Backlog or not: at most one
 Backlog Entry per User per Project.
 
-Leaving the Backlog is always the User's choice. Creating the first Review of
-a backlogged Project offers to remove it; revising a Review never does. An
-entry is never removed silently.
+Leaving the Backlog is always the User's choice. Saving a Review of a
+backlogged Project — first or revised — asks, before saving, whether to remove
+it. An entry is never removed silently.
 
 _Avoid_: Crate, queue, Redux Queue, to-listen list
 
