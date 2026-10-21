@@ -71,6 +71,40 @@ public sealed class ReviewEditTests(PostgresFixture postgres) : IDisposable
         Assert.True((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("inBacklog").GetBoolean());
     }
 
+    /// <summary>
+    /// A Redux Review is why it was backlogged, so revising one asks, before
+    /// saving, whether to take it out.
+    /// </summary>
+    [Fact]
+    public async Task Take_a_project_out_of_the_backlog_when_a_revision_asks_to()
+    {
+        using var client = await ClientAsync();
+        var created = await (await client.PostAsJsonAsync("/api/reviews", NewReview.Of(FakeCatalog.Unreviewed)))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
+        (await client.PostAsJsonAsync("/api/backlog", NewBacklogEntry.Of(FakeCatalog.Unreviewed)))
+            .EnsureSuccessStatusCode();
+        var backlogged = (await client.ListBacklogAsync()).Length;
+
+        var response = await client.PatchAsJsonAsync(
+            $"/api/reviews/{created.GetProperty("id").GetGuid()}", new { rating = 9, removeFromBacklog = true });
+
+        response.EnsureSuccessStatusCode();
+        Assert.False((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("inBacklog").GetBoolean());
+        Assert.Equal(backlogged - 1, (await client.ListBacklogAsync()).Length);
+    }
+
+    [Fact]
+    public async Task Save_a_revision_that_asks_to_leave_a_backlog_it_is_not_in()
+    {
+        using var client = await ClientAsync();
+
+        var response = await client.PatchAsJsonAsync(
+            $"/api/reviews/{Seeded.Reviews[0].Id}", new { rating = 9, removeFromBacklog = true });
+
+        response.EnsureSuccessStatusCode();
+        Assert.False((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("inBacklog").GetBoolean());
+    }
+
     [Fact]
     public async Task Leave_alone_every_field_the_request_did_not_supply()
     {

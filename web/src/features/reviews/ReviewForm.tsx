@@ -1,6 +1,14 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Slider } from "@/components/ui/slider";
@@ -15,31 +23,45 @@ import type { ReviewValues } from "./values";
  * Every authored field of a Review, shared by editing an existing one and
  * writing a new one. A save that fails says so and leaves the form filled in,
  * so nothing is lost and nothing looks recorded that was not.
+ *
+ * Saving a Review of a backlogged Project, first or revised, asks first
+ * whether it should leave the Backlog: the answer goes with the save, as one
+ * request, so it is never removed silently and never left by a missed prompt.
  */
 export function ReviewForm({
   initial,
   submitLabel,
+  inBacklog,
   onSubmit,
   onCancel,
 }: {
   initial: ReviewValues;
   submitLabel: string;
-  onSubmit: (values: ReviewValues) => Promise<void>;
+  /** Whether saving asks to take the Project out of the Backlog. */
+  inBacklog: boolean;
+  onSubmit: (values: ReviewValues, removeFromBacklog: boolean) => Promise<void>;
   onCancel?: () => void;
 }) {
   const [values, setValues] = useState(initial);
   const [saving, setSaving] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const removeAndSave = useRef<HTMLButtonElement>(null);
 
   const set = <K extends keyof ReviewValues>(key: K, value: ReviewValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
+    if (inBacklog) setAsking(true);
+    else void save(false);
+  }
+
+  async function save(removeFromBacklog: boolean) {
     setSaving(true);
     setError(null);
     try {
-      await onSubmit(values);
+      await onSubmit(values, removeFromBacklog);
     } catch (cause: unknown) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -114,6 +136,42 @@ export function ReviewForm({
           </Button>
         )}
       </div>
+
+      {/* Cancelling saves nothing and leaves the form as it was, as Escape or
+          a tap outside does: a plain dialog rather than an alert dialog, which
+          would ignore the tap. Removing is what most first Reviews of a
+          backlogged Project want, so it has the focus. */}
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogContent
+          showCloseButton={false}
+          aria-describedby={undefined}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            removeAndSave.current?.focus();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Remove from Backlog?</DialogTitle>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                Cancel
+              </Button>
+            </DialogClose>
+            <DialogClose asChild>
+              <Button type="button" variant="outline" onClick={() => void save(false)}>
+                Keep &amp; save
+              </Button>
+            </DialogClose>
+            <DialogClose asChild>
+              <Button ref={removeAndSave} type="button" onClick={() => void save(true)}>
+                Remove &amp; save
+              </Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </form>
   );
 }

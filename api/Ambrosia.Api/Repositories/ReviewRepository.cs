@@ -6,9 +6,8 @@ using Ardalis.Specification.EntityFrameworkCore;
 namespace Ambrosia.Api.Repositories;
 
 /// <summary>
-/// The EF Core side of the boundary. Ardalis's base saves inside each write, so
-/// a command performs exactly one — ADR-0007 spells out why that is a rule and
-/// not a detail.
+/// The EF Core side of the boundary. Ardalis's base saves inside each write,
+/// and the command's transaction is what makes two of them one — ADR-0007.
 /// </summary>
 public sealed class ReviewRepository(AmbrosiaDbContext db)
     : RepositoryBase<Review>(db), IReviewRepository;

@@ -911,6 +911,10 @@
               "null",
               "string"
             ]
+          },
+          "removeFromBacklog": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -1315,6 +1319,10 @@
               "null",
               "string"
             ]
+          },
+          "removeFromBacklog": {
+            "type": "boolean",
+            "default": false
           }
         }
       }

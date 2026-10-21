@@ -433,9 +433,10 @@ test("Owned Physically and In Backlog chips narrow the list, both sort yes first
   await pickSort(page, "In Backlog", "No first");
   await expectFixturesOrdered(page, [illmatic.title, myIronLung.title]);
 
+  // Out of the Backlog first, so saving the edit has nothing to ask.
   await rowFor(page, myIronLung.title).click();
-  await setOwnedPhysically(page, false);
   await removeFromBacklogOnReview(page);
+  await setOwnedPhysically(page, false);
 });
 
 test("a Review's own screen shows its cover art", async ({ page }) => {
@@ -852,10 +853,11 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
   await expect(page.getByRole("button", { name: /^Date recommended / })).toHaveText(recommendedOn);
   await rate(page, 7);
   await page.getByRole("button", { name: "Save review" }).click();
+  // Kept for a redux listen: saving without removing leaves the entry be.
+  await page.getByRole("dialog", { name: "Remove from Backlog?" })
+    .getByRole("button", { name: "Keep & save" }).click();
+  await expect(page.getByText("New review saved", { exact: true })).toBeVisible();
   await expect(rowFor(page, unreviewed.title)).toContainText("7");
-  // Kept for a redux listen: declining the offer leaves the entry be.
-  await expect(page.getByText("Remove from Backlog?")).toBeVisible();
-  await page.getByRole("button", { name: "Keep", exact: true }).click();
 
   // Still in the Backlog, now with the Review it has: Revise Review, not Review it.
   await backlogTab(page).click();
@@ -887,7 +889,16 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
   await expect(page.getByRole("row").filter({ hasText: unreviewed.title })).toBeHidden();
 });
 
-test("reviewing a backlogged Project offers to take it out of the Backlog", async ({ page }) => {
+test("saving a Review of a backlogged Project asks first whether to take it out of the Backlog", async ({ page }) => {
+  const asking = page.getByRole("dialog", { name: "Remove from Backlog?" });
+  const inBacklog = async () => {
+    await backlogTab(page).click();
+    await expect(page).toHaveURL(/\/backlog$/);
+    // Loaded, with what earlier journeys left in it, before looking for a gap.
+    await expect(page.getByRole("row").nth(1)).toBeVisible();
+    return page.getByRole("row").filter({ hasText: unreviewed.title });
+  };
+
   await page.goto("/search");
   await search(page, unreviewed.title);
   await resultFor(page, unreviewed.title).getByRole("button", { name: "Backlog" }).click();
@@ -898,28 +909,40 @@ test("reviewing a backlogged Project offers to take it out of the Backlog", asyn
   await resultFor(page, unreviewed.title).getByRole("button", { name: "Review" }).click();
   await rate(page, 8);
   await page.getByRole("button", { name: "Save review" }).click();
+  // Cancel saves nothing and leaves the form as it was.
+  await asking.getByRole("button", { name: "Cancel" }).click();
+  await expect(asking).toBeHidden();
+  await expect(page.getByRole("slider", { name: "Rating" })).toHaveAttribute("aria-valuenow", "8");
+
+  await page.getByRole("button", { name: "Save review" }).click();
+  await expect(asking.getByRole("button", { name: "Remove & save" })).toBeFocused();
+  await asking.getByRole("button", { name: "Remove & save" }).click();
+  await expect(page.getByText("New review saved, removed from the backlog", { exact: true })).toBeVisible();
   await expect(rowFor(page, unreviewed.title)).toContainText("8");
+  await expect(await inBacklog()).toBeHidden();
 
-  await expect(page.getByText("Remove from Backlog?")).toBeVisible();
-  await page.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect(page.getByText("Remove from Backlog?")).toBeHidden();
-
-  await backlogTab(page).click();
-  await expect(page).toHaveURL(/\/backlog$/);
-  // Loaded, with what earlier journeys left in it, before looking for a gap.
-  await expect(page.getByRole("row").nth(1)).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: unreviewed.title })).toBeHidden();
-
-  // Revising a Review is not creating one: no offer.
+  // Revising asks too, once it is back in the Backlog for a redux listen.
   await reviewsTab(page).click();
   await rowFor(page, unreviewed.title).click();
+  await addToBacklogFromReview(page);
   await page.getByRole("button", { name: "Edit" }).click();
   await rate(page, 9);
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("button", { name: "Edit" })).toBeVisible();
-  await expect(page.getByText("Remove from Backlog?")).toBeHidden();
+  await asking.getByRole("button", { name: "Remove & save" }).click();
+  await expect(page.getByText("Review saved, removed from the backlog", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add to Backlog" })).toBeVisible();
+  await expect(page.getByText("9/10")).toBeVisible();
+
+  // Out of the Backlog, so there is nothing to ask.
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Review saved", { exact: true })).toBeVisible();
+  await expect(asking).toBeHidden();
+  await expect(await inBacklog()).toBeHidden();
 
   // Unreviewed again, so the next project's run starts where this one did.
+  await reviewsTab(page).click();
+  await rowFor(page, unreviewed.title).click();
   await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Yes, delete it" }).click();
   await expect(rowFor(page, unreviewed.title)).toBeHidden();

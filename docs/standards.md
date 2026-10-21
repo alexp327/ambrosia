@@ -58,7 +58,8 @@ Commands and queries both go through the dispatcher, with the same shape. There
 is no "this one's simple enough to do inline" — that exception is the thing
 these rules exist to prevent.
 
-Pipeline behaviours are **validation and logging, and nothing else**. Unhandled
+Pipeline behaviours are **validation, logging and the command's transaction,
+and nothing else**. Unhandled
 exceptions belong to ASP.NET's exception handler; do not add a behaviour that
 also maps throws to responses.
 
@@ -87,13 +88,16 @@ Handlers never touch `AmbrosiaDbContext`. Reads and writes go through
 - Specifications are declared **in the use-case file** that uses them — one
   per use case, even where two would read alike. A specification shared across
   slices grows flags to serve them, and its query stops being on one screen.
-- **Commands perform a single write.** Repository methods commit on call, so a
-  command with two writes has no rollback between them. See ADR-0007.
+- **Every command is one transaction.** Repository methods still commit on
+  call, but inside a transaction the pipeline opens around the command and
+  commits only on success, so a command with two writes keeps both or neither.
+  See ADR-0007.
 - A repository method beyond the Ardalis base set is a smell. Reach for a
   specification first.
 - Code that runs outside dispatch — the request middleware that resolves the
   current User, and the migrate and seed entrypoints — uses `AmbrosiaDbContext`
-  directly. Finding or making a User for a Clerk ID is `UserProvisioning`, and
+  directly, as does the pipeline's `TransactionBehaviour`, which opens the
+  command's transaction on it. Finding or making a User for a Clerk ID is `UserProvisioning`, and
   both sign-in and the seed go through it.
 
 ### Domain model
@@ -225,6 +229,7 @@ short, by seam:
 | Handler with faked repository | Only handlers with ≥2 branches. |
 | Playwright vs. compose stack | Full journeys through Caddy, signed in with Clerk. |
 | Vitest on pure modules | Frontend derivations only. |
+| Dispatcher with a test-only command, real Postgres | The command transaction only. ADR-0004. |
 | Stubbed `HttpMessageHandler` | Outbound behaviour only: retry, pacing, identification, caching, and which tags count as genres. ADR-0009. |
 
 A good test asserts externally observable behaviour: a status code, a response

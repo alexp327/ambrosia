@@ -80,3 +80,11 @@ Seeding fixtures moved out of the migrator into its own entrypoint,
 in the startup category, not application behaviour: its tests call it directly,
 exactly as the container does, and set up the rows it must leave alone with SQL,
 because no request a user could make reaches it.
+
+## Amendment ([#159](https://github.com/alexp327/ambrosia/issues/159), ADR-0007)
+
+Every command now runs in a transaction that rolls back when it fails. Over
+HTTP a real use case cannot be made to fail between its writes, so that
+behaviour is tested by dispatching a test-only command, registered only in the
+test host, against real Postgres. It covers the transaction and nothing else;
+what a use case does is still tested over HTTP.

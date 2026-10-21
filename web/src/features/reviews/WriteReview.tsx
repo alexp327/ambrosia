@@ -2,7 +2,6 @@ import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { carriedFromBacklog } from "../backlog/backlog";
-import { useTakeOffBacklog } from "../backlog/useTakeOffBacklog";
 import { candidateFacts, pickedCandidate, type Reviewable } from "../projects/candidate";
 import { CoverArt } from "../projects/CoverArt";
 import type { CandidateBacklogEntry } from "../../lib/api";
@@ -21,7 +20,8 @@ import { emptyReview } from "./values";
  * a backlogged Project's Recommender and Date Recommended are carried into the
  * Review, from the entry the opener already holds — the search result's, or
  * the one it was opened from — so it never reads the Backlog. Only here, in a
- * first Review: revising one never carries them.
+ * first Review: revising one never carries them. That entry is also what says
+ * whether saving asks to take the Project out of the Backlog.
  */
 export function WriteReview({
   candidate,
@@ -35,18 +35,6 @@ export function WriteReview({
 }) {
   const navigate = useNavigate();
   const create = useCreateReview();
-  const { takeOff } = useTakeOffBacklog();
-
-  // Leaving the Backlog is the reviewer's call, never a side effect of
-  // reviewing: it may be kept for a redux listen. So it's offered, in a toast
-  // that doesn't block the list, and ignoring it keeps the entry.
-  function offerRemoval(projectId: string) {
-    toast("Remove from Backlog?", {
-      duration: 10_000,
-      action: { label: "Remove", onClick: () => void takeOff(projectId) },
-      cancel: { label: "Keep", onClick: () => undefined },
-    });
-  }
 
   return (
     <article>
@@ -70,15 +58,18 @@ export function WriteReview({
           ...carriedFromBacklog(backlogEntry),
         }}
         submitLabel="Save review"
-        onSubmit={async (values) => {
+        inBacklog={backlogEntry !== null}
+        onSubmit={async (values, removeFromBacklog) => {
           try {
-            const created = await create.mutateAsync({ project: pickedCandidate(candidate), values });
+            await create.mutateAsync({
+              project: pickedCandidate(candidate),
+              values: { ...values, removeFromBacklog },
+            });
             // Back to the list, which the mutation has already invalidated.
             await navigate("/");
-            toast.success("New review saved");
-            // The new Review says whether its Project is in the Backlog, as of
-            // the save, rather than as of whenever the Backlog was last fetched.
-            if (created.inBacklog) offerRemoval(created.project.id);
+            toast.success(
+              removeFromBacklog ? "New review saved, removed from the backlog" : "New review saved",
+            );
           } catch (cause: unknown) {
             // Already reviewed: take them to the Review they wrote before,
             // which is the one they meant to revise.

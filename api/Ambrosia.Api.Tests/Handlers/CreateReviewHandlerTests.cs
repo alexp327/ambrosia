@@ -69,9 +69,9 @@ public sealed class CreateReviewHandlerTests
     }
 
     /// <summary>
-    /// A candidate nobody has saved becomes a Project as part of the same write:
-    /// ADR-0007 allows a command exactly one, and a Project with no Review is
-    /// not a state this application can reach.
+    /// A candidate nobody has saved becomes a Project as part of the same
+    /// write: a Project with no Review is not a state this application can
+    /// reach. ADR-0007.
     /// </summary>
     [Fact]
     public async Task Make_a_project_out_of_a_candidate_nobody_has_reviewed()
