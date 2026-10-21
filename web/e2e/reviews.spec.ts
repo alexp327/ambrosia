@@ -917,7 +917,7 @@ test("saving a Review of a backlogged Project asks first whether to take it out 
   await page.getByRole("button", { name: "Save review" }).click();
   await expect(asking.getByRole("button", { name: "Remove & save" })).toBeFocused();
   await asking.getByRole("button", { name: "Remove & save" }).click();
-  await expect(page.getByText("New review saved, removed from the backlog")).toBeVisible();
+  await expect(page.getByText("New review saved, removed from the backlog", { exact: true })).toBeVisible();
   await expect(rowFor(page, unreviewed.title)).toContainText("8");
   await expect(await inBacklog()).toBeHidden();
 
@@ -929,7 +929,7 @@ test("saving a Review of a backlogged Project asks first whether to take it out 
   await rate(page, 9);
   await page.getByRole("button", { name: "Save" }).click();
   await asking.getByRole("button", { name: "Remove & save" }).click();
-  await expect(page.getByText("Review saved, removed from the backlog")).toBeVisible();
+  await expect(page.getByText("Review saved, removed from the backlog", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add to Backlog" })).toBeVisible();
   await expect(page.getByText("9/10")).toBeVisible();
 
