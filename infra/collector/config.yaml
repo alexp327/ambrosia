@@ -16,14 +16,70 @@ receivers:
       http:
         endpoint: 0.0.0.0:4318
 
+  # The VM's headroom: the host root is mounted read-only at /hostfs. Every
+  # minute, because Grafana Cloud's free tier counts one sample a minute per
+  # series and bills anything faster.
+  host_metrics:
+    root_path: /hostfs
+    collection_interval: 60s
+    scrapers:
+      cpu: {}
+      # Utilization is what the memory and disk alerts compare against, and
+      # both are off unless asked for.
+      memory:
+        metrics:
+          system.memory.utilization:
+            enabled: true
+      disk: {}
+      filesystem:
+        metrics:
+          system.filesystem.utilization:
+            enabled: true
+        # The disks, not Docker's layers or the kernel's pseudo-filesystems.
+        exclude_fs_types:
+          match_type: strict
+          fs_types: [autofs, binfmt_misc, bpf, cgroup, cgroup2, configfs, debugfs, devpts, devtmpfs, fusectl, hugetlbfs, iso9660, mqueue, nsfs, overlay, proc, procfs, pstore, rpc_pipefs, securityfs, selinuxfs, squashfs, sysfs, tmpfs, tracefs]
+        exclude_mount_points:
+          match_type: regexp
+          mount_points: ["^/(dev|proc|sys|run)($|/)", "^/var/lib/docker/.+"]
+      network: {}
+
+  # Which container is using the memory, read through the Docker socket
+  # (ADR-0016). The compose labels say which service and environment it is.
+  docker_stats:
+    collection_interval: 60s
+    container_labels_to_metric_labels:
+      com.docker.compose.project: compose.project
+      com.docker.compose.service: compose.service
+
 processors:
   # First in every pipeline. Refuses data rather than growing past the
   # container's memory limit, which on a 2GB box would starve the app.
   memory_limiter:
     check_interval: 1s
-    limit_percentage: 80
-    spike_limit_percentage: 20
+    # Fixed, against compose's 200m mem_limit. A percentage would read the
+    # cgroup limit from the mount table, which the host root mounted below
+    # /hostfs can make unparseable (Docker Desktop's does), and then the
+    # Collector never starts.
+    limit_mib: 160
+    spike_limit_mib: 40
   batch: {}
+  # Names a container the way the APIs name themselves, so one dashboard
+  # filters every service by service.name and deployment.environment.name.
+  # Both environments share this Collector, so the environment comes from the
+  # container's compose project rather than from the Collector's own.
+  transform/containers:
+    error_mode: ignore
+    metric_statements:
+      - context: resource
+        statements:
+          - set(attributes["service.name"], attributes["compose.service"]) where attributes["compose.service"] != nil
+          - set(attributes["service.name"], "postgres") where attributes["compose.service"] == "db"
+          - set(attributes["service.name"], "ambrosia-api") where attributes["compose.service"] == "api"
+          - set(attributes["service.name"], "ambrosia-web") where attributes["compose.service"] == "web"
+          - set(attributes["deployment.environment.name"], "local") where attributes["compose.project"] != nil
+          - set(attributes["deployment.environment.name"], "production") where attributes["compose.project"] == "ambrosia-production"
+          - set(attributes["deployment.environment.name"], "staging") where attributes["compose.project"] == "ambrosia-staging"
 
 exporters:
   # OTLP over HTTP: Grafana Cloud's gateway in production, otel-lgtm locally.
@@ -39,4 +95,12 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, batch]
+      exporters: [otlp_http]
+    metrics/host:
+      receivers: [host_metrics]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http]
+    metrics/containers:
+      receivers: [docker_stats]
+      processors: [memory_limiter, transform/containers, batch]
       exporters: [otlp_http]

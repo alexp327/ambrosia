@@ -96,6 +96,29 @@ done
 [[ -n "$found" ]] || fail "trace ${trace_id} never reached Tempo"
 pass "trace ${trace_id} found in Tempo"
 
+echo "==> Host and per-container metrics reach Prometheus through the Collector"
+# Each query names the labels a dashboard or alert filters on, so a metric
+# that arrives unlabelled fails here rather than as an empty panel. Container
+# names pin it to this stack: the Collector sees every container on the host.
+for query in \
+  'system_memory_utilization_ratio{state="used"}' \
+  'system_filesystem_utilization_ratio' \
+  "container_memory_usage_total_bytes{container_name=\"${PROJECT}-db-1\",service_name=\"postgres\",deployment_environment_name=\"local\"}" \
+  "container_cpu_utilization_ratio{container_name=\"${PROJECT}-web-1\",service_name=\"ambrosia-web\",deployment_environment_name=\"local\"}"; do
+  found=""
+  # Collected once a minute, then batched on their way out.
+  for _ in $(seq 1 60); do
+    if compose exec -T otel-lgtm curl -fsS -G "http://localhost:9090/api/v1/query" \
+      --data-urlencode "query=${query}" 2>/dev/null | grep -q '"value"'; then
+      found=1
+      break
+    fi
+    sleep 2
+  done
+  [[ -n "$found" ]] || fail "no series for ${query} in Prometheus"
+  pass "${query} found in Prometheus"
+done
+
 echo "==> The migrator ran once and exited zero"
 migrator="$(compose ps -aq migrator)"
 [[ "$(docker inspect -f '{{.State.Status}}' "$migrator")" == "exited" ]] || fail "migrator is still running"

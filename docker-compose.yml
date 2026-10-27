@@ -138,6 +138,13 @@ services:
     volumes:
       - ./infra/collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
       - collector-probe:/probe:ro
+      # Host CPU, memory, disk, filesystem and network, read-only.
+      - /:/hostfs:ro
+      # Per-container stats. The socket is effectively root on the host, a
+      # trade-off ADR-0016 accepts on a single-tenant box.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # Root, because the socket's group id differs from host to host.
+    user: "0"
     depends_on:
       collector-probe:
         condition: service_completed_successfully
