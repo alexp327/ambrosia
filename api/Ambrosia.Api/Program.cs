@@ -42,7 +42,8 @@ if (FixtureSeedEntrypoint.IsRequested(args))
 // run rather than made to reach a database that is not there.
 var writingOpenApi = OpenApiEntrypoint.IsRequested(args);
 
-// Every request traced; exported only when an OTLP endpoint is configured.
+// Traces, logs and metrics; exported only when an OTLP endpoint is configured.
+// The console logger stays either way.
 // ADR-0016.
 builder.Services.AddAmbrosiaTelemetry(AmbrosiaConfiguration.ReadTelemetryOptions(builder.Configuration));
 

@@ -2,7 +2,8 @@
 # Asserts externally observable behaviour of the deployed stack: every service
 # reports healthy, Caddy is the only way in, the API refuses anyone without a
 # token, data survives a restart, a failing migration stops the API from ever
-# starting, and a request's trace reaches a backend through the real Collector.
+# starting, and a request's trace, metrics and logs reach a backend through the
+# real Collector.
 #
 # Signs in against Clerk's development instance, so it needs the CLERK_* and
 # E2E_CLERK_USER_ID values: from the environment in CI, from .env locally.
@@ -55,6 +56,9 @@ CADDY_HTTPS_PORT=18443
 # By edge alias: the bare service name also answers on the shared edge network,
 # from whichever stack's Collector got there first.
 OTEL_EXPORTER_OTLP_ENDPOINT=http://${PROJECT}-collector:4317
+# Seconds rather than the SDK's minute, so the metrics check below isn't the
+# slowest thing in the script.
+OTEL_METRIC_EXPORT_INTERVAL=5000
 GRAFANA_PORT=13000
 ENV
 
@@ -95,6 +99,34 @@ for _ in $(seq 1 60); do
 done
 [[ -n "$found" ]] || fail "trace ${trace_id} never reached Tempo"
 pass "trace ${trace_id} found in Tempo"
+
+echo "==> The API's metrics reach Prometheus through the Collector"
+found=""
+for _ in $(seq 1 60); do
+  if compose exec -T otel-lgtm curl -fsS -G "http://localhost:9090/api/v1/query" \
+      --data-urlencode 'query=http_server_request_duration_seconds_count{job="ambrosia-api"}' 2>/dev/null \
+      | grep -q '"__name__"'; then
+    found=1
+    break
+  fi
+  sleep 2
+done
+[[ -n "$found" ]] || fail "the API's HTTP server metrics never reached Prometheus"
+pass "HTTP server metrics found in Prometheus"
+
+echo "==> The API's logs reach Loki through the Collector"
+found=""
+for _ in $(seq 1 60); do
+  if compose exec -T otel-lgtm curl -fsS -G "http://localhost:3100/loki/api/v1/query_range" \
+      --data-urlencode 'query={service_name="ambrosia-api"}' --data-urlencode 'limit=1' 2>/dev/null \
+      | grep -q '"values"'; then
+    found=1
+    break
+  fi
+  sleep 2
+done
+[[ -n "$found" ]] || fail "the API's logs never reached Loki"
+pass "API logs found in Loki"
 
 echo "==> The migrator ran once and exited zero"
 migrator="$(compose ps -aq migrator)"

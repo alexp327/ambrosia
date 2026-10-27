@@ -132,6 +132,103 @@ public sealed class TelemetryTests(PostgresFixture postgres)
         Assert.Empty(factory.Spans.InTrace(probeTrace));
     }
 
+    /// <summary>
+    /// From a trace in Grafana to the logs written while it ran, and back: the
+    /// log has to carry the request's trace id for that jump to exist.
+    /// </summary>
+    [Fact]
+    public async Task A_log_written_during_a_request_carries_its_trace_id()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        await using var factory = new AmbrosiaApiFactory(connectionString);
+        using var client = factory.CreateClient();
+
+        var (request, traceId) = Traced.Request(HttpMethod.Get, $"/api/reviews?{ListPages.Whole}");
+        (await client.SendAsync(request)).EnsureSuccessStatusCode();
+        await factory.Spans.TraceOfRequestAsync(traceId);
+
+        Assert.Contains(factory.Logs.InTrace(traceId), log => log.Values.Any(value => value.Contains("ListReviews", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// Logs leave the box for Grafana Cloud just as spans do, so the same
+    /// things stay behind: the token, the Clerk ID, an email the token may
+    /// carry, and what the reviewer wrote.
+    /// </summary>
+    [Fact]
+    public async Task No_credential_email_or_body_leaves_in_a_log()
+    {
+        const string body = "only-ever-in-the-request-body";
+        const string email = "reviewer@ambrosia.test";
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        await using var factory = new AmbrosiaApiFactory(connectionString);
+        var token = TestTokens.For(ClerkUserId, email: email);
+        using var client = factory.CreateClientWith(token);
+
+        var review = NewReview.Of(FakeCatalog.Unreviewed, recommender: body);
+        var (request, traceId) = Traced.Request(HttpMethod.Post, "/api/reviews", JsonContent.Create(review));
+        Assert.Equal(HttpStatusCode.Created, (await client.SendAsync(request)).StatusCode);
+        await factory.Spans.TraceOfRequestAsync(traceId);
+
+        var exported = factory.Logs.InTrace(traceId).SelectMany(log => log.Values).ToArray();
+
+        Assert.NotEmpty(exported);
+        Assert.DoesNotContain(exported, value => value.Contains(token, StringComparison.Ordinal));
+        Assert.DoesNotContain(exported, value => value.Contains(token.Split('.')[2], StringComparison.Ordinal));
+        Assert.DoesNotContain(exported, value => value.Contains(ClerkUserId, StringComparison.Ordinal));
+        Assert.DoesNotContain(exported, value => value.Contains(email, StringComparison.Ordinal));
+        Assert.DoesNotContain(exported, value => value.Contains(body, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// What the API overview dashboard is drawn from: requests served, the
+    /// catalogue calls made for them, the database work, and the runtime
+    /// underneath.
+    /// </summary>
+    [Fact]
+    public async Task A_search_reports_server_catalogue_database_and_runtime_metrics()
+    {
+        await using var musicBrainz = new LoopbackServer("""{ "release-groups": [] }""");
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        await using var factory = new AmbrosiaApiFactory(connectionString, catalogueAddress: musicBrainz.Address);
+        using var client = factory.CreateClient();
+
+        (await client.GetAsync("/api/projects/search?query=Illmatic")).EnsureSuccessStatusCode();
+
+        var names = factory.Metrics.Collect().Select(series => series.Name).ToHashSet();
+        Assert.Contains("http.server.request.duration", names);
+        Assert.Contains("http.client.request.duration", names);
+        Assert.Contains(names, name => name.StartsWith("db.client.", StringComparison.Ordinal));
+        Assert.Contains(names, name => name.StartsWith("dotnet.", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Every distinct label value is a series, and the free tier caps active
+    /// series (ADR-0016). A User id or a raw URL would make one per User or
+    /// per Review; the route template makes one per endpoint. Who and which
+    /// belong on spans.
+    /// </summary>
+    [Fact]
+    public async Task Metrics_are_labelled_by_route_template_never_by_User_or_raw_URL()
+    {
+        var connectionString = await postgres.CreateMigratedDatabaseAsync();
+        await using var factory = new AmbrosiaApiFactory(connectionString);
+        using var client = factory.CreateClientFor(ClerkUserId);
+        var reviewId = Guid.NewGuid();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/reviews/{reviewId}")).StatusCode);
+
+        var series = factory.Metrics.Collect();
+        var userId = await InternalIdOfAsync(connectionString, ClerkUserId);
+        var request = Assert.Single(series, s =>
+            s.Name == "http.server.request.duration" && s.Labels.GetValueOrDefault("http.route") == "/api/reviews/{id:guid}");
+        Assert.Equal("404", request.Labels["http.response.status_code"]);
+        var values = series.SelectMany(s => s.Labels.Values).ToArray();
+        Assert.DoesNotContain(values, value => value.Contains(reviewId.ToString(), StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(values, value => value.Contains(userId.ToString(), StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(values, value => value.Contains(ClerkUserId, StringComparison.Ordinal));
+    }
+
     private static async Task<Guid> InternalIdOfAsync(string connectionString, string clerkUserId)
     {
         await using var connection = new NpgsqlConnection(connectionString);

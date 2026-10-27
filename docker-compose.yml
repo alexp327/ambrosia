@@ -13,10 +13,13 @@ x-api-environment: &api-environment
   # ADR-0002 measured MusicBrainz failing roughly one call in four, and a
   # browser journey that inherits that fails at random.
   Ambrosia__Catalog__Source: ${AMBROSIA_CATALOG_SOURCE:-musicbrainz}
-  # Where traces go: the VM's Collector, by its edge alias. Empty by default,
-  # and empty means the API exports nothing. ADR-0016.
+  # Where traces, logs and metrics go: the VM's Collector, by its edge alias.
+  # Empty by default, and empty means the API exports nothing. ADR-0016.
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
-  # What every span is labelled with, so staging never muddies production.
+  # How often metrics are sent, in milliseconds: the SDK's own minute unless a
+  # stack under test wants them sooner.
+  OTEL_METRIC_EXPORT_INTERVAL: ${OTEL_METRIC_EXPORT_INTERVAL:-60000}
+  # What all of it is labelled with, so staging never muddies production.
   Ambrosia__Telemetry__Environment: ${AMBROSIA_ENVIRONMENT:-local}
 
 services:

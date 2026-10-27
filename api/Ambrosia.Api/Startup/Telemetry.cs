@@ -1,17 +1,21 @@
 using Ambrosia.Api.Configuration;
 using Microsoft.AspNetCore.Http.Features;
 using Npgsql;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
 namespace Ambrosia.Api.Startup;
 
 /// <summary>
-/// Every request traced, with its database and catalogue calls inside it, and
-/// sent over OTLP to the VM's Collector. The API does not know where the data
-/// ends up; the Collector does (ADR-0016).
+/// Every request traced, with its database and catalogue calls inside it; logs
+/// stamped with the trace they were written in; and request, catalogue,
+/// database and runtime metrics. All three go over OTLP to the VM's Collector.
+/// The API does not know where the data ends up; the Collector does
+/// (ADR-0016).
 ///
-/// Instrumentation is always on; only the exporter depends on configuration.
+/// Instrumentation is always on; only the exporters depend on configuration.
 /// With no endpoint nothing leaves the process, so local runs, CI and tests
 /// behave as they did before telemetry existed.
 /// </summary>
@@ -55,7 +59,39 @@ public static class Telemetry
                     // OTEL_EXPORTER_OTLP_* variables.
                     tracing.AddOtlpExporter();
                 }
-            });
+            })
+            // Labelled by route template, method and status, never by User or
+            // raw URL: each distinct value is a series, and the free tier caps
+            // them (ADR-0016).
+            .WithMetrics(metrics =>
+            {
+                metrics
+                    .AddAspNetCoreInstrumentation()
+                    .AddHttpClientInstrumentation()
+                    .AddNpgsqlInstrumentation()
+                    // .NET's own GC, thread pool and allocation meter.
+                    .AddMeter("System.Runtime");
+
+                if (options.OtlpEndpoint is not null)
+                {
+                    metrics.AddOtlpExporter();
+                }
+            })
+            // Alongside the console logger, not instead of it: `docker compose
+            // logs` still works when the Collector or Grafana Cloud does not.
+            // The usual Logging:LogLevel rules apply to both.
+            .WithLogging(
+                logging =>
+                {
+                    if (options.OtlpEndpoint is not null)
+                    {
+                        logging.AddOtlpExporter();
+                    }
+                },
+                // The rendered line, not just its template, so a log reads in
+                // Loki as it does in the console. The template's fields still
+                // go as attributes to filter on.
+                logging => logging.IncludeFormattedMessage = true);
 
         return services;
     }

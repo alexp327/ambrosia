@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Sockets;
 using Ambrosia.Api.Tests.Harness;
 using Microsoft.Extensions.DependencyInjection;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
 namespace Ambrosia.Api.Tests;
@@ -60,14 +62,21 @@ public sealed class StartupConfigurationTests(PostgresFixture postgres)
         using var client = factory.CreateClient();
 
         (await client.GetAsync($"/api/reviews?{ListPages.Whole}")).EnsureSuccessStatusCode();
-        factory.Services.GetRequiredService<TracerProvider>().ForceFlush();
+        FlushAll(factory);
 
         Assert.False(grpc.Pending(), "something connected to the default OTLP gRPC port");
         Assert.False(http.Pending(), "something connected to the default OTLP HTTP port");
     }
 
-    [Fact]
-    public async Task The_api_exports_traces_to_the_configured_otlp_endpoint()
+    /// <summary>
+    /// Traces, logs and metrics share one switch and one Collector: with an
+    /// endpoint set, all three arrive at it.
+    /// </summary>
+    [Theory]
+    [InlineData("/v1/traces")]
+    [InlineData("/v1/logs")]
+    [InlineData("/v1/metrics")]
+    public async Task The_api_exports_each_signal_to_the_configured_otlp_endpoint(string signalPath)
     {
         await using var collector = new LoopbackServer();
         var connectionString = await postgres.CreateMigratedDatabaseAsync();
@@ -83,14 +92,24 @@ public sealed class StartupConfigurationTests(PostgresFixture postgres)
         (await client.GetAsync($"/api/reviews?{ListPages.Whole}")).EnsureSuccessStatusCode();
         // The request's span ends just after its response, so flush until it
         // has been sent rather than once.
-        var tracing = factory.Services.GetRequiredService<TracerProvider>();
-        for (var attempt = 0; attempt < 50 && !collector.Requests.Contains("/v1/traces"); attempt++)
+        for (var attempt = 0; attempt < 50 && !collector.Requests.Contains(signalPath); attempt++)
         {
-            tracing.ForceFlush();
+            FlushAll(factory);
             await Task.Delay(100);
         }
 
-        Assert.Contains("/v1/traces", collector.Requests);
+        Assert.Contains(signalPath, collector.Requests);
+    }
+
+    /// <summary>
+    /// Sends whatever each signal has buffered now, rather than on its timer:
+    /// metrics would otherwise wait a minute.
+    /// </summary>
+    private static void FlushAll(AmbrosiaApiFactory factory)
+    {
+        factory.Services.GetRequiredService<TracerProvider>().ForceFlush();
+        factory.Services.GetRequiredService<MeterProvider>().ForceFlush();
+        factory.Services.GetRequiredService<LoggerProvider>().ForceFlush();
     }
 
     private static TcpListener Listen(int port)

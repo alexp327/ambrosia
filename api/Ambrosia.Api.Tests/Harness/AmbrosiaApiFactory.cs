@@ -9,6 +9,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using OpenTelemetry;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
 namespace Ambrosia.Api.Tests.Harness;
@@ -29,8 +31,9 @@ namespace Ambrosia.Api.Tests.Harness;
 /// ADR-0009. The one exception is a test given a catalogue address, which keeps
 /// the real catalogue client and points it at a <see cref="LoopbackServer"/>.
 ///
-/// Spans go to <see cref="Spans"/> in place of OTLP, so a test can assert on
-/// what would leave the process. ADR-0016.
+/// Spans, logs and metrics go to <see cref="Spans"/>, <see cref="Logs"/> and
+/// <see cref="Metrics"/> in place of OTLP, so a test can assert on what would
+/// leave the process. ADR-0016.
 /// </summary>
 public sealed class AmbrosiaApiFactory(
     string? connectionString,
@@ -43,6 +46,12 @@ public sealed class AmbrosiaApiFactory(
 {
     /// <summary>Every span the app exported, in place of OTLP.</summary>
     public CapturedSpans Spans { get; } = new();
+
+    /// <summary>Every log record the app exported, in place of OTLP.</summary>
+    public CapturedLogs Logs { get; } = new();
+
+    /// <summary>Every metric series the app exported, collected on demand.</summary>
+    public CapturedMetrics Metrics { get; } = new();
 
     /// <summary>Who <see cref="WebApplicationFactory{T}.CreateClient()"/> signs in as.</summary>
     public const string DefaultClerkUserId = "user_test_default";
@@ -110,6 +119,9 @@ public sealed class AmbrosiaApiFactory(
 
             services.ConfigureOpenTelemetryTracerProvider(tracing =>
                 tracing.AddProcessor(new SimpleActivityExportProcessor(Spans)));
+            services.ConfigureOpenTelemetryLoggerProvider(logging =>
+                logging.AddProcessor(new SimpleLogRecordExportProcessor(Logs)));
+            services.ConfigureOpenTelemetryMeterProvider(metrics => metrics.AddReader(Metrics.Reader));
 
             // Runs after the app's own bearer setup, so it replaces the
             // metadata the app would fetch from the authority with a document
