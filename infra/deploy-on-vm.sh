@@ -36,13 +36,28 @@ export EDGE_ALIAS_PREFIX="$([[ "$environment" == "production" ]] && echo prod ||
 # What every span is labelled with, so staging never muddies production's
 # numbers. Derived for the same reason as the alias. ADR-0016.
 export AMBROSIA_ENVIRONMENT="$environment"
+# Both environments' APIs send to production's Collector by its edge alias, the
+# way staging's containers are reached by production's Caddy. Set here rather
+# than in the env file, so neither can be pointed elsewhere by an edit on the box.
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://prod-collector:4317"
 
 # One Caddy per VM: only one process can hold :443 and answer the ACME
 # challenge. It lives in the production project and also serves the dev
-# hostname from staging's containers over the shared edge network.
-services=(db migrator api web caddy)
+# hostname from staging's containers over the shared edge network. The one
+# Collector follows the same pattern (ADR-0016). Naming it starts it despite its
+# profile, along with the one-shot its health check depends on.
+services=(db migrator api web caddy collector)
 if [[ "$environment" == "staging" ]]; then
   services=(db migrator api web)
+else
+  # Without these the Collector falls back to the local otel-lgtm address, stays
+  # healthy, and exports nothing. The wizard's Grafana Cloud step writes them.
+  for key in COLLECTOR_EXPORT_ENDPOINT COLLECTOR_EXPORT_AUTHORIZATION; do
+    grep -q "^${key}=." "$env_file" || {
+      echo "${key} is missing from ${env_file}; run the wizard's Grafana Cloud step." >&2
+      exit 1
+    }
+  done
 fi
 
 echo "==> Pulling ${image_tag}"
