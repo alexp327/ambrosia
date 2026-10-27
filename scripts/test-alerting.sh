@@ -86,15 +86,15 @@ otlp() {
   compose exec -T otel-lgtm curl -fsS -o /dev/null -H 'Content-Type: application/json' \
     --data-binary @- "http://localhost:4318/v1/metrics"
 }
-requests() { # environment, then "status count" pairs
-  local environment="$1"; shift
+requests() { # environment, route, then "status count" pairs
+  local environment="$1" route="$2"; shift 2
   local now points="" status count
   now="$(date +%s%N)"
   while [[ $# -gt 0 ]]; do
     status="$1" count="$2"; shift 2
     points+="${points:+,}{\"attributes\":[
       {\"key\":\"http.response.status_code\",\"value\":{\"intValue\":\"${status}\"}},
-      {\"key\":\"http.route\",\"value\":{\"stringValue\":\"/api/reviews\"}},
+      {\"key\":\"http.route\",\"value\":{\"stringValue\":\"${route}\"}},
       {\"key\":\"http.request.method\",\"value\":{\"stringValue\":\"GET\"}}],
       \"startTimeUnixNano\":\"${START}\",\"timeUnixNano\":\"${now}\",
       \"count\":\"${count}\",\"sum\":$(( count / 10 )),\"explicitBounds\":[1],\"bucketCounts\":[\"${count}\",\"0\"]}"
@@ -120,17 +120,21 @@ JSON
 
 echo "==> Production-like telemetry"
 START="$(date +%s%N)"
-# Production: one request in ten fails. Staging: every request fails, which a
-# rule counting staging would show.
-requests production 200 90 500 10 || fail "could not write request metrics"
-requests staging 500 100
+# Production: one request in ten fails, under ten times as many health checks,
+# which a rule counting them would dilute to one in a hundred. Staging: every
+# request fails, which a rule counting staging would show. Production's probe
+# fails and staging's succeeds, so the dashboard shows each its own.
+requests production /api/reviews 200 90 500 10 || fail "could not write request metrics"
+requests production /api/health 200 900
+requests staging /api/reviews 500 100
 probe ambrosia-production-health 0 || fail "could not write probe results"
-probe ambrosia-staging-health 0
+probe ambrosia-staging-health 1
 sleep 15
-requests production 200 180 500 20
-requests staging 500 200
+requests production /api/reviews 200 180 500 20
+requests production /api/health 200 1800
+requests staging /api/reviews 500 200
 probe ambrosia-production-health 0
-probe ambrosia-staging-health 0
+probe ambrosia-staging-health 1
 pass "written"
 
 query_of() { # rule uid -> its data query's PromQL
@@ -156,11 +160,24 @@ done
 
 echo "==> Staging never counts towards a rule"
 ratio="$(prometheus "$(query_of api-5xx-ratio)" | jq -r '.data.result[0].value[1]')"
-awk -v r="$ratio" 'BEGIN { exit !(r > 0.0999 && r < 0.1001) }' || fail "the 5xx ratio was ${ratio}, expected production's 0.1 alone"
-pass "the 5xx ratio is production's alone"
+awk -v r="$ratio" 'BEGIN { exit !(r > 0.0999 && r < 0.1001) }' \
+  || fail "the 5xx ratio was ${ratio}, expected production's 0.1, health checks left out"
+pass "the 5xx ratio is production's alone, health checks left out"
 jobs="$(prometheus "$(query_of production-health-probe)" | jq -r '[.data.result[].metric.job] | join(",")')"
 [[ "$jobs" == "ambrosia-production-health" ]] || fail "the probe rule read ${jobs}, expected production's probe alone"
 pass "the probe rule reads production's probe alone"
+
+echo "==> The API overview shows each environment's probe"
+probe_expr="$(jq -r '.panels[] | select(.title == "Up (external probe)") | .targets[0].expr' \
+  infra/grafana/dashboards/api-overview.json)"
+[[ -n "$probe_expr" ]] || fail "the API overview has no probe panel"
+for environment in production staging; do
+  # $env, as the dashboard's variable would fill it in.
+  shown="$(prometheus "${probe_expr//\$\{env\}/$environment}" | jq -r '[.data.result[] | "\(.metric.job)=\(.value[1])"] | join(",")')"
+  expected="ambrosia-${environment}-health=$([[ $environment == production ]] && echo 0 || echo 1)"
+  [[ "$shown" == "$expected" ]] || fail "the probe panel for ${environment} showed '${shown}', expected ${expected}"
+  pass "${environment}: ${shown}"
+done
 
 echo "==> The local Grafana cannot send email"
 smtp="$(compose exec -T otel-lgtm curl -fsS -u admin:admin "http://localhost:3000/api/admin/settings" | jq -r .smtp.enabled)"
@@ -173,18 +190,23 @@ account="$(curl -fsS -u admin:admin -H 'Content-Type: application/json' \
   -d '{"name":"alerttest","role":"Admin"}' "${GRAFANA}/api/serviceaccounts" | jq -r .id)"
 token="$(curl -fsS -u admin:admin -H 'Content-Type: application/json' \
   -d '{"name":"alerttest"}' "${GRAFANA}/api/serviceaccounts/${account}/tokens" | jq -r .key)"
+# Reserved for documentation, so a mail that somehow left reaches nobody.
+ALERT_EMAIL="owner@example.com"
 apply() {
   GRAFANA_URL="$GRAFANA" GRAFANA_TOKEN="$token" PROMETHEUS_DATASOURCE_UID=prometheus \
-    infra/grafana/apply-alerting.sh
+    ALERT_EMAIL="$ALERT_EMAIL" infra/grafana/apply-alerting.sh
 }
+GRAFANA_URL="$GRAFANA" GRAFANA_TOKEN="$token" PROMETHEUS_DATASOURCE_UID=prometheus \
+  infra/grafana/apply-alerting.sh >/dev/null 2>&1 && fail "apply-alerting.sh ran without ALERT_EMAIL"
+pass "refuses to apply without ALERT_EMAIL"
 apply >/dev/null || fail "apply-alerting.sh failed"
 apply >/dev/null || fail "apply-alerting.sh failed when re-run"
 pass "applied, twice"
 
 grafana() { curl -fsS -H "Authorization: Bearer ${token}" "${GRAFANA}$1"; }
 grafana /api/v1/provisioning/contact-points \
-  | jq -e 'any(.[]; .type == "email" and .settings.addresses == "alex.perry422@gmail.com")' >/dev/null \
-  || fail "no email contact point for the owner"
+  | jq -e --arg email "$ALERT_EMAIL" 'any(.[]; .type == "email" and .settings.addresses == $email)' >/dev/null \
+  || fail "no email contact point for ALERT_EMAIL"
 receiver="$(grafana /api/v1/provisioning/policies | jq -r .receiver)"
 grafana /api/v1/provisioning/contact-points | jq -e --arg r "$receiver" 'any(.[]; .name == $r and .type == "email")' >/dev/null \
   || fail "the notification policy sends to '${receiver}', not the owner's email"

@@ -9,6 +9,8 @@
 #   GRAFANA_TOKEN              a service account token with the Admin role
 #   PROMETHEUS_DATASOURCE_UID  the stack's Prometheus datasource, which the
 #                              committed rules call `prometheus`
+#   ALERT_EMAIL                where alerts are emailed; the committed contact
+#                              point holds a placeholder, not an address
 #
 # Needs curl, jq, and python3 with PyYAML.
 set -euo pipefail
@@ -16,6 +18,7 @@ set -euo pipefail
 : "${GRAFANA_URL:?GRAFANA_URL is required, e.g. https://<stack>.grafana.net}"
 : "${GRAFANA_TOKEN:?GRAFANA_TOKEN is required: a service account token with the Admin role}"
 : "${PROMETHEUS_DATASOURCE_UID:?PROMETHEUS_DATASOURCE_UID is required: the uid of the stack Prometheus datasource}"
+: "${ALERT_EMAIL:?ALERT_EMAIL is required: the address alerts are emailed to}"
 
 ALERTING="$(dirname "$0")/alerting"
 FOLDER_UID="ambrosia"
@@ -64,7 +67,8 @@ done
 
 existing="$(grafana GET /api/v1/provisioning/contact-points)"
 yaml_to_json "${ALERTING}/contact-points.yaml" \
-  | jq -c '.contactPoints[] | .name as $name | .receivers[] | . + {name: $name}' \
+  | jq -c --arg email "$ALERT_EMAIL" '.contactPoints[] | .name as $name | .receivers[] | . + {name: $name}
+      | .settings |= with_entries(if .value == "${ALERT_EMAIL}" then .value = $email else . end)' \
   | while read -r receiver; do
   uid="$(jq -r .uid <<<"$receiver")"
   if jq -e --arg uid "$uid" 'any(.[]; .uid == $uid)' <<<"$existing" >/dev/null; then

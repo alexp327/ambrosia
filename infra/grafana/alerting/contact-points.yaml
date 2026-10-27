@@ -1,5 +1,6 @@
 # Where production's alerts go: the owner, by email, the only channel (spec
-# #161). Applied with the rules by infra/grafana/apply-alerting.sh.
+# #161). Applied with the rules by infra/grafana/apply-alerting.sh, which puts
+# ALERT_EMAIL where ${ALERT_EMAIL} stands, so no address is committed.
 apiVersion: 1
 contactPoints:
   - orgId: 1
@@ -8,6 +9,6 @@ contactPoints:
       - uid: owner-email
         type: email
         settings:
-          addresses: alex.perry422@gmail.com
+          addresses: ${ALERT_EMAIL}
           singleEmail: true
         disableResolveMessage: false

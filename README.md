@@ -357,7 +357,8 @@ To apply, or re-apply after an edit (both scripts are safe to re-run):
    is the last part of the page's URL. Then:
    ```sh
    GRAFANA_URL=https://<stack>.grafana.net GRAFANA_TOKEN=glsa_... \
-     PROMETHEUS_DATASOURCE_UID=<uid> infra/grafana/apply-alerting.sh
+     PROMETHEUS_DATASOURCE_UID=<uid> ALERT_EMAIL=<you@example.com> \
+     infra/grafana/apply-alerting.sh
    ```
    Delete the service account afterwards if you like; it is needed only to apply.
 3. **Fire each rule once.** The rules are applied editable, so in Alerting →
@@ -369,8 +370,8 @@ To apply, or re-apply after an edit (both scripts are safe to re-run):
    `apply-synthetic-checks.sh` after. Stop staging's API for a few minutes and
    confirm no email arrives.
 
-The contact point emails `alex.perry422@gmail.com`; change it in
-`contact-points.yaml`.
+The contact point emails whatever `ALERT_EMAIL` was when it was last applied;
+`contact-points.yaml` holds only the placeholder, so no address is committed.
 
 ## Running it locally
 

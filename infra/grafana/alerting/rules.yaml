@@ -47,7 +47,9 @@ groups:
           summary: Production's /api/health has failed every Synthetic Monitoring probe for 3 minutes.
 
       # Errors with no traffic at all are no data, not an outage: the probe
-      # rule covers that.
+      # rule covers that. Health checks are left out of both sides, as on the
+      # API overview's 5xx panel: compose, Caddy and the probe call them every
+      # few seconds, and a quiet hour of them would hide a broken endpoint.
       - uid: api-5xx-ratio
         title: Production API 5xx above 5%
         condition: C
@@ -58,8 +60,8 @@ groups:
             model:
               refId: A
               expr: >-
-                (sum(rate(http_server_request_duration_seconds_count{job="ambrosia-api",deployment_environment_name="production",http_response_status_code=~"5.."}[5m])) or vector(0))
-                / sum(rate(http_server_request_duration_seconds_count{job="ambrosia-api",deployment_environment_name="production"}[5m]))
+                (sum(rate(http_server_request_duration_seconds_count{job="ambrosia-api",deployment_environment_name="production",http_route!~"/health|/api/health",http_response_status_code=~"5.."}[5m])) or vector(0))
+                / sum(rate(http_server_request_duration_seconds_count{job="ambrosia-api",deployment_environment_name="production",http_route!~"/health|/api/health"}[5m]))
               instant: true
           - refId: C
             datasourceUid: __expr__
