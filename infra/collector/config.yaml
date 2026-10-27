@@ -6,6 +6,11 @@ extensions:
   # What the compose health check asks, so `--wait` covers the Collector.
   health_check:
     endpoint: 127.0.0.1:13133
+  # Where the file tailer keeps its read offsets, so a restart neither resends
+  # every line nor skips the ones written while it was down.
+  file_storage:
+    directory: /var/lib/otelcol/file_storage
+    create_directory: true
 
 receivers:
   # Both APIs: this project's, and staging's over the shared edge network.
@@ -62,6 +67,31 @@ receivers:
       com.docker.compose.project: compose.project
       com.docker.compose.service: compose.service
 
+  # Every container's console output, from the files Docker's json-file driver
+  # writes. The services compose tails carry their compose project and service
+  # in each line (their logging options ask for those labels); the API's do
+  # not, and its lines are dropped here because they reach Loki over OTLP.
+  file_log/containers:
+    include: [/var/lib/docker/containers/*/*-json.log]
+    # From the beginning, so a migrator that ran and exited before the
+    # Collector started is still read. The offsets stop a restart resending.
+    start_at: beginning
+    storage: file_storage
+    operators:
+      - type: container
+        format: docker
+        add_metadata_from_filepath: false
+      - type: filter
+        expr: 'attributes.attrs == nil or attributes.attrs["com.docker.compose.service"] == nil or attributes.attrs["com.docker.compose.service"] == "api"'
+      - type: move
+        from: attributes.attrs["com.docker.compose.project"]
+        to: resource["compose.project"]
+      - type: move
+        from: attributes.attrs["com.docker.compose.service"]
+        to: resource["compose.service"]
+      - type: remove
+        field: attributes.attrs
+
 processors:
   # First in every pipeline. Refuses data rather than growing past the
   # container's memory limit, which on a 2GB box would starve the app.
@@ -74,13 +104,25 @@ processors:
     limit_mib: 160
     spike_limit_mib: 40
   batch: {}
-  # Names a container the way the APIs name themselves, so one dashboard
-  # filters every service by service.name and deployment.environment.name.
-  # Both environments share this Collector, so the environment comes from the
-  # container's compose project rather than from the Collector's own.
+  # Names a container, and every line tailed from it, the way the APIs name
+  # themselves, so one dashboard filters every service by service.name and
+  # deployment.environment.name. Both environments share this Collector, so the
+  # environment comes from the container's compose project rather than from the
+  # Collector's own. docker_stats and the file tailer both put the compose
+  # labels in compose.project and compose.service.
   transform/containers:
     error_mode: ignore
     metric_statements:
+      - context: resource
+        statements:
+          - set(attributes["service.name"], attributes["compose.service"]) where attributes["compose.service"] != nil
+          - set(attributes["service.name"], "postgres") where attributes["compose.service"] == "db"
+          - set(attributes["service.name"], "ambrosia-api") where attributes["compose.service"] == "api"
+          - set(attributes["service.name"], "ambrosia-web") where attributes["compose.service"] == "web"
+          - set(attributes["deployment.environment.name"], "local") where attributes["compose.project"] != nil
+          - set(attributes["deployment.environment.name"], "production") where attributes["compose.project"] == "ambrosia-production"
+          - set(attributes["deployment.environment.name"], "staging") where attributes["compose.project"] == "ambrosia-staging"
+    log_statements:
       - context: resource
         statements:
           - set(attributes["service.name"], attributes["compose.service"]) where attributes["compose.service"] != nil
@@ -100,7 +142,7 @@ exporters:
       Authorization: ${env:COLLECTOR_EXPORT_AUTHORIZATION}
 
 service:
-  extensions: [health_check]
+  extensions: [health_check, file_storage]
   pipelines:
     traces:
       receivers: [otlp]
@@ -117,4 +159,8 @@ service:
     metrics/caddy:
       receivers: [prometheus/caddy]
       processors: [memory_limiter, batch]
+      exporters: [otlp_http]
+    logs/containers:
+      receivers: [file_log/containers]
+      processors: [memory_limiter, transform/containers, batch]
       exporters: [otlp_http]

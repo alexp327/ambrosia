@@ -2,9 +2,9 @@
 # Asserts externally observable behaviour of the deployed stack: every service
 # reports healthy, Caddy is the only way in, the API refuses anyone without a
 # token, data survives a restart, a failing migration stops the API from ever
-# starting, a request's trace reaches a backend through the real Collector, and
-# Caddy's metrics reach one too while its admin API stays closed to other
-# containers.
+# starting, a request's trace and the containers' logs reach a backend through
+# the real Collector, and Caddy's metrics reach one too while its admin API
+# stays closed to other containers.
 #
 # Signs in against Clerk's development instance, so it needs the CLERK_* and
 # E2E_CLERK_USER_ID values: from the environment in CI, from .env locally.
@@ -67,6 +67,73 @@ cleanup() {
 trap cleanup EXIT
 
 ensure_edge_network
+
+# The VM's Collector tails staging's containers as well as production's, which
+# a single local stack cannot show. So the committed config runs here against
+# Docker log lines written the way json-file writes them, with the compose
+# labels the logging options ask for, and its tailed output goes to a file.
+echo "==> The Collector labels tailed lines by compose project and service"
+LOG_FIXTURE="$(mktemp -d)"
+trap 'cleanup; rm -rf "$LOG_FIXTURE"' EXIT
+docker_log_line() { # project service message
+  local attrs=""
+  [[ -n "$1" ]] && attrs=",\"attrs\":{\"com.docker.compose.project\":\"$1\",\"com.docker.compose.service\":\"$2\"}"
+  printf '{"log":"%s\\n","stream":"stdout"%s,"time":"2026-10-27T10:00:00.000000000Z"}\n' "$3" "$attrs"
+}
+for fixture in "ambrosia-staging db staging-postgres" "ambrosia-production web production-web" \
+               "ambrosia-production caddy production-caddy" "ambrosia-production migrator production-migrator" \
+               "ambrosia-stacktest db local-postgres" " api unlabelled-api" "ambrosia-production api production-api"; do
+  read -r project service message <<<"${fixture/# /- }"
+  [[ "$project" == "-" ]] && project=""
+  container="$(openssl rand -hex 32)"
+  mkdir -p "$LOG_FIXTURE/containers/$container"
+  docker_log_line "$project" "$service" "$message" > "$LOG_FIXTURE/containers/$container/$container-json.log"
+done
+mkdir -p "$LOG_FIXTURE/out"
+collector_image="$(sed -n 's/^ *image: \(otel\/opentelemetry-collector-contrib:.*\)$/\1/p' docker-compose.yml)"
+# As this user rather than the VM's root, so the fixture can be deleted after;
+# the read offsets move into the fixture for the same reason. The metrics
+# receivers need only enough to start: the host root, a Caddy alias that goes
+# nowhere, and OTLP in docker_stats' place, which refuses to start without the
+# Docker socket this user cannot read.
+tailer="$(docker run -d --user "$(id -u):$(id -g)" \
+  -e COLLECTOR_EXPORT_ENDPOINT=http://127.0.0.1:4318 -e COLLECTOR_EXPORT_AUTHORIZATION= \
+  -e EDGE_ALIAS_PREFIX=fixture \
+  -v "$PWD/infra/collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro" \
+  -v /:/hostfs:ro \
+  -v "$LOG_FIXTURE/containers:/var/lib/docker/containers:ro" \
+  -v "$LOG_FIXTURE/out:/out" \
+  "$collector_image" --config=/etc/otelcol-contrib/config.yaml \
+  --config='yaml:extensions::file_storage::directory: /out' \
+  --config='yaml:exporters::file/fixture::path: /out/logs.json' \
+  --config='yaml:service::pipelines::metrics/containers::receivers: [otlp]' \
+  --config='yaml:service::pipelines::logs/containers::exporters: [file/fixture]')"
+tailed() { # message -> "service.name environment", empty if never exported
+  jq -r --arg m "$1" '.resourceLogs[]
+    | ([.resource.attributes[] | {(.key): .value.stringValue}] | add) as $r
+    | select(any(.scopeLogs[].logRecords[]; .body.stringValue | startswith($m)))
+    | "\($r["service.name"]) \($r["deployment.environment.name"])"' \
+    "$LOG_FIXTURE/out/logs.json" 2>/dev/null | head -n 1 || true
+}
+for _ in $(seq 1 30); do
+  [[ -n "$(tailed production-migrator)" ]] && break
+  sleep 1
+done
+docker logs "$tailer" > "$LOG_FIXTURE/tailer.log" 2>&1 || true
+docker rm -f "$tailer" >/dev/null
+for expected in "staging-postgres postgres staging" "production-web ambrosia-web production" \
+                "production-caddy caddy production" "production-migrator migrator production" \
+                "local-postgres postgres local"; do
+  read -r message service environment <<<"$expected"
+  got="$(tailed "$message")"
+  [[ "$got" == "$service $environment" ]] \
+    || { cat "$LOG_FIXTURE/tailer.log" >&2; fail "'$message' was tailed as '${got:-nothing}', expected '$service $environment'"; }
+  pass "$message tailed as $service in $environment"
+done
+for message in unlabelled-api production-api; do
+  [[ -z "$(tailed "$message")" ]] || fail "the API's log line '$message' was tailed; it reaches Loki over OTLP"
+  pass "$message not tailed"
+done
 
 echo "==> Building and starting the stack"
 compose up -d --build --wait --wait-timeout 300 || fail "stack did not come up healthy"
@@ -155,6 +222,28 @@ for _ in $(seq 1 60); do
 done
 [[ -n "$found" ]] || fail "no Caddy metrics labelled service.name=caddy reached Prometheus"
 pass "Caddy metrics found in Prometheus under job=caddy"
+
+echo "==> Container logs reach Loki through the Collector's file tailer"
+# Lines the tailer sent carry the log file's name; the API's own logs arrive
+# over OTLP without one, so any tailed API line would be a duplicate.
+tailed_services() {
+  compose exec -T otel-lgtm curl -fsS -G "http://localhost:3100/loki/api/v1/query" \
+    --data-urlencode "query=sum by (service_name) (count_over_time({deployment_environment_name=\"local\"} | log_file_name != \"\" [1h]))" \
+    2>/dev/null | jq -r '.data.result[].metric.service_name' 2>/dev/null | sort -u || true
+}
+services=""
+for _ in $(seq 1 60); do
+  services="$(tailed_services)"
+  grep -qx ambrosia-web <<<"$services" && grep -qx postgres <<<"$services" && break
+  sleep 2
+done
+for service in ambrosia-web postgres; do
+  grep -qx "$service" <<<"$services" || fail "no tailed $service lines in Loki (found: ${services//$'\n'/ })"
+  pass "tailed $service lines in Loki"
+done
+unexpected="$(grep -vxE 'caddy|ambrosia-web|postgres|migrator' <<<"$services" || true)"
+[[ -z "$unexpected" ]] || fail "the file tailer sent lines for ${unexpected//$'\n'/ }"
+pass "no API lines from the file tailer"
 
 echo "==> The migrator ran once and exited zero"
 migrator="$(compose ps -aq migrator)"
