@@ -228,6 +228,94 @@ connection tile, re-run the wizard (it offers to replace the credentials), re-ru
 the latest production deploy so the Collector is recreated with them, then
 delete the old token.
 
+### Setting up the VM
+
+`infra/wizard.sh` walks through the parts only a human can do — domain, VM, DNS,
+firewall, environment files, Grafana Cloud, repository secrets, branch protection — and is safe
+to re-run: it records what is already done and skips it.
+
+Do not skip the firewall step. Ports 22, 80 and 443 must be open to
+`0.0.0.0/0`: GitHub-hosted runners have no fixed egress address, so a security
+group scoped to "My IP" — the default in the EC2 launch wizard — passes every
+check you can run from your own machine and fails only in the deploy job.
+
+### Connecting to a database
+
+The db containers publish no port, not even on the VM's localhost, so reach
+them through an SSH tunnel to the container's address on its compose network.
+From inside tmux:
+
+```sh
+infra/db-tunnels.sh            # ssh destination, default `ambrosia`
+```
+
+It opens a window per environment, each holding a tunnel and printing its
+connection string — staging on `localhost:15432`, production on
+`localhost:15433`, user and database `ambrosia`, SSL off. Point psql or a VS
+Code Postgres extension at either. The container's address changes whenever a
+deploy recreates it, so if a client stops connecting, re-run the script.
+
+`ambrosia` is an entry in your `~/.ssh/config`:
+
+```
+Host ambrosia
+    HostName <VM address>
+    User ubuntu
+    IdentityFile ~/.ssh/ambrosia.pem
+```
+
+For a one-off query there is no need for a tunnel: on the VM,
+
+```sh
+docker exec -it ambrosia-staging-db-1 psql -U ambrosia -d ambrosia
+```
+
+Production holds real data. Prefer a transaction you can roll back.
+
+### Dashboards
+
+Three dashboards live in `infra/grafana/dashboards/` as Grafana JSON: **API
+overview** (rate, 5xx and p50/p95 latency per route, catalogue calls, database,
+logs), **Host & containers**, and **Edge (Caddy)**. The repo is the source of
+truth. `make up-observability` loads them into the local Grafana's *Ambrosia*
+folder at startup; build or change one there, then commit the JSON.
+
+Every panel names its datasource through the `${prometheus}`, `${loki}` and
+`${tempo}` variables, never a fixed uid, so the same file works locally and in
+Grafana Cloud. Queries filter on `job` and `deployment_environment_name`, the
+labels both have (Cloud doesn't promote `service_name` on metrics). Each
+dashboard filters by environment, except Edge: the one Caddy serves both
+hostnames and its metrics carry no environment, so it filters by host.
+`scripts/check-dashboards.sh` lints all of this, and CI runs it.
+
+To change one: edit it in the local Grafana (saves are refused, since it is
+provisioned), then **Share → Export → Save to file** with *Export for sharing
+externally* **off**, delete the top-level `id`, keep the `uid`, and replace the
+file. Run `scripts/check-dashboards.sh`.
+
+To import or update them in Grafana Cloud, by hand (there is no sync):
+
+1. **Dashboards → New → Import**, upload the file, and pick the *Ambrosia*
+   folder. The stable `uid` means a re-import offers to overwrite the existing
+   one: accept it.
+2. On the dashboard, set the *Metrics*, *Logs* and *Traces* variables to the
+   stack's `grafanacloud-…-prom`, `-logs` and `-traces` datasources, then
+   **Save dashboard** so the choice sticks.
+3. For trace → logs, the stack's Tempo datasource needs **Trace to logs**
+   pointed at its Loki datasource, with tag `service.name` mapped to
+   `service_name` and *Filter by trace ID* on. Locally that is preconfigured.
+   Logs → trace needs Loki's derived field `trace_id` → Tempo.
+
+Or with a service-account token (Editor):
+
+```sh
+jq '{dashboard: ., overwrite: true, folderUid: "<folder uid>"}' infra/grafana/dashboards/api-overview.json \
+  | curl -fsS -X POST -H "Authorization: Bearer $GRAFANA_TOKEN" -H 'Content-Type: application/json' \
+      --data @- https://<stack>.grafana.net/api/dashboards/db
+```
+
+Then set the datasource variables as in step 2.
+
 ### Alerts
 
 Production emails the owner when it is down, when more than 5% of API
@@ -284,50 +372,6 @@ To apply, or re-apply after an edit (both scripts are safe to re-run):
 The contact point emails `alex.perry422@gmail.com`; change it in
 `contact-points.yaml`.
 
-### Setting up the VM
-
-`infra/wizard.sh` walks through the parts only a human can do — domain, VM, DNS,
-firewall, environment files, Grafana Cloud, repository secrets, branch protection — and is safe
-to re-run: it records what is already done and skips it.
-
-Do not skip the firewall step. Ports 22, 80 and 443 must be open to
-`0.0.0.0/0`: GitHub-hosted runners have no fixed egress address, so a security
-group scoped to "My IP" — the default in the EC2 launch wizard — passes every
-check you can run from your own machine and fails only in the deploy job.
-
-### Connecting to a database
-
-The db containers publish no port, not even on the VM's localhost, so reach
-them through an SSH tunnel to the container's address on its compose network.
-From inside tmux:
-
-```sh
-infra/db-tunnels.sh            # ssh destination, default `ambrosia`
-```
-
-It opens a window per environment, each holding a tunnel and printing its
-connection string — staging on `localhost:15432`, production on
-`localhost:15433`, user and database `ambrosia`, SSL off. Point psql or a VS
-Code Postgres extension at either. The container's address changes whenever a
-deploy recreates it, so if a client stops connecting, re-run the script.
-
-`ambrosia` is an entry in your `~/.ssh/config`:
-
-```
-Host ambrosia
-    HostName <VM address>
-    User ubuntu
-    IdentityFile ~/.ssh/ambrosia.pem
-```
-
-For a one-off query there is no need for a tunnel: on the VM,
-
-```sh
-docker exec -it ambrosia-staging-db-1 psql -U ambrosia -d ambrosia
-```
-
-Production holds real data. Prefer a transaction you can roll back.
-
 ## Running it locally
 
 Docker is the only prerequisite for the stack; `dotnet` and `node` are needed
@@ -343,8 +387,10 @@ make seed        # fixture reviews into the e2e test User, once, with the stack 
 make test        # API integration tests, then the full stack test
 make test-api    # the app in-process against a throwaway Postgres, over HTTP
 make test-stack  # health, the token gate, isolation, persistence, migration failure,
-                 # a request's trace reaching Tempo through the Collector, and
-                 # container logs reaching Loki through its file tailer
+                 # a request's trace reaching Tempo through the Collector,
+                 # container logs reaching Loki through its file tailer, and
+                 # the local Grafana loading the committed dashboards
+make check-dashboards  # the dashboards name datasources only by variable
 make test-alerting  # the committed alert rules, applied to a throwaway Grafana
 ```
 

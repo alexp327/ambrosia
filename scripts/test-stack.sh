@@ -4,7 +4,8 @@
 # token, data survives a restart, a failing migration stops the API from ever
 # starting, the API's traces, metrics and logs and the containers' logs reach a
 # backend through the real Collector, and Caddy's metrics reach one too while
-# its admin API stays closed to other containers.
+# its admin API stays closed to other containers, and the local Grafana loads
+# the committed dashboards.
 #
 # Signs in against Clerk's development instance, so it needs the CLERK_* and
 # E2E_CLERK_USER_ID values: from the environment in CI, from .env locally.
@@ -148,6 +149,28 @@ for service in db api web caddy collector; do
   status="$(docker inspect -f '{{.State.Health.Status}}' "$id")"
   [[ "$status" == "healthy" ]] || fail "$service reports $status"
   pass "$service healthy"
+done
+
+echo "==> The local Grafana loads the committed dashboards"
+# Through Grafana's own API, so a dashboard Grafana rejects fails here rather
+# than as a missing one in the UI. What came back is linted again: Grafana
+# would load a fixed datasource uid that only exists locally.
+grafana() {
+  compose exec -T otel-lgtm curl -fsS -u admin:admin "http://localhost:3000$1"
+}
+for uid in ambrosia-api ambrosia-host ambrosia-edge; do
+  loaded=""
+  for _ in $(seq 1 30); do
+    loaded="$(grafana "/api/dashboards/uid/${uid}" 2>/dev/null)" && break
+    sleep 1
+  done
+  [[ -n "$loaded" ]] || fail "Grafana did not load dashboard ${uid}"
+  [[ "$(jq -r '.meta.folderTitle' <<<"$loaded")" == "Ambrosia" ]] || fail "dashboard ${uid} is not in the Ambrosia folder"
+  dashboard_dir="$(mktemp -d)"
+  jq '.dashboard | del(.id)' <<<"$loaded" > "$dashboard_dir/${uid}.json"
+  ./scripts/check-dashboards.sh "$dashboard_dir" >/dev/null || { rm -rf "$dashboard_dir"; fail "dashboard ${uid} as Grafana loaded it does not lint"; }
+  rm -rf "$dashboard_dir"
+  pass "dashboard ${uid} loaded, datasources by variable only"
 done
 
 echo "==> A request's trace reaches Tempo through the Collector"

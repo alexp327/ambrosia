@@ -32,6 +32,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # First, because it takes a second: the committed dashboards must name
+      # datasources only by variable, or they won't import into Grafana Cloud.
+      - name: Dashboards are portable
+        run: ./scripts/check-dashboards.sh
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
