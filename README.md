@@ -226,6 +226,39 @@ Do not skip the firewall step. Ports 22, 80 and 443 must be open to
 group scoped to "My IP" — the default in the EC2 launch wizard — passes every
 check you can run from your own machine and fails only in the deploy job.
 
+### Connecting to a database
+
+The db containers publish no port, not even on the VM's localhost, so reach
+them through an SSH tunnel to the container's address on its compose network.
+From inside tmux:
+
+```sh
+infra/db-tunnels.sh            # ssh destination, default `ambrosia`
+```
+
+It opens a window per environment, each holding a tunnel and printing its
+connection string — staging on `localhost:15432`, production on
+`localhost:15433`, user and database `ambrosia`, SSL off. Point psql or a VS
+Code Postgres extension at either. The container's address changes whenever a
+deploy recreates it, so if a client stops connecting, re-run the script.
+
+`ambrosia` is an entry in your `~/.ssh/config`:
+
+```
+Host ambrosia
+    HostName <VM address>
+    User ubuntu
+    IdentityFile ~/.ssh/ambrosia.pem
+```
+
+For a one-off query there is no need for a tunnel: on the VM,
+
+```sh
+docker exec -it ambrosia-staging-db-1 psql -U ambrosia -d ambrosia
+```
+
+Production holds real data. Prefer a transaction you can roll back.
+
 ## Running it locally
 
 Docker is the only prerequisite for the stack; `dotnet` and `node` are needed
