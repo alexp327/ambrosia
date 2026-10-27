@@ -272,6 +272,50 @@ docker exec -it ambrosia-staging-db-1 psql -U ambrosia -d ambrosia
 
 Production holds real data. Prefer a transaction you can roll back.
 
+### Dashboards
+
+Three dashboards live in `infra/grafana/dashboards/` as Grafana JSON: **API
+overview** (rate, 5xx and p50/p95 latency per route, catalogue calls, database,
+logs), **Host & containers**, and **Edge (Caddy)**. The repo is the source of
+truth. `make up-observability` loads them into the local Grafana's *Ambrosia*
+folder at startup; build or change one there, then commit the JSON.
+
+Every panel names its datasource through the `${prometheus}`, `${loki}` and
+`${tempo}` variables, never a fixed uid, so the same file works locally and in
+Grafana Cloud. Queries filter on `job` and `deployment_environment_name`, the
+labels both have (Cloud doesn't promote `service_name` on metrics). Each
+dashboard filters by environment, except Edge: the one Caddy serves both
+hostnames and its metrics carry no environment, so it filters by host.
+`scripts/check-dashboards.sh` lints all of this, and CI runs it.
+
+To change one: edit it in the local Grafana (saves are refused, since it is
+provisioned), then **Share → Export → Save to file** with *Export for sharing
+externally* **off**, delete the top-level `id`, keep the `uid`, and replace the
+file. Run `scripts/check-dashboards.sh`.
+
+To import or update them in Grafana Cloud, by hand (there is no sync):
+
+1. **Dashboards → New → Import**, upload the file, and pick the *Ambrosia*
+   folder. The stable `uid` means a re-import offers to overwrite the existing
+   one: accept it.
+2. On the dashboard, set the *Metrics*, *Logs* and *Traces* variables to the
+   stack's `grafanacloud-…-prom`, `-logs` and `-traces` datasources, then
+   **Save dashboard** so the choice sticks.
+3. For trace → logs, the stack's Tempo datasource needs **Trace to logs**
+   pointed at its Loki datasource, with tag `service.name` mapped to
+   `service_name` and *Filter by trace ID* on. Locally that is preconfigured.
+   Logs → trace needs Loki's derived field `trace_id` → Tempo.
+
+Or with a service-account token (Editor):
+
+```sh
+jq '{dashboard: ., overwrite: true, folderUid: "<folder uid>"}' infra/grafana/dashboards/api-overview.json \
+  | curl -fsS -X POST -H "Authorization: Bearer $GRAFANA_TOKEN" -H 'Content-Type: application/json' \
+      --data @- https://<stack>.grafana.net/api/dashboards/db
+```
+
+Then set the datasource variables as in step 2.
+
 ## Running it locally
 
 Docker is the only prerequisite for the stack; `dotnet` and `node` are needed
@@ -287,8 +331,10 @@ make seed        # fixture reviews into the e2e test User, once, with the stack 
 make test        # API integration tests, then the full stack test
 make test-api    # the app in-process against a throwaway Postgres, over HTTP
 make test-stack  # health, the token gate, isolation, persistence, migration failure,
-                 # a request's trace reaching Tempo through the Collector, and
-                 # container logs reaching Loki through its file tailer
+                 # a request's trace reaching Tempo through the Collector,
+                 # container logs reaching Loki through its file tailer, and
+                 # the local Grafana loading the committed dashboards
+make check-dashboards  # the dashboards name datasources only by variable
 ```
 
 On Docker Desktop the Collector can't see Docker's log files (the bind mount of

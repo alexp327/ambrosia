@@ -1,4 +1,4 @@
-.PHONY: up up-observability down seed test test-api test-web test-stack test-e2e build-web
+.PHONY: up up-observability down seed test test-api test-web test-stack test-e2e build-web check-dashboards
 
 # One command, no setup ritual: generates local credentials if absent, then
 # brings the whole stack up.
@@ -25,12 +25,17 @@ seed:
 	clerk_user_id="$${CLERK_USER_ID:-$$(sed -n 's/^E2E_CLERK_USER_ID=//p' .env)}"; \
 	  docker compose run --rm migrator --seed-fixtures "$${clerk_user_id:?no CLERK_USER_ID given and no E2E_CLERK_USER_ID in .env}"
 
-test: test-api test-web test-stack test-e2e
+test: check-dashboards test-api test-web test-stack test-e2e
 
 # Integration tests: the app in-process against a real Postgres in a throwaway
 # container, exercised over real HTTP. Needs Docker, nothing else.
 test-api:
 	cd api && dotnet test
+
+# The committed Grafana dashboards name datasources only by variable, so the
+# same JSON loads locally and imports into Grafana Cloud.
+check-dashboards:
+	./scripts/check-dashboards.sh
 
 # The web app's pure modules — matching, formatting and value handling.
 test-web:

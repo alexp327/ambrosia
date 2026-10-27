@@ -210,6 +210,10 @@ services:
     profiles: [observability]
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    # The committed dashboards, loaded at startup so the repo is what you see.
+    volumes:
+      - ./infra/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/ambrosia.yaml:ro
+      - ./infra/grafana/dashboards:/otel-lgtm/grafana/conf/provisioning/dashboards/ambrosia:ro
     # The image's own check, asked more often than its 30s default so
     # `--wait` does not idle.
     healthcheck:
