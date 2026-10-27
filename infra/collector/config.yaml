@@ -28,7 +28,7 @@ processors:
 exporters:
   # OTLP over HTTP: Grafana Cloud's gateway in production, otel-lgtm locally.
   # The header is the Cloud instance's basic auth, empty where none is needed.
-  otlphttp:
+  otlp_http:
     endpoint: ${env:COLLECTOR_EXPORT_ENDPOINT}
     headers:
       Authorization: ${env:COLLECTOR_EXPORT_AUTHORIZATION}
@@ -39,4 +39,4 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, batch]
-      exporters: [otlphttp]
+      exporters: [otlp_http]
