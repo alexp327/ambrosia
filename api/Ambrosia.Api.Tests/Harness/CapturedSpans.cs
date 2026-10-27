@@ -42,7 +42,9 @@ public sealed class CapturedSpans : BaseExporter<Activity>
     /// moment after the client has its answer. Waits for it, then returns the
     /// whole trace.
     /// </summary>
-    public async Task<IReadOnlyList<Activity>> TraceOfRequestAsync(ActivityTraceId traceId)
+    public async Task<IReadOnlyList<Activity>> TraceOfRequestAsync(
+        ActivityTraceId traceId,
+        CancellationToken cancellationToken)
     {
         var deadline = DateTime.UtcNow.AddSeconds(5);
         while (DateTime.UtcNow < deadline)
@@ -52,7 +54,7 @@ public sealed class CapturedSpans : BaseExporter<Activity>
                 return InTrace(traceId);
             }
 
-            await Task.Delay(20);
+            await Task.Delay(20, cancellationToken);
         }
 
         throw new TimeoutException($"No server span was exported for trace {traceId}.");

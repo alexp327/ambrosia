@@ -6,21 +6,19 @@ using System.Text;
 namespace Ambrosia.Api.Tests.Harness;
 
 /// <summary>
-/// A fake far end on 127.0.0.1, for the outbound calls whose tracing is under
-/// test. <see cref="StubTransport"/> replaces the socket handler, and the
-/// runtime only traces a call from inside that handler, so a stub's calls
-/// leave no span; this one is a real connection. It never leaves the machine,
-/// so ADR-0009 holds.
+/// A stand-in Collector on 127.0.0.1, for the tests of whether the app's OTLP
+/// exporters send anything and where: that is a question about a real
+/// connection, so the far end is a real listener. It answers every request
+/// with the same body and records the path. It never leaves the machine.
+/// ADR-0017.
 /// </summary>
 public sealed class LoopbackServer : IAsyncDisposable
 {
     private readonly HttpListener _listener = new();
     private readonly Task _serving;
-    private readonly string _json;
 
-    public LoopbackServer(string json = "{}")
+    public LoopbackServer()
     {
-        _json = json;
         var port = FreePort();
         Address = new Uri($"http://127.0.0.1:{port}/");
         _listener.Prefixes.Add(Address.ToString());
@@ -48,7 +46,7 @@ public sealed class LoopbackServer : IAsyncDisposable
             }
 
             Requests.Enqueue(context.Request.Url!.AbsolutePath);
-            var body = Encoding.UTF8.GetBytes(_json);
+            var body = Encoding.UTF8.GetBytes("{}");
             context.Response.ContentType = "application/json";
             context.Response.ContentLength64 = body.Length;
             await context.Response.OutputStream.WriteAsync(body);

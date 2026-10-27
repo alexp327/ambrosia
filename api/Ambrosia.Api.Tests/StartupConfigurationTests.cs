@@ -20,7 +20,7 @@ public sealed class StartupConfigurationTests(PostgresFixture postgres)
     {
         var connectionString = await postgres.CreateDatabaseAsync();
 
-        await using var factory = new AmbrosiaApiFactory(connectionString, authority: null);
+        await using var factory = new AmbrosiaApiFactory(connectionString, settings: Authority(null));
 
         var error = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
         Assert.Contains("Ambrosia:Auth:Authority", error.Message);
@@ -31,7 +31,7 @@ public sealed class StartupConfigurationTests(PostgresFixture postgres)
     {
         var connectionString = await postgres.CreateDatabaseAsync();
 
-        await using var factory = new AmbrosiaApiFactory(connectionString, authority: "wealthy-hare-35");
+        await using var factory = new AmbrosiaApiFactory(connectionString, settings: Authority("wealthy-hare-35"));
 
         var error = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
         Assert.Contains("must be an https URL", error.Message);
@@ -111,6 +111,9 @@ public sealed class StartupConfigurationTests(PostgresFixture postgres)
         factory.Services.GetRequiredService<MeterProvider>().ForceFlush();
         factory.Services.GetRequiredService<LoggerProvider>().ForceFlush();
     }
+
+    private static Dictionary<string, string?> Authority(string? authority) =>
+        new() { ["Ambrosia:Auth:Authority"] = authority };
 
     private static TcpListener Listen(int port)
     {

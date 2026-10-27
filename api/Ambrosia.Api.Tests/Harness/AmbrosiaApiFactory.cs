@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using Ambrosia.Api.Abstractions;
+using Ambrosia.Api.Catalog;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -28,20 +29,23 @@ namespace Ambrosia.Api.Tests.Harness;
 ///
 /// The two outbound services are always replaced, never merely defaulted: a run
 /// of this suite must not be able to contact MusicBrainz even by accident.
-/// ADR-0009. The one exception is a test given a catalogue address, which keeps
-/// the real catalogue client and points it at a <see cref="LoopbackServer"/>.
+/// ADR-0009. A test given a <c>catalogueWire</c> keeps the real catalogue
+/// client instead, with its connections made to that stub in memory
+/// (<see cref="InMemoryWire"/>), so its calls are traced as the app's are.
 ///
 /// Spans, logs and metrics go to <see cref="Spans"/>, <see cref="Logs"/> and
 /// <see cref="Metrics"/> in place of OTLP, so a test can assert on what would
-/// leave the process. ADR-0016.
+/// leave the process. ADR-0016, ADR-0017.
+///
+/// Configuration the app reads — the token authority, telemetry settings — is
+/// given as <c>settings</c>, which override the defaults set here.
 /// </summary>
 public sealed class AmbrosiaApiFactory(
     string? connectionString,
     IProjectCatalog? catalog = null,
     ICoverArtSource? coverArt = null,
     TimeProvider? time = null,
-    string? authority = TestTokens.Issuer,
-    Uri? catalogueAddress = null,
+    StubTransport? catalogueWire = null,
     IReadOnlyDictionary<string, string?>? settings = null) : WebApplicationFactory<Program>
 {
     /// <summary>Every span the app exported, in place of OTLP.</summary>
@@ -91,13 +95,14 @@ public sealed class AmbrosiaApiFactory(
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Ambrosia", connectionString);
-        builder.UseSetting("Ambrosia:Auth:Authority", authority);
+        builder.UseSetting("Ambrosia:Auth:Authority", TestTokens.Issuer);
         builder.UseEnvironment("Testing");
-        if (catalogueAddress is not null)
+        if (catalogueWire is not null)
         {
-            builder.UseSetting("Ambrosia:Catalog:MusicBrainzBaseAddress", catalogueAddress.ToString());
+            // Plain HTTP: the in-memory wire carries no TLS. The name is
+            // reserved and never resolved; nothing is dialled either way.
+            builder.UseSetting("Ambrosia:Catalog:MusicBrainzBaseAddress", "http://catalogue.test/");
         }
-
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {
             builder.UseSetting(key, value);
@@ -105,13 +110,17 @@ public sealed class AmbrosiaApiFactory(
 
         builder.ConfigureTestServices(services =>
         {
-            // A catalogue address keeps the real catalogue client, pointed at a
-            // fake MusicBrainz on loopback, so an outbound call actually goes
-            // over a socket and is traced as one.
-            if (catalogueAddress is null)
+            if (catalogueWire is null)
             {
                 services.RemoveAll<IProjectCatalog>();
                 services.AddSingleton<IProjectCatalog>(catalog ?? new FakeCatalog());
+            }
+            else
+            {
+                // The real client and the real socket handler, so the call is
+                // traced and metered; only the connection under it is the stub.
+                services.AddHttpClient<IProjectCatalog, MusicBrainzCatalog>()
+                    .ConfigurePrimaryHttpMessageHandler(() => InMemoryWire.To(catalogueWire));
             }
 
             services.RemoveAll<ICoverArtSource>();
