@@ -16,6 +16,16 @@ receivers:
       http:
         endpoint: 0.0.0.0:4318
 
+  # Caddy's metrics-only listener (ADR-0016). The job name becomes the
+  # service.name every scraped metric carries.
+  prometheus/caddy:
+    config:
+      scrape_configs:
+        - job_name: caddy
+          scrape_interval: 15s
+          static_configs:
+            - targets: ["${env:EDGE_ALIAS_PREFIX}-caddy:2020"]
+
   # The VM's headroom: the host root is mounted read-only at /hostfs. Every
   # minute, because Grafana Cloud's free tier counts one sample a minute per
   # series and bills anything faster.
@@ -103,4 +113,8 @@ service:
     metrics/containers:
       receivers: [docker_stats]
       processors: [memory_limiter, transform/containers, batch]
+      exporters: [otlp_http]
+    metrics/caddy:
+      receivers: [prometheus/caddy]
+      processors: [memory_limiter, batch]
       exporters: [otlp_http]
