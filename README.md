@@ -274,8 +274,13 @@ make seed        # fixture reviews into the e2e test User, once, with the stack 
 make test        # API integration tests, then the full stack test
 make test-api    # the app in-process against a throwaway Postgres, over HTTP
 make test-stack  # health, the token gate, isolation, persistence, migration failure,
-                 # and a request's trace reaching Tempo through the Collector
+                 # a request's trace reaching Tempo through the Collector, and
+                 # container logs reaching Loki through its file tailer
 ```
+
+On Docker Desktop the Collector can't see Docker's log files (the bind mount of
+`/var/lib/docker/containers` is empty there), so container logs reach the local
+Loki only on native Docker, as in CI and on the VM.
 
 `.env` is generated, gitignored, and holds the only credentials on the machine.
 Local stacks sign in against Clerk's development instance: `make up` asks for

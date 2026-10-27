@@ -19,9 +19,21 @@ x-api-environment: &api-environment
   # What every span is labelled with, so staging never muddies production.
   Ambrosia__Telemetry__Environment: ${AMBROSIA_ENVIRONMENT:-local}
 
+# The services the Collector tails from Docker's log files. json-file writes
+# the listed labels into every line, which is how a tailed line knows its
+# compose project and service; the API leaves them out, since its logs reach
+# Loki over OTLP. json-file never rotates on its own, hence the size cap.
+x-tailed-logging: &tailed-logging
+  driver: json-file
+  options:
+    labels: com.docker.compose.project,com.docker.compose.service
+    max-size: 10m
+    max-file: "3"
+
 services:
   db:
     image: postgres:18-alpine
+    logging: *tailed-logging
     environment:
       POSTGRES_DB: ambrosia
       POSTGRES_USER: ambrosia
@@ -40,6 +52,7 @@ services:
   # named failed container, instead of becoming an API that crash-loops.
   migrator:
     image: ${API_IMAGE:-ambrosia-api:dev}
+    logging: *tailed-logging
     build:
       context: ./api
     command: ["--migrate"]
@@ -72,6 +85,7 @@ services:
 
   web:
     image: ${WEB_IMAGE:-ambrosia-web:dev}
+    logging: *tailed-logging
     build:
       context: ./web
       args:
@@ -96,6 +110,7 @@ services:
   # is the API's, which refuses any request without a sign-in token.
   caddy:
     image: caddy:2-alpine
+    logging: *tailed-logging
     environment:
       AMBROSIA_SITE_ADDRESS: ${AMBROSIA_SITE_ADDRESS:-:80}
       # This site's own upstreams, by their edge alias. Not the bare service
@@ -135,9 +150,13 @@ services:
     environment:
       COLLECTOR_EXPORT_ENDPOINT: ${COLLECTOR_EXPORT_ENDPOINT:-http://otel-lgtm:4318}
       COLLECTOR_EXPORT_AUTHORIZATION: ${COLLECTOR_EXPORT_AUTHORIZATION:-}
+    # Root: Docker's log files are readable by root alone.
+    user: "0"
     volumes:
       - ./infra/collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
       - collector-probe:/probe:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - collector-storage:/var/lib/otelcol/file_storage
     depends_on:
       collector-probe:
         condition: service_completed_successfully
@@ -199,3 +218,4 @@ volumes:
   caddy-data:
   caddy-config:
   collector-probe:
+  collector-storage:
