@@ -88,3 +88,10 @@ HTTP a real use case cannot be made to fail between its writes, so that
 behaviour is tested by dispatching a test-only command, registered only in the
 test host, against real Postgres. It covers the transaction and nothing else;
 what a use case does is still tested over HTTP.
+
+## Amendment (ADR-0017)
+
+What a request leaves behind in telemetry is asserted over HTTP against
+in-memory exporters the test host puts in place of OTLP. The request is still
+driven through HTTP; only what leaves the process is read below it. ADR-0017
+records the seam and its limits.

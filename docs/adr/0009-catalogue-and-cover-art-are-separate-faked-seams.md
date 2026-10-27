@@ -76,3 +76,11 @@ more, and ADR-0005's carve-out for it has expired as it said it would.
 - Widening the stubbed-transport seam beyond outbound behaviour and that one
   judgment needs its own ADR, for the reason ADR-0004's amendment gives: without a cap, the cheap seam
   becomes the default and real coverage rots.
+
+## Amendment (ADR-0017)
+
+The stubbed transport is widened for telemetry tests only. A test that needs
+the catalogue's call traced keeps the real catalogue client and its real socket
+handler, whose connections are in-memory pipes to a `StubTransport`. Nothing is
+dialled, so no test can contact MusicBrainz. What the catalogue does with an
+answer is still tested only in its own tests.
