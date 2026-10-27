@@ -1,7 +1,7 @@
 {
   "uid": "ambrosia-api",
   "title": "Ambrosia / API overview",
-  "description": "Request rate, errors and latency per route, the catalogue calls and the API's logs. Datasources are variables so the same JSON works locally and in Grafana Cloud.",
+  "description": "Whether it is up from outside, then request rate, errors and latency per route, the catalogue calls and the API's logs. Datasources are variables so the same JSON works locally and in Grafana Cloud.",
   "tags": [
     "ambrosia",
     "api"
@@ -84,6 +84,131 @@
   "panels": [
     {
       "type": "stat",
+      "title": "Up (external probe)",
+      "description": "Synthetic Monitoring's HTTP check of /api/health, from outside the VM, so it still reports when the VM is down. Production alerts after 3 minutes of failures; staging is shown but never alerts. No data locally: nothing probes a laptop.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "max by (job) (probe_success{job=~\"ambrosia-${env}-health\"})",
+          "legendFormat": "{{job}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Down",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Up",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "id": 23
+    },
+    {
+      "type": "timeseries",
+      "title": "External probe success",
+      "description": "Synthetic Monitoring's HTTP check of /api/health, from outside the VM, so it still reports when the VM is down. Production alerts after 3 minutes of failures; staging is shown but never alerts. No data locally: nothing probes a laptop.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "avg by (job) (avg_over_time(probe_success{job=~\"ambrosia-${env}-health\"}[$__rate_interval]))",
+          "legendFormat": "{{job}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": {
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 18,
+        "h": 4
+      },
+      "id": 24
+    },
+    {
+      "type": "stat",
       "title": "Requests / s",
       "description": "Every API request except health checks.",
       "datasource": {
@@ -129,7 +254,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 0,
+        "y": 4,
         "w": 6,
         "h": 4
       },
@@ -192,7 +317,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 0,
+        "y": 4,
         "w": 6,
         "h": 4
       },
@@ -245,7 +370,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 0,
+        "y": 4,
         "w": 6,
         "h": 4
       },
@@ -302,7 +427,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 0,
+        "y": 4,
         "w": 6,
         "h": 4
       },
@@ -315,7 +440,7 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 8,
         "w": 24,
         "h": 1
       },
@@ -374,7 +499,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 9,
         "w": 12,
         "h": 8
       },
@@ -433,7 +558,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 5,
+        "y": 9,
         "w": 12,
         "h": 8
       },
@@ -492,7 +617,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 17,
         "w": 12,
         "h": 8
       },
@@ -551,7 +676,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 13,
+        "y": 17,
         "w": 12,
         "h": 8
       },
@@ -607,7 +732,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 21,
+        "y": 25,
         "w": 12,
         "h": 8
       },
@@ -643,7 +768,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 21,
+        "y": 25,
         "w": 12,
         "h": 8
       },
@@ -656,7 +781,7 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 29,
+        "y": 33,
         "w": 24,
         "h": 1
       },
@@ -715,7 +840,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 34,
         "w": 8,
         "h": 8
       },
@@ -774,7 +899,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 30,
+        "y": 34,
         "w": 8,
         "h": 8
       },
@@ -833,7 +958,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 30,
+        "y": 34,
         "w": 8,
         "h": 8
       },
@@ -846,7 +971,7 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 42,
         "w": 24,
         "h": 1
       },
@@ -910,7 +1035,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 43,
         "w": 8,
         "h": 8
       },
@@ -974,7 +1099,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 39,
+        "y": 43,
         "w": 8,
         "h": 8
       },
@@ -1027,7 +1152,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 39,
+        "y": 43,
         "w": 8,
         "h": 8
       },
@@ -1040,7 +1165,7 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 47,
+        "y": 51,
         "w": 24,
         "h": 1
       },
@@ -1095,7 +1220,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 52,
         "w": 24,
         "h": 6
       },
@@ -1128,7 +1253,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 54,
+        "y": 58,
         "w": 24,
         "h": 10
       },
