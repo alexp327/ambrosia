@@ -1,7 +1,20 @@
 {
-	# Bound to the container only; the compose health check reads it.
-	admin :2019
+	# Loopback inside Caddy's own container only: the admin API can rewrite the
+	# config, so no other container may reach it. The compose health check and a
+	# deploy's `caddy reload` both run inside this container.
+	admin localhost:2019
 	email {$AMBROSIA_ACME_EMAIL:admin@example.com}
+	# Request metrics, labelled by host so production and staging traffic, which
+	# this one Caddy serves both of, stay apart.
+	metrics {
+		per_host
+	}
+}
+
+# Metrics and nothing else, for the Collector to scrape. Not published, so it is
+# reachable on the compose networks only. ADR-0016.
+:2020 {
+	metrics
 }
 
 # Both sites are the same shape: /api/* to the API, everything else to the SPA.

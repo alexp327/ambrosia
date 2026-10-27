@@ -2,7 +2,9 @@
 # Asserts externally observable behaviour of the deployed stack: every service
 # reports healthy, Caddy is the only way in, the API refuses anyone without a
 # token, data survives a restart, a failing migration stops the API from ever
-# starting, and a request's trace reaches a backend through the real Collector.
+# starting, a request's trace reaches a backend through the real Collector, and
+# Caddy's metrics reach one too while its admin API stays closed to other
+# containers.
 #
 # Signs in against Clerk's development instance, so it needs the CLERK_* and
 # E2E_CLERK_USER_ID values: from the environment in CI, from .env locally.
@@ -95,6 +97,41 @@ for _ in $(seq 1 60); do
 done
 [[ -n "$found" ]] || fail "trace ${trace_id} never reached Tempo"
 pass "trace ${trace_id} found in Tempo"
+
+echo "==> Caddy's metrics are on a listener of their own, and its admin API is not"
+# Asked from another container, by Caddy's edge alias: the bare name answers on
+# the shared edge network for every stack's Caddy.
+caddy_host="${PROJECT}-caddy"
+metrics="$(compose exec -T web wget -q -T 5 -O- "http://${caddy_host}:2020/metrics" 2>/dev/null)" \
+  || fail "Caddy's metrics did not answer on :2020 from another container"
+grep -q '^caddy_http_' <<<"$metrics" || fail "Caddy's :2020 listener did not serve its HTTP metrics"
+pass "Caddy's metrics answer on :2020 from another container"
+
+admin_error="$(compose exec -T web wget -q -T 5 -O- "http://${caddy_host}:2019/config/" 2>&1)" \
+  && fail "Caddy's admin API answered another container"
+grep -qi "refused" <<<"$admin_error" || fail "Caddy's admin API did not refuse the connection: $admin_error"
+pass "Caddy's admin API refuses connections from another container"
+
+# What a production deploy runs after every start: it goes through the admin
+# API from inside the container, so it must survive the lock-down.
+compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 \
+  || fail "caddy reload failed inside its own container"
+pass "caddy reload still works from inside its container"
+
+echo "==> Caddy's metrics reach Prometheus through the Collector"
+found=""
+# The Collector scrapes every 15s, then batches, then Prometheus ingests.
+for _ in $(seq 1 60); do
+  series="$(compose exec -T otel-lgtm curl -fsS -G "http://localhost:9090/api/v1/query" \
+    --data-urlencode 'query=count({__name__=~"caddy_http_requests_total", job="caddy"})' 2>/dev/null || true)"
+  if grep -q '"value"' <<<"$series"; then
+    found=1
+    break
+  fi
+  sleep 2
+done
+[[ -n "$found" ]] || fail "no Caddy metrics labelled service.name=caddy reached Prometheus"
+pass "Caddy metrics found in Prometheus under job=caddy"
 
 echo "==> The migrator ran once and exited zero"
 migrator="$(compose ps -aq migrator)"
