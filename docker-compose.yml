@@ -20,7 +20,8 @@ x-api-environment: &api-environment
   # stack under test wants them sooner.
   OTEL_METRIC_EXPORT_INTERVAL: ${OTEL_METRIC_EXPORT_INTERVAL:-60000}
   # What all of it is labelled with, so staging never muddies production.
-  Ambrosia__Telemetry__Environment: ${AMBROSIA_ENVIRONMENT:-local}
+  # Empty outside the VM, and the API then calls itself local.
+  Ambrosia__Telemetry__Environment: ${AMBROSIA_ENVIRONMENT:-}
 
 # The services the Collector tails from Docker's log files. json-file writes
 # the listed labels into every line, which is how a tailed line knows its

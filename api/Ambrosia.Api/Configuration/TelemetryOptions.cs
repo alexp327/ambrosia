@@ -15,8 +15,14 @@ public sealed class TelemetryOptions
     /// </summary>
     public const string OtlpEndpointKey = "OTEL_EXPORTER_OTLP_ENDPOINT";
 
-    /// <summary><c>production</c>, <c>staging</c>, or <c>local</c> anywhere else.</summary>
-    public string Environment { get; init; } = "local";
+    /// <summary>
+    /// What an API that was not told its environment calls itself, so it
+    /// never passes for production.
+    /// </summary>
+    public const string LocalEnvironment = "local";
+
+    /// <summary><c>production</c>, <c>staging</c>, or <see cref="LocalEnvironment"/> anywhere else.</summary>
+    public string Environment { get; init; } = LocalEnvironment;
 
     /// <summary>
     /// Null means nothing is exported: locally, in CI and in tests the API logs

@@ -85,7 +85,7 @@ public static class AmbrosiaConfiguration
 
         return new TelemetryOptions
         {
-            Environment = string.IsNullOrWhiteSpace(environment) ? "local" : environment,
+            Environment = string.IsNullOrWhiteSpace(environment) ? TelemetryOptions.LocalEnvironment : environment,
             OtlpEndpoint = endpoint,
         };
     }

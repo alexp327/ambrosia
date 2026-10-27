@@ -1,6 +1,7 @@
 using Ambrosia.Api.Configuration;
 using Microsoft.AspNetCore.Http.Features;
 using Npgsql;
+using OpenTelemetry;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -30,12 +31,9 @@ public static class Telemetry
     /// </summary>
     public const string UserIdAttribute = "ambrosia.user.id";
 
-    /// <summary>Where <c>Program.cs</c> maps health; kept in step with it.</summary>
-    private static readonly HashSet<string> HealthPaths = new(StringComparer.OrdinalIgnoreCase) { "/health", "/api/health" };
-
     public static IServiceCollection AddAmbrosiaTelemetry(this IServiceCollection services, TelemetryOptions options)
     {
-        services.AddOpenTelemetry()
+        var telemetry = services.AddOpenTelemetry()
             .ConfigureResource(resource => resource
                 .AddService(ServiceName)
                 .AddAttributes([new("deployment.environment.name", options.Environment)]))
@@ -47,18 +45,11 @@ public static class Telemetry
                     // under it is dropped with it rather than orphaned. Every
                     // other trace is kept: the default sampler keeps all.
                     .AddAspNetCoreInstrumentation(aspNet => aspNet.Filter = context =>
-                        !HealthPaths.Contains(context.Request.Path.Value ?? string.Empty))
+                        !HealthPaths.All.Contains(context.Request.Path.Value ?? string.Empty, StringComparer.OrdinalIgnoreCase))
                     // The MusicBrainz and Cover Art Archive clients: a slow or
                     // failed search shows which service it was waiting on.
                     .AddHttpClientInstrumentation()
                     .AddNpgsql();
-
-                if (options.OtlpEndpoint is not null)
-                {
-                    // Endpoint, protocol and headers come from the standard
-                    // OTEL_EXPORTER_OTLP_* variables.
-                    tracing.AddOtlpExporter();
-                }
             })
             // Labelled by route template, method and status, never by User or
             // raw URL: each distinct value is a series, and the free tier caps
@@ -71,27 +62,23 @@ public static class Telemetry
                     .AddNpgsqlInstrumentation()
                     // .NET's own GC, thread pool and allocation meter.
                     .AddMeter("System.Runtime");
-
-                if (options.OtlpEndpoint is not null)
-                {
-                    metrics.AddOtlpExporter();
-                }
             })
             // Alongside the console logger, not instead of it: `docker compose
             // logs` still works when the Collector or Grafana Cloud does not.
             // The usual Logging:LogLevel rules apply to both.
             .WithLogging(
-                logging =>
-                {
-                    if (options.OtlpEndpoint is not null)
-                    {
-                        logging.AddOtlpExporter();
-                    }
-                },
+                configureBuilder: null,
                 // The rendered line, not just its template, so a log reads in
                 // Loki as it does in the console. The template's fields still
                 // go as attributes to filter on.
-                logging => logging.IncludeFormattedMessage = true);
+                configureOptions: logging => logging.IncludeFormattedMessage = true);
+
+        if (options.OtlpEndpoint is not null)
+        {
+            // All three signals, to one endpoint. Endpoint, protocol and
+            // headers come from the standard OTEL_EXPORTER_OTLP_* variables.
+            telemetry.UseOtlpExporter();
+        }
 
         return services;
     }
