@@ -91,7 +91,8 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
 
-      # Health, the token gate, isolation, persistence and a failing migration,
+      # Health, the token gate, isolation, persistence, a failing migration and
+      # a request's trace reaching Tempo through the real Collector,
       # plus the browser journeys through Caddy against the built frontend — one
       # script, so the compose stack is built and booted once. Publishing is
       # gated on this job, so a broken journey cannot reach production. The

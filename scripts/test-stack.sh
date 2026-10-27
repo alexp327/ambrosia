@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Asserts externally observable behaviour of the deployed stack: every service
 # reports healthy, Caddy is the only way in, the API refuses anyone without a
-# token, data survives a restart, and a failing migration stops the API from
-# ever starting.
+# token, data survives a restart, a failing migration stops the API from ever
+# starting, and a request's trace reaches a backend through the real Collector.
 #
 # Signs in against Clerk's development instance, so it needs the CLERK_* and
 # E2E_CLERK_USER_ID values: from the environment in CI, from .env locally.
@@ -24,8 +24,10 @@ export EDGE_ALIAS_PREFIX="$PROJECT"
 PORT="${STACK_TEST_PORT:-18080}"
 BASE="http://localhost:${PORT}"
 
+# With the observability profile, so the Collector config production runs is
+# the one under test, exporting to a local otel-lgtm. ADR-0016.
 compose() {
-  docker compose -p "$PROJECT" --env-file "$ENV_FILE" "$@"
+  docker compose -p "$PROJECT" --env-file "$ENV_FILE" --profile observability "$@"
 }
 
 fail() {
@@ -50,6 +52,10 @@ AMBROSIA_CATALOG_SOURCE=fixture
 AMBROSIA_SITE_ADDRESS=
 CADDY_HTTP_PORT=${PORT}
 CADDY_HTTPS_PORT=18443
+# By edge alias: the bare service name also answers on the shared edge network,
+# from whichever stack's Collector got there first.
+OTEL_EXPORTER_OTLP_ENDPOINT=http://${PROJECT}-collector:4317
+GRAFANA_PORT=13000
 ENV
 
 cleanup() {
@@ -64,13 +70,31 @@ echo "==> Building and starting the stack"
 compose up -d --build --wait --wait-timeout 300 || fail "stack did not come up healthy"
 
 echo "==> Every service reports healthy"
-for service in db api web caddy; do
+for service in db api web caddy collector; do
   id="$(compose ps -q "$service")"
   [[ -n "$id" ]] || fail "$service is not running"
   status="$(docker inspect -f '{{.State.Health.Status}}' "$id")"
   [[ "$status" == "healthy" ]] || fail "$service reports $status"
   pass "$service healthy"
 done
+
+echo "==> A request's trace reaches Tempo through the Collector"
+# The trace id is ours, sent the way any caller's would be, so the trace can be
+# asked for by id. Health is never traced, so this is a refused API request.
+trace_id="$(openssl rand -hex 16)"
+curl -s -o /dev/null -H "traceparent: 00-${trace_id}-$(openssl rand -hex 8)-01" \
+  "$BASE/api/reviews?page=1&size=10"
+found=""
+# The API batches spans for a few seconds, then the Collector does.
+for _ in $(seq 1 60); do
+  if compose exec -T otel-lgtm curl -fsS -o /dev/null "http://localhost:3200/api/traces/${trace_id}" 2>/dev/null; then
+    found=1
+    break
+  fi
+  sleep 2
+done
+[[ -n "$found" ]] || fail "trace ${trace_id} never reached Tempo"
+pass "trace ${trace_id} found in Tempo"
 
 echo "==> The migrator ran once and exited zero"
 migrator="$(compose ps -aq migrator)"
@@ -85,6 +109,7 @@ echo "==> Fixtures seed on request"
 compose run --rm migrator --seed-fixtures "$E2E_CLERK_USER_ID" >/dev/null || fail "seeding fixtures failed"
 pass "fixtures seeded"
 
+# The local Grafana publishes too, but on 127.0.0.1 only and never on the VM.
 echo "==> Caddy is the only service publishing ports"
 for service in db api web; do
   published="$(docker inspect -f '{{range $port, $bindings := .NetworkSettings.Ports}}{{if $bindings}}{{$port}} {{end}}{{end}}' "$(compose ps -q "$service")")"

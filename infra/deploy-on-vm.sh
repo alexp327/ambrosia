@@ -33,6 +33,9 @@ export COMPOSE_PROJECT_NAME="ambrosia-${environment}"
 # Derived here rather than read from the environment file: the Caddyfile's dev
 # site block proxies to the `staging-` aliases by name, so this cannot drift.
 export EDGE_ALIAS_PREFIX="$([[ "$environment" == "production" ]] && echo prod || echo staging)"
+# What every span is labelled with, so staging never muddies production's
+# numbers. Derived for the same reason as the alias. ADR-0016.
+export AMBROSIA_ENVIRONMENT="$environment"
 
 # One Caddy per VM: only one process can hold :443 and answer the ACME
 # challenge. It lives in the production project and also serves the dev

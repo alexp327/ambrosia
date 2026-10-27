@@ -1,4 +1,4 @@
-.PHONY: up down seed test test-api test-web test-stack test-e2e build-web
+.PHONY: up up-observability down seed test test-api test-web test-stack test-e2e build-web
 
 # One command, no setup ritual: generates local credentials if absent, then
 # brings the whole stack up.
@@ -6,8 +6,16 @@ up:
 	./scripts/generate-local-env.sh
 	docker compose up --build
 
+# The same stack, plus the Collector and a throwaway Grafana (Loki, Tempo,
+# Prometheus) on http://localhost:3000. Telemetry goes through the Collector
+# config production runs, so a broken one shows up here first. ADR-0016.
+up-observability:
+	./scripts/generate-local-env.sh
+	OTEL_EXPORTER_OTLP_ENDPOINT=http://local-collector:4317 \
+	  docker compose --profile observability up --build
+
 down:
-	docker compose down
+	docker compose --profile observability down
 
 # Fixture rows for a new environment, run once by hand against a stack that is
 # up. Never part of a deploy: it would bring back every fixture you deleted.

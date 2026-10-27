@@ -13,6 +13,11 @@ x-api-environment: &api-environment
   # ADR-0002 measured MusicBrainz failing roughly one call in four, and a
   # browser journey that inherits that fails at random.
   Ambrosia__Catalog__Source: ${AMBROSIA_CATALOG_SOURCE:-musicbrainz}
+  # Where traces go: the VM's Collector, by its edge alias. Empty by default,
+  # and empty means the API exports nothing. ADR-0016.
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  # What every span is labelled with, so staging never muddies production.
+  Ambrosia__Telemetry__Environment: ${AMBROSIA_ENVIRONMENT:-local}
 
 services:
   db:
@@ -121,6 +126,65 @@ services:
       edge:
     restart: unless-stopped
 
+  # The VM's one Collector (ADR-0016). Behind the observability profile locally
+  # and in CI; production starts it by name, like Caddy, and staging's API
+  # reaches it over the edge network.
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.164.0
+    profiles: [observability]
+    environment:
+      COLLECTOR_EXPORT_ENDPOINT: ${COLLECTOR_EXPORT_ENDPOINT:-http://otel-lgtm:4318}
+      COLLECTOR_EXPORT_AUTHORIZATION: ${COLLECTOR_EXPORT_AUTHORIZATION:-}
+    volumes:
+      - ./infra/collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
+      - collector-probe:/probe:ro
+    depends_on:
+      collector-probe:
+        condition: service_completed_successfully
+    # The image has no shell and no HTTP client, so the health check borrows a
+    # static busybox that collector-probe left in a volume.
+    healthcheck:
+      test: ["CMD", "/probe/busybox", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:13133/"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    # Capped so a telemetry spike cannot starve the app on a 2GB box; the
+    # Collector's memory_limiter keeps under it.
+    mem_limit: 200m
+    networks:
+      default:
+      edge:
+        aliases:
+          - ${EDGE_ALIAS_PREFIX:-local}-collector
+    restart: unless-stopped
+
+  # One-shot: copies a static busybox where the Collector's health check can
+  # run it. Leaves the Collector on its official image rather than a rebuild.
+  collector-probe:
+    image: busybox:1.37.0-musl
+    profiles: [observability]
+    command: ["cp", "/bin/busybox", "/probe/busybox"]
+    volumes:
+      - collector-probe:/probe
+    restart: "no"
+
+  # Grafana with Loki, Tempo and Prometheus in one throwaway container: the
+  # local stand-in for Grafana Cloud. Never runs on the VM.
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.38.1
+    profiles: [observability]
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    # The image's own check, asked more often than its 30s default so
+    # `--wait` does not idle.
+    healthcheck:
+      test: ["CMD", "/otel-lgtm/docker/healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
+    restart: unless-stopped
+
 networks:
   default:
   # Shared by every compose project on the VM so the one public Caddy can reach
@@ -134,3 +198,4 @@ volumes:
   db-data:
   caddy-data:
   caddy-config:
+  collector-probe:

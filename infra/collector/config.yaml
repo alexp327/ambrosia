@@ -1,0 +1,42 @@
+# The VM's one OpenTelemetry Collector (ADR-0016). The same file runs locally,
+# in CI and in production: only where it exports to changes, through the two
+# COLLECTOR_EXPORT_* variables, so a broken config shows up locally first.
+
+extensions:
+  # What the compose health check asks, so `--wait` covers the Collector.
+  health_check:
+    endpoint: 127.0.0.1:13133
+
+receivers:
+  # Both APIs: this project's, and staging's over the shared edge network.
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # First in every pipeline. Refuses data rather than growing past the
+  # container's memory limit, which on a 2GB box would starve the app.
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+  batch: {}
+
+exporters:
+  # OTLP over HTTP: Grafana Cloud's gateway in production, otel-lgtm locally.
+  # The header is the Cloud instance's basic auth, empty where none is needed.
+  otlphttp:
+    endpoint: ${env:COLLECTOR_EXPORT_ENDPOINT}
+    headers:
+      Authorization: ${env:COLLECTOR_EXPORT_AUTHORIZATION}
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp]

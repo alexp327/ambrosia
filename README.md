@@ -267,11 +267,14 @@ only to work on the code directly.
 ```
 make up          # generates local credentials if absent, then compose up
                  # http://localhost:8080, sign in with a development-instance User
+make up-observability  # the same, plus the Collector and a local Grafana with
+                 # Loki, Tempo and Prometheus at http://localhost:3000 (ADR-0016)
 make seed        # fixture reviews into the e2e test User, once, with the stack up
                  # (`make seed CLERK_USER_ID=user_...` for someone else)
 make test        # API integration tests, then the full stack test
 make test-api    # the app in-process against a throwaway Postgres, over HTTP
-make test-stack  # health, the token gate, isolation, persistence, migration failure
+make test-stack  # health, the token gate, isolation, persistence, migration failure,
+                 # and a request's trace reaching Tempo through the Collector
 ```
 
 `.env` is generated, gitignored, and holds the only credentials on the machine.
