@@ -115,6 +115,18 @@ jobs:
             web/test-results
           retention-days: 7
 
+  # The committed alert rules, contact point and Synthetic Monitoring checks are
+  # applied to Grafana Cloud by hand, so this is the only place a broken one
+  # shows up before it is needed. Not a gate on the images: none of it ships
+  # with them. ADR-0016.
+  alerting:
+    name: Alerting rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rules apply, find production's series and fire
+        run: ./scripts/test-alerting.sh
+
   images:
     name: Build and publish images
     # Both suites gate the push: an image is only published if they are green.

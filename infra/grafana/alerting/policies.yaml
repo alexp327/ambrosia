@@ -1,0 +1,11 @@
+# The whole notification policy tree: applying it replaces whatever the stack
+# had. Every alert goes to the owner's email; the rules are production-only, so
+# nothing from staging reaches it.
+apiVersion: 1
+policies:
+  - orgId: 1
+    receiver: owner-email
+    group_by: [grafana_folder, alertname]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h

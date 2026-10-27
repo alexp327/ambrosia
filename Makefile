@@ -1,4 +1,4 @@
-.PHONY: up up-observability down seed test test-api test-web test-stack test-e2e build-web
+.PHONY: up up-observability down seed test test-api test-web test-stack test-e2e test-alerting build-web
 
 # One command, no setup ritual: generates local credentials if absent, then
 # brings the whole stack up.
@@ -25,7 +25,7 @@ seed:
 	clerk_user_id="$${CLERK_USER_ID:-$$(sed -n 's/^E2E_CLERK_USER_ID=//p' .env)}"; \
 	  docker compose run --rm migrator --seed-fixtures "$${clerk_user_id:?no CLERK_USER_ID given and no E2E_CLERK_USER_ID in .env}"
 
-test: test-api test-web test-stack test-e2e
+test: test-api test-web test-stack test-e2e test-alerting
 
 # Integration tests: the app in-process against a real Postgres in a throwaway
 # container, exercised over real HTTP. Needs Docker, nothing else.
@@ -40,6 +40,12 @@ test-web:
 # behaviour: health, the token gate, isolation, persistence, migration failure.
 test-stack:
 	./scripts/test-stack.sh
+
+# The committed alert rules and contact point, applied to a throwaway Grafana
+# through the API Grafana Cloud is applied with, against production-labelled
+# data. Sends no email: the local Grafana has no SMTP.
+test-alerting:
+	./scripts/test-alerting.sh
 
 # Drives the same stack through a browser, against seeded fixture data.
 test-e2e:

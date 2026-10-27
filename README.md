@@ -228,6 +228,62 @@ connection tile, re-run the wizard (it offers to replace the credentials), re-ru
 the latest production deploy so the Collector is recreated with them, then
 delete the old token.
 
+### Alerts
+
+Production emails the owner when it is down, when more than 5% of API
+responses over 5 minutes are 5xx, when the VM's disk is over 85% full, or when
+its memory is over 90% for 10 minutes. "Down" is a Grafana Cloud Synthetic
+Monitoring check of `https://<domain>/api/health` from outside the VM, so a dead
+box alerts too. Staging has the same check, shown on dashboards, and no alert:
+every rule names production.
+
+All of it is committed under `infra/grafana/` and applied to Grafana Cloud by
+hand; nothing syncs it. `make test-alerting` (and CI) applies the rules to a
+throwaway local Grafana and checks they find production's series, ignore
+staging's and fire. Grafana Cloud can't load provisioning files, so the scripts
+send the committed YAML and JSON through Grafana's HTTP APIs.
+
+- `alerting/rules.yaml`, `contact-points.yaml`, `policies.yaml` — Grafana
+  alerting provisioning YAML. `apply-alerting.sh` sends them through the
+  alerting provisioning API. Applying the policy replaces the stack's whole
+  notification policy tree.
+- `synthetic-monitoring/*.json` — the two checks, as the Synthetic Monitoring
+  API takes them: every minute, from one probe location each, about 86k runs a
+  month against the free tier's 100k. A second location would go over.
+  `apply-synthetic-checks.sh` creates or updates them.
+
+To apply, or re-apply after an edit (both scripts are safe to re-run):
+
+1. **Checks first**, or the probe rule fires on no data. In Grafana Cloud:
+   Testing & synthetics → Synthetics → Config. Note the API URL and create an
+   access token. Then:
+   ```sh
+   SM_API_URL=https://synthetic-monitoring-api-<region>.grafana.net SM_TOKEN=... \
+     SM_PROBE=London PRODUCTION_HOST=<domain> STAGING_HOST=dev.<domain> \
+     infra/grafana/apply-synthetic-checks.sh
+   ```
+   A wrong probe name lists the valid ones.
+2. **Rules, contact point, policy.** Administration → Users and access →
+   Service accounts: create one with the Admin role and a token. Connections →
+   Data sources → the stack's Prometheus (`grafanacloud-<stack>-prom`): its uid
+   is the last part of the page's URL. Then:
+   ```sh
+   GRAFANA_URL=https://<stack>.grafana.net GRAFANA_TOKEN=glsa_... \
+     PROMETHEUS_DATASOURCE_UID=<uid> infra/grafana/apply-alerting.sh
+   ```
+   Delete the service account afterwards if you like; it is needed only to apply.
+3. **Fire each rule once.** The rules are applied editable, so in Alerting →
+   Alert rules → Ambrosia, edit one rule at a time: lower its threshold under
+   the current value (e.g. memory `0.9` to `0.1`, `for` to `0s`), save, wait
+   for the email, then re-run `apply-alerting.sh` to put the committed rule
+   back. For the probe, point the production check's target at a path that
+   404s, or pause the check (its no data alerts too), and re-run
+   `apply-synthetic-checks.sh` after. Stop staging's API for a few minutes and
+   confirm no email arrives.
+
+The contact point emails `alex.perry422@gmail.com`; change it in
+`contact-points.yaml`.
+
 ### Setting up the VM
 
 `infra/wizard.sh` walks through the parts only a human can do — domain, VM, DNS,
@@ -289,6 +345,7 @@ make test-api    # the app in-process against a throwaway Postgres, over HTTP
 make test-stack  # health, the token gate, isolation, persistence, migration failure,
                  # a request's trace reaching Tempo through the Collector, and
                  # container logs reaching Loki through its file tailer
+make test-alerting  # the committed alert rules, applied to a throwaway Grafana
 ```
 
 On Docker Desktop the Collector can't see Docker's log files (the bind mount of
