@@ -133,6 +133,22 @@ processors:
           - set(attributes["deployment.environment.name"], "production") where attributes["compose.project"] == "ambrosia-production"
           - set(attributes["deployment.environment.name"], "staging") where attributes["compose.project"] == "ambrosia-staging"
 
+  # One Caddy serves both environments (ADR-0003), so each of its series takes
+  # its environment from the host it served: the staging hostname is staging,
+  # and anything else, production's hostname and stray hosts alike, is the
+  # Collector's own environment. That is production on the VM, where only
+  # production runs the Collector, and local everywhere else, where neither
+  # variable is set. Per series, not per resource: one scrape carries both.
+  transform/caddy:
+    error_mode: ignore
+    metric_statements:
+      - context: datapoint
+        statements:
+          # Compose passes an unset variable on as empty, not absent.
+          - set(attributes["deployment.environment.name"], "${env:AMBROSIA_ENVIRONMENT:-}")
+          - set(attributes["deployment.environment.name"], "local") where attributes["deployment.environment.name"] == ""
+          - set(attributes["deployment.environment.name"], "staging") where attributes["host"] == "${env:AMBROSIA_STAGING_SITE_ADDRESS:-}"
+
 exporters:
   # OTLP over HTTP: Grafana Cloud's gateway in production, otel-lgtm locally.
   # The header is the Cloud instance's basic auth, empty where none is needed.
@@ -166,7 +182,7 @@ service:
       exporters: [otlp_http]
     metrics/caddy:
       receivers: [prometheus/caddy]
-      processors: [memory_limiter, batch]
+      processors: [memory_limiter, transform/caddy, batch]
       exporters: [otlp_http]
     logs/containers:
       receivers: [file_log/containers]

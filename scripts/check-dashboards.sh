@@ -5,7 +5,7 @@
 #   - be valid JSON with a stable uid (re-imports overwrite, not duplicate)
 #     and no numeric id or export-for-sharing __inputs
 #   - declare the prometheus, loki and tempo datasource variables and an env
-#     variable (host for Caddy), so every panel can be filtered by environment
+#     variable, so every panel can be filtered by environment
 #   - name its datasources only through those variables, never a fixed uid
 # Needs jq; nothing else, so CI runs it without a stack.
 set -euo pipefail
@@ -43,10 +43,8 @@ for file in "${files[@]}"; do
     jq -e --arg n "$name" 'any(.templating.list[]?; .name == $n and .type == "datasource" and .query == $n)' "$file" >/dev/null \
       || problem "$file" "has no datasource variable \"$name\""
   done
-  # Caddy's metrics carry no environment (one Caddy serves both), so the edge
-  # dashboard filters by host, which is what tells the environments apart.
-  jq -e 'any(.templating.list[]?; .name == "env" or .name == "host")' "$file" >/dev/null \
-    || problem "$file" "has no env (or, for Caddy, host) variable"
+  jq -e 'any(.templating.list[]?; .name == "env")' "$file" >/dev/null \
+    || problem "$file" "has no env variable"
 
   # Every datasource reference, in panels, targets and variables alike. The
   # datasource variables themselves have no datasource, so aren't caught.

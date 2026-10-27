@@ -160,6 +160,10 @@ services:
       COLLECTOR_EXPORT_AUTHORIZATION: ${COLLECTOR_EXPORT_AUTHORIZATION:-}
       # Whose Caddy to scrape, by its edge alias.
       EDGE_ALIAS_PREFIX: ${EDGE_ALIAS_PREFIX:-local}
+      # Which environment each of Caddy's series is: requests for the staging
+      # hostname are staging's, the rest are this Collector's own.
+      AMBROSIA_ENVIRONMENT: ${AMBROSIA_ENVIRONMENT:-}
+      AMBROSIA_STAGING_SITE_ADDRESS: ${AMBROSIA_STAGING_SITE_ADDRESS:-}
     volumes:
       - ./infra/collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
       - collector-probe:/probe:ro

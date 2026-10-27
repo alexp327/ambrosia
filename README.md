@@ -284,8 +284,9 @@ Every panel names its datasource through the `${prometheus}`, `${loki}` and
 `${tempo}` variables, never a fixed uid, so the same file works locally and in
 Grafana Cloud. Queries filter on `job` and `deployment_environment_name`, the
 labels both have (Cloud doesn't promote `service_name` on metrics). Each
-dashboard filters by environment, except Edge: the one Caddy serves both
-hostnames and its metrics carry no environment, so it filters by host.
+dashboard filters by environment. The one Caddy serves both hostnames, so the
+Collector gives each of its series the environment of the host it served (the
+staging hostname is staging, the rest production), and Edge filters by host too.
 `scripts/check-dashboards.sh` lints all of this, and CI runs it.
 
 To change one: edit it in the local Grafana (saves are refused, since it is

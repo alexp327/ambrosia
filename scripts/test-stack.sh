@@ -72,13 +72,21 @@ trap cleanup EXIT
 
 ensure_edge_network
 
-# The VM's Collector tails staging's containers as well as production's, which
-# a single local stack cannot show. So the committed config runs here against
+# The VM's Collector tails staging's containers as well as production's, and
+# scrapes the one Caddy that serves both hostnames, which a single local stack
+# cannot show. So the committed config runs here, as production's, against
 # Docker log lines written the way json-file writes them, with the compose
-# labels the logging options ask for, and its tailed output goes to a file.
+# labels the logging options ask for, and against a stand-in Caddy serving
+# per-host metrics for both hostnames. Its output goes to files.
 echo "==> The Collector labels tailed lines by compose project and service"
 LOG_FIXTURE="$(mktemp -d)"
-trap 'cleanup; rm -rf "$LOG_FIXTURE"' EXIT
+FIXTURE_NETWORK="${PROJECT}-fixture"
+fixture_cleanup() {
+  docker rm -f "${PROJECT}-fixture-caddy" >/dev/null 2>&1 || true
+  docker network rm "$FIXTURE_NETWORK" >/dev/null 2>&1 || true
+  rm -rf "$LOG_FIXTURE"
+}
+trap 'cleanup; fixture_cleanup' EXIT
 docker_log_line() { # project service message
   local attrs=""
   [[ -n "$1" ]] && attrs=",\"attrs\":{\"com.docker.compose.project\":\"$1\",\"com.docker.compose.service\":\"$2\"}"
@@ -95,14 +103,26 @@ for fixture in "ambrosia-staging db staging-postgres" "ambrosia-production web p
 done
 mkdir -p "$LOG_FIXTURE/out"
 collector_image="$(sed -n 's/^ *image: \(otel\/opentelemetry-collector-contrib:.*\)$/\1/p' docker-compose.yml)"
+caddy_image="$(sed -n 's/^ *image: \(caddy:.*\)$/\1/p' docker-compose.yml)"
+# Caddy's own format, with per_host's host label: production's hostname,
+# staging's, and the catch-all for anything else.
+docker network create "$FIXTURE_NETWORK" >/dev/null
+docker run -d --name "${PROJECT}-fixture-caddy" --network "$FIXTURE_NETWORK" --network-alias fixture-caddy \
+  "$caddy_image" caddy respond --listen :2020 --header 'Content-Type: text/plain; version=0.0.4' --body '# HELP caddy_http_requests_total Counter of HTTP(S) requests made.
+# TYPE caddy_http_requests_total counter
+caddy_http_requests_total{handler="reverse_proxy",host="ambrosia.test",server="srv0"} 5
+caddy_http_requests_total{handler="reverse_proxy",host="dev.ambrosia.test",server="srv0"} 3
+caddy_http_requests_total{handler="reverse_proxy",host="_other",server="srv0"} 1
+' >/dev/null
 # As this user rather than the VM's root, so the fixture can be deleted after;
-# the read offsets move into the fixture for the same reason. The metrics
-# receivers need only enough to start: the host root, a Caddy alias that goes
-# nowhere, and OTLP in docker_stats' place, which refuses to start without the
-# Docker socket this user cannot read.
-tailer="$(docker run -d --user "$(id -u):$(id -g)" \
+# the read offsets move into the fixture for the same reason. OTLP stands in
+# for docker_stats, which refuses to start without the Docker socket this user
+# cannot read, and for host_metrics, whose filesystem walk on Docker Desktop
+# outgrows the memory limiter, which then refuses the Caddy series under test.
+# host_metrics still needs the host root mounted to pass validation.
+tailer="$(docker run -d --user "$(id -u):$(id -g)" --network "$FIXTURE_NETWORK" \
   -e COLLECTOR_EXPORT_ENDPOINT=http://127.0.0.1:4318 -e COLLECTOR_EXPORT_AUTHORIZATION= \
-  -e EDGE_ALIAS_PREFIX=fixture \
+  -e EDGE_ALIAS_PREFIX=fixture -e AMBROSIA_ENVIRONMENT=production -e AMBROSIA_STAGING_SITE_ADDRESS=dev.ambrosia.test \
   -v "$PWD/infra/collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro" \
   -v /:/hostfs:ro \
   -v "$LOG_FIXTURE/containers:/var/lib/docker/containers:ro" \
@@ -111,7 +131,10 @@ tailer="$(docker run -d --user "$(id -u):$(id -g)" \
   --config='yaml:extensions::file_storage::directory: /out' \
   --config='yaml:exporters::file/fixture::path: /out/logs.json' \
   --config='yaml:service::pipelines::metrics/containers::receivers: [otlp]' \
-  --config='yaml:service::pipelines::logs/containers::exporters: [file/fixture]')"
+  --config='yaml:service::pipelines::metrics/host::receivers: [otlp]' \
+  --config='yaml:service::pipelines::logs/containers::exporters: [file/fixture]' \
+  --config='yaml:exporters::file/caddy::path: /out/caddy.json' \
+  --config='yaml:service::pipelines::metrics/caddy::exporters: [file/caddy]')"
 tailed() { # message -> "service.name environment", empty if never exported
   jq -r --arg m "$1" '.resourceLogs[]
     | ([.resource.attributes[] | {(.key): .value.stringValue}] | add) as $r
@@ -119,8 +142,14 @@ tailed() { # message -> "service.name environment", empty if never exported
     | "\($r["service.name"]) \($r["deployment.environment.name"])"' \
     "$LOG_FIXTURE/out/logs.json" 2>/dev/null | head -n 1 || true
 }
-for _ in $(seq 1 30); do
-  [[ -n "$(tailed production-migrator)" ]] && break
+scraped() { # "host environment" per Caddy request series exported
+  jq -r '.resourceMetrics[].scopeMetrics[].metrics[] | select(.name == "caddy_http_requests_total")
+    | .sum.dataPoints[] | [.attributes[] | {(.key): .value.stringValue}] | add
+    | "\(.host) \(.["deployment.environment.name"])"' "$LOG_FIXTURE/out/caddy.json" 2>/dev/null | sort -u || true
+}
+# Caddy is scraped every 15s.
+for _ in $(seq 1 40); do
+  [[ -n "$(tailed production-migrator)" && "$(scraped | wc -l)" -ge 3 ]] && break
   sleep 1
 done
 docker logs "$tailer" > "$LOG_FIXTURE/tailer.log" 2>&1 || true
@@ -137,6 +166,14 @@ done
 for message in unlabelled-api production-api; do
   [[ -z "$(tailed "$message")" ]] || fail "the API's log line '$message' was tailed; it reaches Loki over OTLP"
   pass "$message not tailed"
+done
+
+echo "==> The Collector labels Caddy's series by the host they served"
+got="$(scraped)"
+for expected in "ambrosia.test production" "dev.ambrosia.test staging" "_other production"; do
+  grep -qxF "$expected" <<<"$got" \
+    || { cat "$LOG_FIXTURE/tailer.log" >&2; fail "no Caddy series '$expected' (got: ${got//$'\n'/, })"; }
+  pass "${expected% *} is ${expected#* }"
 done
 
 echo "==> Building and starting the stack"
@@ -267,15 +304,15 @@ found=""
 # The Collector scrapes every 15s, then batches, then Prometheus ingests.
 for _ in $(seq 1 60); do
   series="$(compose exec -T otel-lgtm curl -fsS -G "http://localhost:9090/api/v1/query" \
-    --data-urlencode 'query=count({__name__=~"caddy_http_requests_total", job="caddy"})' 2>/dev/null || true)"
+    --data-urlencode 'query=count(caddy_http_requests_total{job="caddy", deployment_environment_name="local"})' 2>/dev/null || true)"
   if grep -q '"value"' <<<"$series"; then
     found=1
     break
   fi
   sleep 2
 done
-[[ -n "$found" ]] || fail "no Caddy metrics labelled service.name=caddy reached Prometheus"
-pass "Caddy metrics found in Prometheus under job=caddy"
+[[ -n "$found" ]] || fail "no Caddy metrics labelled service.name=caddy and environment local reached Prometheus"
+pass "Caddy metrics found in Prometheus under job=caddy, environment local"
 
 echo "==> Container logs reach Loki through the Collector's file tailer"
 # Lines the tailer sent carry the log file's name; the API's own logs arrive
