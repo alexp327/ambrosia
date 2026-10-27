@@ -215,10 +215,23 @@ written once by `infra/wizard.sh` and never touched by CI: Postgres password and
 site addresses. Rotating a password requires no deploy. The Clerk values are
 not in them: each deploy passes its environment's.
 
+**Grafana Cloud token.** Telemetry from both environments goes through one
+Collector in the production project, to Grafana Cloud
+([ADR-0016](docs/adr/0016-telemetry-goes-through-one-collector-per-vm-to-grafana-cloud.md)).
+Its OTLP endpoint and auth header (`COLLECTOR_EXPORT_ENDPOINT`,
+`COLLECTOR_EXPORT_AUTHORIZATION`) live only in `/opt/ambrosia/production.env`,
+written by the wizard's Grafana Cloud step; CI never sees them, and the
+production deploy refuses to run without them. The deploy points both APIs at
+the Collector itself (`OTEL_EXPORTER_OTLP_ENDPOINT=http://prod-collector:4317`).
+To rotate: generate a new token on the stack's **OpenTelemetry (OTLP)**
+connection tile, re-run the wizard (it offers to replace the credentials), re-run
+the latest production deploy so the Collector is recreated with them, then
+delete the old token.
+
 ### Setting up the VM
 
 `infra/wizard.sh` walks through the parts only a human can do — domain, VM, DNS,
-firewall, environment files, repository secrets, branch protection — and is safe
+firewall, environment files, Grafana Cloud, repository secrets, branch protection — and is safe
 to re-run: it records what is already done and skips it.
 
 Do not skip the firewall step. Ports 22, 80 and 443 must be open to
@@ -274,8 +287,13 @@ make seed        # fixture reviews into the e2e test User, once, with the stack 
 make test        # API integration tests, then the full stack test
 make test-api    # the app in-process against a throwaway Postgres, over HTTP
 make test-stack  # health, the token gate, isolation, persistence, migration failure,
-                 # and a request's trace reaching Tempo through the Collector
+                 # a request's trace reaching Tempo through the Collector, and
+                 # container logs reaching Loki through its file tailer
 ```
+
+On Docker Desktop the Collector can't see Docker's log files (the bind mount of
+`/var/lib/docker/containers` is empty there), so container logs reach the local
+Loki only on native Docker, as in CI and on the VM.
 
 `.env` is generated, gitignored, and holds the only credentials on the machine.
 Local stacks sign in against Clerk's development instance: `make up` asks for

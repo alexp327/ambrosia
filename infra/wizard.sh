@@ -207,7 +207,7 @@ step "6. Write the environment files on the VM"
 note "These hold the Postgres password and the site addresses. They are created"
 note "here once and never written by CI, so rotating a password is an edit on"
 note "the box rather than a deploy. The Clerk values are not here: each deploy"
-note "brings its environment's from CI secrets (step 7)."
+note "brings its environment's from CI secrets (step 8)."
 for environment in production staging; do
   if checkpoint "env:${VM_HOST}:${environment}" "${environment} environment file"; then
     if vm_ssh "test -f /opt/ambrosia/${environment}.env"; then
@@ -244,10 +244,64 @@ CADDY_HTTPS_PORT=${https_port}
 ENV
     note "Wrote /opt/ambrosia/${environment}.env"
     mark_done "env:${VM_HOST}:${environment}"
+    # A rewritten production file has lost the Grafana Cloud keys, so step 7
+    # must run again rather than report itself done.
+    if [[ "$environment" == "production" ]]; then
+      sed -i "/^grafana:${VM_HOST}\$/d" "$STATE_FILE"
+    fi
   fi
 done
 
-step "7. Set the GitHub Actions secrets"
+step "7. Send telemetry to Grafana Cloud"
+note "Production's Collector exports traces, metrics and logs for both"
+note "environments to Grafana Cloud (ADR-0016). Its credentials live only in"
+note "/opt/ambrosia/production.env on the VM: CI never writes or sees them, and"
+note "the production deploy refuses to run without them."
+note ""
+note "In Grafana Cloud: your stack, Connections, OpenTelemetry (OTLP). Copy the"
+note "OTLP endpoint and the instance ID, and generate a token there (an access"
+note "policy token with metrics, logs and traces write)."
+grafana_step="grafana:${VM_HOST}"
+if done_already "$grafana_step"; then
+  note "Already done. Re-run it to rotate the token."
+  confirm "Replace the Grafana Cloud credentials now?" && run_grafana_step=1 || run_grafana_step=0
+else
+  run_grafana_step=1
+fi
+if [[ "$run_grafana_step" == 1 ]]; then
+  if ! vm_ssh "test -f /opt/ambrosia/production.env"; then
+    note "/opt/ambrosia/production.env does not exist yet; step 6 writes it."
+    exit 1
+  fi
+  otlp_endpoint="$(ask 'OTLP endpoint (e.g. https://otlp-gateway-prod-eu-west-2.grafana.net/otlp)')"
+  instance_id="$(ask 'Instance ID (numeric)')"
+  read -rsp "   Access policy token: " grafana_token; echo
+  # Grafana Cloud's OTLP gateway takes HTTP basic auth: instance id as the user,
+  # token as the password. Combined here so the Collector config only carries a
+  # header, which is empty for the local otel-lgtm.
+  authorization="Basic $(printf '%s:%s' "$instance_id" "$grafana_token" | base64 | tr -d '\n')"
+  unset grafana_token
+  # Only these two keys change: the rest of the file, the Postgres password
+  # among it, is kept. The values go over stdin, never onto a command line.
+  vm_ssh 'set -euo pipefail
+f=/opt/ambrosia/production.env
+tmp="$(mktemp)"
+grep -v "^COLLECTOR_EXPORT_" "$f" > "$tmp" || true
+cat >> "$tmp"
+install -m 600 "$tmp" "$f"
+rm -f "$tmp"' <<ENV
+COLLECTOR_EXPORT_ENDPOINT=${otlp_endpoint}
+COLLECTOR_EXPORT_AUTHORIZATION=${authorization}
+ENV
+  unset authorization
+  note "Wrote the Grafana Cloud endpoint and auth header to /opt/ambrosia/production.env."
+  note "They apply on the next production deploy, which recreates the Collector."
+  note "To rotate: generate a new token, re-run this step, re-run the last"
+  note "production deploy, then delete the old token in Grafana Cloud."
+  mark_done "$grafana_step"
+fi
+
+step "8. Set the GitHub Actions secrets"
 note "CI holds what it needs to reach the VM and the registry, and the Clerk"
 note "values each environment signs in with. The database password is"
 note "deliberately not among them."
@@ -284,7 +338,7 @@ if checkpoint "secrets:${REPO}" "repository secrets"; then
   mark_done "secrets:${REPO}"
 fi
 
-step "8. Protect main"
+step "9. Protect main"
 if checkpoint "protection:${REPO}" "branch protection on main"; then
   # GitHub refuses this API on a private repository on the Free plan. That is a
   # billing decision, not a broken script, so it must not abort a wizard whose
