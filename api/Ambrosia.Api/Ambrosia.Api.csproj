@@ -24,6 +24,11 @@
     </PackageReference>
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.11" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageReference Include="Npgsql.OpenTelemetry" Version="10.0.3" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.1" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.20.1" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.20.1" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.20.1" />
   </ItemGroup>
 
 
@@ -32,10 +37,8 @@
     configuration below is placeholder: this run builds the pipeline, writes the
     file and exits, so nothing connects to a database.
   -->
-  <Target Name="WriteOpenApiDocument" AfterTargets="Build"
-          Condition=" '$(GenerateOpenApiDocumentOnBuild)' == 'true' ">
-    <Exec Command="dotnet &quot;$(TargetPath)&quot; --write-openapi &quot;$(MSBuildProjectDirectory)/openapi.json&quot;"
-          EnvironmentVariables="ConnectionStrings__Ambrosia=Host=openapi-document-generation;Ambrosia__Auth__Authority=https://openapi-document-generation.invalid" />
+  <Target Name="WriteOpenApiDocument" AfterTargets="Build" Condition=" '$(GenerateOpenApiDocumentOnBuild)' == 'true' ">
+    <Exec Command="dotnet &quot;$(TargetPath)&quot; --write-openapi &quot;$(MSBuildProjectDirectory)/openapi.json&quot;" EnvironmentVariables="ConnectionStrings__Ambrosia=Host=openapi-document-generation;Ambrosia__Auth__Authority=https://openapi-document-generation.invalid" />
   </Target>
 
 </Project>

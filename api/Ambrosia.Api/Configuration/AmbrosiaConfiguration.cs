@@ -64,6 +64,32 @@ public static class AmbrosiaConfiguration
         return options;
     }
 
+    /// <summary>
+    /// Both values are optional: an API with nowhere to send telemetry still
+    /// serves, and one that forgot its environment name labels itself local
+    /// rather than passing for production. A malformed endpoint is the one
+    /// failure, because it would otherwise lose every span without a word.
+    /// </summary>
+    public static TelemetryOptions ReadTelemetryOptions(IConfiguration configuration)
+    {
+        var environment = configuration[$"{TelemetryOptions.SectionName}:Environment"];
+        var rawEndpoint = configuration[TelemetryOptions.OtlpEndpointKey];
+
+        Uri? endpoint = null;
+        if (!string.IsNullOrWhiteSpace(rawEndpoint)
+            && !Uri.TryCreate(rawEndpoint, UriKind.Absolute, out endpoint))
+        {
+            throw new InvalidOperationException(
+                $"Configuration '{TelemetryOptions.OtlpEndpointKey}' must be an absolute URL; got '{rawEndpoint}'.");
+        }
+
+        return new TelemetryOptions
+        {
+            Environment = string.IsNullOrWhiteSpace(environment) ? "local" : environment,
+            OtlpEndpoint = endpoint,
+        };
+    }
+
     public static string ReadConnectionString(IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString(ConnectionStringName);

@@ -8,6 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using OpenTelemetry;
+using OpenTelemetry.Trace;
 
 namespace Ambrosia.Api.Tests.Harness;
 
@@ -24,15 +26,24 @@ namespace Ambrosia.Api.Tests.Harness;
 ///
 /// The two outbound services are always replaced, never merely defaulted: a run
 /// of this suite must not be able to contact MusicBrainz even by accident.
-/// ADR-0009.
+/// ADR-0009. The one exception is a test given a catalogue address, which keeps
+/// the real catalogue client and points it at a <see cref="LoopbackServer"/>.
+///
+/// Spans go to <see cref="Spans"/> in place of OTLP, so a test can assert on
+/// what would leave the process. ADR-0016.
 /// </summary>
 public sealed class AmbrosiaApiFactory(
     string? connectionString,
     IProjectCatalog? catalog = null,
     ICoverArtSource? coverArt = null,
     TimeProvider? time = null,
-    string? authority = TestTokens.Issuer) : WebApplicationFactory<Program>
+    string? authority = TestTokens.Issuer,
+    Uri? catalogueAddress = null,
+    IReadOnlyDictionary<string, string?>? settings = null) : WebApplicationFactory<Program>
 {
+    /// <summary>Every span the app exported, in place of OTLP.</summary>
+    public CapturedSpans Spans { get; } = new();
+
     /// <summary>Who <see cref="WebApplicationFactory{T}.CreateClient()"/> signs in as.</summary>
     public const string DefaultClerkUserId = "user_test_default";
 
@@ -73,13 +84,32 @@ public sealed class AmbrosiaApiFactory(
         builder.UseSetting("ConnectionStrings:Ambrosia", connectionString);
         builder.UseSetting("Ambrosia:Auth:Authority", authority);
         builder.UseEnvironment("Testing");
+        if (catalogueAddress is not null)
+        {
+            builder.UseSetting("Ambrosia:Catalog:MusicBrainzBaseAddress", catalogueAddress.ToString());
+        }
+
+        foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+        {
+            builder.UseSetting(key, value);
+        }
 
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<IProjectCatalog>();
+            // A catalogue address keeps the real catalogue client, pointed at a
+            // fake MusicBrainz on loopback, so an outbound call actually goes
+            // over a socket and is traced as one.
+            if (catalogueAddress is null)
+            {
+                services.RemoveAll<IProjectCatalog>();
+                services.AddSingleton<IProjectCatalog>(catalog ?? new FakeCatalog());
+            }
+
             services.RemoveAll<ICoverArtSource>();
-            services.AddSingleton<IProjectCatalog>(catalog ?? new FakeCatalog());
             services.AddSingleton<ICoverArtSource>(coverArt ?? new FakeCoverArtSource());
+
+            services.ConfigureOpenTelemetryTracerProvider(tracing =>
+                tracing.AddProcessor(new SimpleActivityExportProcessor(Spans)));
 
             // Runs after the app's own bearer setup, so it replaces the
             // metadata the app would fetch from the authority with a document
