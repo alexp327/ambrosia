@@ -219,6 +219,11 @@ services:
     volumes:
       - ./infra/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/ambrosia.yaml:ro
       - ./infra/grafana/dashboards:/otel-lgtm/grafana/conf/provisioning/dashboards/ambrosia:ro
+    # Silent by default. The stack test turns on its collector's and Loki's
+    # output, so a signal lost inside the image says why.
+    environment:
+      ENABLE_LOGS_OTELCOL: ${OTEL_LGTM_LOGS:-false}
+      ENABLE_LOGS_LOKI: ${OTEL_LGTM_LOGS:-false}
     # The image's own check, asked more often than its 30s default so
     # `--wait` does not idle.
     healthcheck:
