@@ -1,0 +1,136 @@
+# Production's alert rules (spec #161), in Grafana's alerting provisioning
+# format. Grafana Cloud can't load provisioning files, so
+# infra/grafana/apply-alerting.sh puts them in through the provisioning HTTP
+# API, filling in the stack's Prometheus datasource where `prometheus` (the
+# local otel-lgtm's) stands below. scripts/test-alerting.sh runs them against a
+# local Grafana first.
+#
+# Production only: every API rule names deployment_environment_name and the
+# probe rule names production's check, so staging never matches. Disk and
+# memory are the VM's, which both environments share.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: ambrosia-production
+    folder: Ambrosia
+    interval: 1m
+    rules:
+      # From outside the VM, so a dead box alerts too (ADR-0016). Every run in
+      # the last three minutes failed: one blip from the one probe location is
+      # not an outage.
+      - uid: production-health-probe
+        title: Production is down
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 180, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max_over_time(probe_success{job="ambrosia-production-health"}[3m])
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        for: 0s
+        # No results means Synthetic Monitoring stopped probing, and then
+        # nothing is watching whether production is up.
+        noDataState: Alerting
+        execErrState: Error
+        labels: { severity: page }
+        annotations:
+          summary: Production's /api/health has failed every Synthetic Monitoring probe for 3 minutes.
+
+      # Errors with no traffic at all are no data, not an outage: the probe
+      # rule covers that. Health checks are left out of both sides, as on the
+      # API overview's 5xx panel: compose, Caddy and the probe call them every
+      # few seconds, and a quiet hour of them would hide a broken endpoint.
+      - uid: api-5xx-ratio
+        title: Production API 5xx above 5%
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: >-
+                (sum(rate(http_server_request_duration_seconds_count{job="ambrosia-api",deployment_environment_name="production",http_route!~"/health|/api/health",http_response_status_code=~"5.."}[5m])) or vector(0))
+                / sum(rate(http_server_request_duration_seconds_count{job="ambrosia-api",deployment_environment_name="production",http_route!~"/health|/api/health"}[5m]))
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.05] }
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: page }
+        annotations:
+          summary: More than 5% of production API responses over the last 5 minutes were 5xx.
+
+      # The root filesystem holds Docker's volumes, and with them Postgres.
+      # Five minutes, so an image pull mid-deploy does not email.
+      - uid: vm-disk-full
+        title: VM disk above 85%
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(system_filesystem_utilization_ratio{mountpoint="/"})
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.85] }
+        for: 5m
+        # The Collector has stopped reporting the VM. Grafana emails that as
+        # its own "no data" alert.
+        noDataState: NoData
+        execErrState: Error
+        labels: { severity: page }
+        annotations:
+          summary: The VM's root filesystem is more than 85% full. Postgres fails on a full disk.
+
+      # "used" leaves out the page cache, which the kernel gives back.
+      - uid: vm-memory-high
+        title: VM memory above 90%
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(system_memory_utilization_ratio{state="used"})
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.9] }
+        for: 10m
+        noDataState: NoData
+        execErrState: Error
+        labels: { severity: page }
+        annotations:
+          summary: The VM has used more than 90% of its memory for 10 minutes. Resize it before the OOM killer picks a container.

@@ -13,10 +13,31 @@ x-api-environment: &api-environment
   # ADR-0002 measured MusicBrainz failing roughly one call in four, and a
   # browser journey that inherits that fails at random.
   Ambrosia__Catalog__Source: ${AMBROSIA_CATALOG_SOURCE:-musicbrainz}
+  # Where traces, logs and metrics go: the VM's Collector, by its edge alias.
+  # Empty by default, and empty means the API exports nothing. ADR-0016.
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  # How often metrics are sent, in milliseconds: the SDK's own minute unless a
+  # stack under test wants them sooner.
+  OTEL_METRIC_EXPORT_INTERVAL: ${OTEL_METRIC_EXPORT_INTERVAL:-60000}
+  # What all of it is labelled with, so staging never muddies production.
+  # Empty outside the VM, and the API then calls itself local.
+  Ambrosia__Telemetry__Environment: ${AMBROSIA_ENVIRONMENT:-}
+
+# The services the Collector tails from Docker's log files. json-file writes
+# the listed labels into every line, which is how a tailed line knows its
+# compose project and service; the API leaves them out, since its logs reach
+# Loki over OTLP. json-file never rotates on its own, hence the size cap.
+x-tailed-logging: &tailed-logging
+  driver: json-file
+  options:
+    labels: com.docker.compose.project,com.docker.compose.service
+    max-size: 10m
+    max-file: "3"
 
 services:
   db:
     image: postgres:18-alpine
+    logging: *tailed-logging
     environment:
       POSTGRES_DB: ambrosia
       POSTGRES_USER: ambrosia
@@ -35,6 +56,7 @@ services:
   # named failed container, instead of becoming an API that crash-loops.
   migrator:
     image: ${API_IMAGE:-ambrosia-api:dev}
+    logging: *tailed-logging
     build:
       context: ./api
     command: ["--migrate"]
@@ -67,6 +89,7 @@ services:
 
   web:
     image: ${WEB_IMAGE:-ambrosia-web:dev}
+    logging: *tailed-logging
     build:
       context: ./web
       args:
@@ -91,6 +114,7 @@ services:
   # is the API's, which refuses any request without a sign-in token.
   caddy:
     image: caddy:2-alpine
+    logging: *tailed-logging
     environment:
       AMBROSIA_SITE_ADDRESS: ${AMBROSIA_SITE_ADDRESS:-:80}
       # This site's own upstreams, by their edge alias. Not the bare service
@@ -119,6 +143,95 @@ services:
     networks:
       default:
       edge:
+        # What the Collector scrapes metrics from: the bare name answers on the
+        # shared edge network for every stack's Caddy.
+        aliases:
+          - ${EDGE_ALIAS_PREFIX:-local}-caddy
+    restart: unless-stopped
+
+  # The VM's one Collector (ADR-0016). Behind the observability profile locally
+  # and in CI; production starts it by name, like Caddy, and staging's API
+  # reaches it over the edge network.
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.164.0
+    profiles: [observability]
+    environment:
+      COLLECTOR_EXPORT_ENDPOINT: ${COLLECTOR_EXPORT_ENDPOINT:-http://otel-lgtm:4318}
+      COLLECTOR_EXPORT_AUTHORIZATION: ${COLLECTOR_EXPORT_AUTHORIZATION:-}
+      # Whose Caddy to scrape, by its edge alias.
+      EDGE_ALIAS_PREFIX: ${EDGE_ALIAS_PREFIX:-local}
+      # Which environment each of Caddy's series is: requests for the staging
+      # hostname are staging's, the rest are this Collector's own.
+      AMBROSIA_ENVIRONMENT: ${AMBROSIA_ENVIRONMENT:-}
+      AMBROSIA_STAGING_SITE_ADDRESS: ${AMBROSIA_STAGING_SITE_ADDRESS:-}
+    volumes:
+      - ./infra/collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
+      - collector-probe:/probe:ro
+      # Host CPU, memory, disk, filesystem and network, read-only.
+      - /:/hostfs:ro
+      # Per-container stats. The socket is effectively root on the host, a
+      # trade-off ADR-0016 accepts on a single-tenant box.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Every container's log files, read-only, for the file tailer.
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - collector-storage:/var/lib/otelcol/file_storage
+    # Root, because the socket's group id differs from host to host and
+    # Docker's log files are readable by root alone.
+    user: "0"
+    depends_on:
+      collector-probe:
+        condition: service_completed_successfully
+    # The image has no shell and no HTTP client, so the health check borrows a
+    # static busybox that collector-probe left in a volume.
+    healthcheck:
+      test: ["CMD", "/probe/busybox", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:13133/"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    # Capped so a telemetry spike cannot starve the app on a 2GB box; the
+    # Collector's memory_limiter keeps under it.
+    mem_limit: 200m
+    networks:
+      default:
+      edge:
+        aliases:
+          - ${EDGE_ALIAS_PREFIX:-local}-collector
+    restart: unless-stopped
+
+  # One-shot: copies a static busybox where the Collector's health check can
+  # run it. Leaves the Collector on its official image rather than a rebuild.
+  collector-probe:
+    image: busybox:1.37.0-musl
+    profiles: [observability]
+    command: ["cp", "/bin/busybox", "/probe/busybox"]
+    volumes:
+      - collector-probe:/probe
+    restart: "no"
+
+  # Grafana with Loki, Tempo and Prometheus in one throwaway container: the
+  # local stand-in for Grafana Cloud. Never runs on the VM.
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.38.1
+    profiles: [observability]
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    # The committed dashboards, loaded at startup so the repo is what you see.
+    volumes:
+      - ./infra/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/ambrosia.yaml:ro
+      - ./infra/grafana/dashboards:/otel-lgtm/grafana/conf/provisioning/dashboards/ambrosia:ro
+    # Silent by default. The stack test turns on its collector's and Loki's
+    # output, so a signal lost inside the image says why.
+    environment:
+      ENABLE_LOGS_OTELCOL: ${OTEL_LGTM_LOGS:-false}
+      ENABLE_LOGS_LOKI: ${OTEL_LGTM_LOGS:-false}
+    # The image's own check, asked more often than its 30s default so
+    # `--wait` does not idle.
+    healthcheck:
+      test: ["CMD", "/otel-lgtm/docker/healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
     restart: unless-stopped
 
 networks:
@@ -134,3 +247,5 @@ volumes:
   db-data:
   caddy-data:
   caddy-config:
+  collector-probe:
+  collector-storage:

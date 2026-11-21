@@ -1,0 +1,28 @@
+{
+  "job": "ambrosia-staging-health",
+  "target": "https://${STAGING_HOST}/api/health",
+  "enabled": true,
+  "frequency": 60000,
+  "timeout": 5000,
+  "probes": [],
+  "labels": [{ "name": "env", "value": "staging" }],
+  "basicMetricsOnly": true,
+  "alertSensitivity": "none",
+  "settings": {
+    "http": {
+      "method": "GET",
+      "ipVersion": "V4",
+      "noFollowRedirects": true,
+      "failIfSSL": false,
+      "failIfNotSSL": true,
+      "validStatusCodes": [200],
+      "validHTTPVersions": [],
+      "failIfBodyMatchesRegexp": [],
+      "failIfBodyNotMatchesRegexp": [],
+      "failIfHeaderMatchesRegexp": [],
+      "failIfHeaderNotMatchesRegexp": [],
+      "headers": [],
+      "tlsConfig": {}
+    }
+  }
+}

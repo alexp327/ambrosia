@@ -42,6 +42,11 @@ if (FixtureSeedEntrypoint.IsRequested(args))
 // run rather than made to reach a database that is not there.
 var writingOpenApi = OpenApiEntrypoint.IsRequested(args);
 
+// Traces, logs and metrics; exported only when an OTLP endpoint is configured.
+// The console logger stays either way.
+// ADR-0016.
+builder.Services.AddAmbrosiaTelemetry(AmbrosiaConfiguration.ReadTelemetryOptions(builder.Configuration));
+
 // Every endpoint but health needs a signed-in User, resolved per request from
 // the token. ADR-0014.
 builder.Services.AddAmbrosiaAuthentication(AmbrosiaConfiguration.ReadAuthOptions(builder.Configuration));
@@ -87,9 +92,9 @@ app.MapOpenApi();
 // TLS is terminated by Caddy, the only service with published ports; the API
 // only ever speaks plain HTTP on the compose network. Health is the one thing
 // answered without a token: compose and Caddy probe it, and neither signs in.
-app.MapHealthChecks("/health").AllowAnonymous();
+app.MapHealthChecks(HealthPaths.Direct).AllowAnonymous();
 // Also reachable through Caddy, which only proxies /api/* to this service.
-app.MapHealthChecks("/api/health").AllowAnonymous();
+app.MapHealthChecks(HealthPaths.ThroughCaddy).AllowAnonymous();
 
 // Explicit, one call per feature: the HTTP surface must be readable without
 // running the app. ADR-0006.

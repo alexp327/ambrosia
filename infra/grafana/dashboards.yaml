@@ -1,0 +1,14 @@
+# Where the local Grafana (otel-lgtm, observability profile) finds the
+# committed dashboards. Grafana Cloud has no file provisioning: there they are
+# imported by hand (README, "Dashboards"). ADR-0016.
+apiVersion: 1
+providers:
+  - name: Ambrosia
+    type: file
+    folder: Ambrosia
+    # The repo is the source of truth: change the JSON and restart Grafana, or
+    # edit in the UI, export and commit. UI saves are refused here.
+    allowUiUpdates: false
+    options:
+      path: /otel-lgtm/grafana/conf/provisioning/dashboards/ambrosia
+      foldersFromFilesStructure: false

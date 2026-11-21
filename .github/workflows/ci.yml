@@ -32,6 +32,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # First, because it takes a second: the committed dashboards must name
+      # datasources only by variable, or they won't import into Grafana Cloud.
+      - name: Dashboards are portable
+        run: ./scripts/check-dashboards.sh
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
@@ -78,6 +83,14 @@ jobs:
     name: Stack test
     runs-on: ubuntu-latest
     steps:
+      # The runner arrives close to full, and the stack's images take it past
+      # 90%, where otel-lgtm's Loki stops taking writes and the log checks fail.
+      # This job builds everything in Docker, so the runner's own toolchains go.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -91,7 +104,8 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
 
-      # Health, the token gate, isolation, persistence and a failing migration,
+      # Health, the token gate, isolation, persistence, a failing migration and
+      # a request's trace reaching Tempo through the real Collector,
       # plus the browser journeys through Caddy against the built frontend — one
       # script, so the compose stack is built and booted once. Publishing is
       # gated on this job, so a broken journey cannot reach production. The
@@ -113,6 +127,18 @@ jobs:
             web/playwright-report
             web/test-results
           retention-days: 7
+
+  # The committed alert rules, contact point and Synthetic Monitoring checks are
+  # applied to Grafana Cloud by hand, so this is the only place a broken one
+  # shows up before it is needed. Not a gate on the images: none of it ships
+  # with them. ADR-0016.
+  alerting:
+    name: Alerting rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rules apply, find production's series and fire
+        run: ./scripts/test-alerting.sh
 
   images:
     name: Build and publish images

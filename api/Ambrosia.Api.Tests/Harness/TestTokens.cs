@@ -24,14 +24,19 @@ public static class TestTokens
         string clerkUserId,
         DateTimeOffset? expires = null,
         SecurityKey? key = null,
-        string issuer = Issuer)
+        string issuer = Issuer,
+        string? email = null)
     {
         var expiry = expires ?? DateTimeOffset.UtcNow.AddMinutes(5);
 
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer,
-            Subject = new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, clerkUserId)]),
+            Subject = new ClaimsIdentity(
+            [
+                new Claim(JwtRegisteredClaimNames.Sub, clerkUserId),
+                .. email is null ? Array.Empty<Claim>() : [new Claim(JwtRegisteredClaimNames.Email, email)],
+            ]),
             // Backdated, so an already expired token still has a valid shape.
             IssuedAt = expiry.AddMinutes(-10).UtcDateTime,
             NotBefore = expiry.AddMinutes(-10).UtcDateTime,

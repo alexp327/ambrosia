@@ -220,7 +220,7 @@ scans and what tests select by.
 
 ## Testing
 
-The rules and their reasoning are in ADR-0004 (as amended) and ADR-0005. In
+The rules and their reasoning are in ADR-0004 (as amended), ADR-0005 and ADR-0017. In
 short, by seam:
 
 | Seam | What it covers |
@@ -231,6 +231,8 @@ short, by seam:
 | Vitest on pure modules | Frontend derivations only. |
 | Dispatcher with a test-only command, real Postgres | The command transaction only. ADR-0004. |
 | Stubbed `HttpMessageHandler` | Outbound behaviour only: retry, pacing, identification, caching, and which tags count as genres. ADR-0009. |
+| In-memory OTel exporters, via HTTP | What leaves the process in spans, logs and metrics. ADR-0017. |
+| Stubbed `HttpMessageHandler` under a real `SocketsHttpHandler` (`InMemoryWire`) | Telemetry tests only: the catalogue call traced inside a request. ADR-0017. |
 
 A good test asserts externally observable behaviour: a status code, a response
 body, what a reviewer sees. It does not assert that a handler was called, that

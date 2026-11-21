@@ -215,10 +215,23 @@ written once by `infra/wizard.sh` and never touched by CI: Postgres password and
 site addresses. Rotating a password requires no deploy. The Clerk values are
 not in them: each deploy passes its environment's.
 
+**Grafana Cloud token.** Telemetry from both environments goes through one
+Collector in the production project, to Grafana Cloud
+([ADR-0016](docs/adr/0016-telemetry-goes-through-one-collector-per-vm-to-grafana-cloud.md)).
+Its OTLP endpoint and auth header (`COLLECTOR_EXPORT_ENDPOINT`,
+`COLLECTOR_EXPORT_AUTHORIZATION`) live only in `/opt/ambrosia/production.env`,
+written by the wizard's Grafana Cloud step; CI never sees them, and the
+production deploy refuses to run without them. The deploy points both APIs at
+the Collector itself (`OTEL_EXPORTER_OTLP_ENDPOINT=http://prod-collector:4317`).
+To rotate: generate a new token on the stack's **OpenTelemetry (OTLP)**
+connection tile, re-run the wizard (it offers to replace the credentials), re-run
+the latest production deploy so the Collector is recreated with them, then
+delete the old token.
+
 ### Setting up the VM
 
 `infra/wizard.sh` walks through the parts only a human can do — domain, VM, DNS,
-firewall, environment files, repository secrets, branch protection — and is safe
+firewall, environment files, Grafana Cloud, repository secrets, branch protection — and is safe
 to re-run: it records what is already done and skips it.
 
 Do not skip the firewall step. Ports 22, 80 and 443 must be open to
@@ -259,6 +272,108 @@ docker exec -it ambrosia-staging-db-1 psql -U ambrosia -d ambrosia
 
 Production holds real data. Prefer a transaction you can roll back.
 
+### Dashboards
+
+Three dashboards live in `infra/grafana/dashboards/` as Grafana JSON: **API
+overview** (rate, 5xx and p50/p95 latency per route, catalogue calls, database,
+logs), **Host & containers**, and **Edge (Caddy)**. The repo is the source of
+truth. `make up-observability` loads them into the local Grafana's *Ambrosia*
+folder at startup; build or change one there, then commit the JSON.
+
+Every panel names its datasource through the `${prometheus}`, `${loki}` and
+`${tempo}` variables, never a fixed uid, so the same file works locally and in
+Grafana Cloud. Queries filter on `job` and `deployment_environment_name`, the
+labels both have (Cloud doesn't promote `service_name` on metrics). Each
+dashboard filters by environment. The one Caddy serves both hostnames, so the
+Collector gives each of its series the environment of the host it served (the
+staging hostname is staging, the rest production), and Edge filters by host too.
+`scripts/check-dashboards.sh` lints all of this, and CI runs it.
+
+To change one: edit it in the local Grafana (saves are refused, since it is
+provisioned), then **Share → Export → Save to file** with *Export for sharing
+externally* **off**, delete the top-level `id`, keep the `uid`, and replace the
+file. Run `scripts/check-dashboards.sh`.
+
+To import or update them in Grafana Cloud, by hand (there is no sync):
+
+1. **Dashboards → New → Import**, upload the file, and pick the *Ambrosia*
+   folder. The stable `uid` means a re-import offers to overwrite the existing
+   one: accept it.
+2. On the dashboard, set the *Metrics*, *Logs* and *Traces* variables to the
+   stack's `grafanacloud-…-prom`, `-logs` and `-traces` datasources, then
+   **Save dashboard** so the choice sticks.
+3. For trace → logs, the stack's Tempo datasource needs **Trace to logs**
+   pointed at its Loki datasource, with tag `service.name` mapped to
+   `service_name` and *Filter by trace ID* on. Locally that is preconfigured.
+   Logs → trace needs Loki's derived field `trace_id` → Tempo.
+
+Or with a service-account token (Editor):
+
+```sh
+jq '{dashboard: ., overwrite: true, folderUid: "<folder uid>"}' infra/grafana/dashboards/api-overview.json \
+  | curl -fsS -X POST -H "Authorization: Bearer $GRAFANA_TOKEN" -H 'Content-Type: application/json' \
+      --data @- https://<stack>.grafana.net/api/dashboards/db
+```
+
+Then set the datasource variables as in step 2.
+
+### Alerts
+
+Production emails the owner when it is down, when more than 5% of API
+responses over 5 minutes are 5xx, when the VM's disk is over 85% full, or when
+its memory is over 90% for 10 minutes. "Down" is a Grafana Cloud Synthetic
+Monitoring check of `https://<domain>/api/health` from outside the VM, so a dead
+box alerts too. Staging has the same check, shown on dashboards, and no alert:
+every rule names production.
+
+All of it is committed under `infra/grafana/` and applied to Grafana Cloud by
+hand; nothing syncs it. `make test-alerting` (and CI) applies the rules to a
+throwaway local Grafana and checks they find production's series, ignore
+staging's and fire. Grafana Cloud can't load provisioning files, so the scripts
+send the committed YAML and JSON through Grafana's HTTP APIs.
+
+- `alerting/rules.yaml`, `contact-points.yaml`, `policies.yaml` — Grafana
+  alerting provisioning YAML. `apply-alerting.sh` sends them through the
+  alerting provisioning API. Applying the policy replaces the stack's whole
+  notification policy tree.
+- `synthetic-monitoring/*.json` — the two checks, as the Synthetic Monitoring
+  API takes them: every minute, from one probe location each, about 86k runs a
+  month against the free tier's 100k. A second location would go over.
+  `apply-synthetic-checks.sh` creates or updates them.
+
+To apply, or re-apply after an edit (both scripts are safe to re-run):
+
+1. **Checks first**, or the probe rule fires on no data. In Grafana Cloud:
+   Testing & synthetics → Synthetics → Config. Note the API URL and create an
+   access token. Then:
+   ```sh
+   SM_API_URL=https://synthetic-monitoring-api-<region>.grafana.net SM_TOKEN=... \
+     SM_PROBE=London PRODUCTION_HOST=<domain> STAGING_HOST=dev.<domain> \
+     infra/grafana/apply-synthetic-checks.sh
+   ```
+   A wrong probe name lists the valid ones.
+2. **Rules, contact point, policy.** Administration → Users and access →
+   Service accounts: create one with the Admin role and a token. Connections →
+   Data sources → the stack's Prometheus (`grafanacloud-<stack>-prom`): its uid
+   is the last part of the page's URL. Then:
+   ```sh
+   GRAFANA_URL=https://<stack>.grafana.net GRAFANA_TOKEN=glsa_... \
+     PROMETHEUS_DATASOURCE_UID=<uid> ALERT_EMAIL=<you@example.com> \
+     infra/grafana/apply-alerting.sh
+   ```
+   Delete the service account afterwards if you like; it is needed only to apply.
+3. **Fire each rule once.** The rules are applied editable, so in Alerting →
+   Alert rules → Ambrosia, edit one rule at a time: lower its threshold under
+   the current value (e.g. memory `0.9` to `0.1`, `for` to `0s`), save, wait
+   for the email, then re-run `apply-alerting.sh` to put the committed rule
+   back. For the probe, point the production check's target at a path that
+   404s, or pause the check (its no data alerts too), and re-run
+   `apply-synthetic-checks.sh` after. Stop staging's API for a few minutes and
+   confirm no email arrives.
+
+The contact point emails whatever `ALERT_EMAIL` was when it was last applied;
+`contact-points.yaml` holds only the placeholder, so no address is committed.
+
 ## Running it locally
 
 Docker is the only prerequisite for the stack; `dotnet` and `node` are needed
@@ -267,12 +382,23 @@ only to work on the code directly.
 ```
 make up          # generates local credentials if absent, then compose up
                  # http://localhost:8080, sign in with a development-instance User
+make up-observability  # the same, plus the Collector and a local Grafana with
+                 # Loki, Tempo and Prometheus at http://localhost:3000 (ADR-0016)
 make seed        # fixture reviews into the e2e test User, once, with the stack up
                  # (`make seed CLERK_USER_ID=user_...` for someone else)
 make test        # API integration tests, then the full stack test
 make test-api    # the app in-process against a throwaway Postgres, over HTTP
-make test-stack  # health, the token gate, isolation, persistence, migration failure
+make test-stack  # health, the token gate, isolation, persistence, migration failure,
+                 # a request's trace reaching Tempo through the Collector,
+                 # container logs reaching Loki through its file tailer, and
+                 # the local Grafana loading the committed dashboards
+make check-dashboards  # the dashboards name datasources only by variable
+make test-alerting  # the committed alert rules, applied to a throwaway Grafana
 ```
+
+On Docker Desktop the Collector can't see Docker's log files (the bind mount of
+`/var/lib/docker/containers` is empty there), so container logs reach the local
+Loki only on native Docker, as in CI and on the VM.
 
 `.env` is generated, gitignored, and holds the only credentials on the machine.
 Local stacks sign in against Clerk's development instance: `make up` asks for

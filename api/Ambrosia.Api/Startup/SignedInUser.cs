@@ -46,7 +46,9 @@ public sealed class SignedInUserResolution(RequestDelegate next)
             return;
         }
 
-        user.Resolve(await UserProvisioning.FindOrCreateAsync(db, clerkUserId, time, context.RequestAborted));
+        var userId = await UserProvisioning.FindOrCreateAsync(db, clerkUserId, time, context.RequestAborted);
+        user.Resolve(userId);
+        Telemetry.TagUser(context, userId);
         await next(context);
     }
 }
