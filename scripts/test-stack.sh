@@ -264,8 +264,9 @@ if [[ -z "$found" ]]; then
   compose exec -T otel-lgtm sh -c 'curl -fsS localhost:8888/metrics; curl -fsS localhost:3100/metrics' 2>/dev/null \
     | grep -E '^otelcol_(receiver_(accepted|refused)|exporter_(sent|send_failed))_log_records|^otelcol_exporter_queue_size.*logs|^loki_discarded_(samples|bytes)_total' >&2 || true
   echo "otel-lgtm's warnings and errors, first ones first:" >&2
-  compose logs --no-log-prefix otel-lgtm 2>/dev/null | grep -iE 'level=(warn|error)|\t(warn|error)\t|shutting|stopping|signal|read.?only' \
-    | grep -v 'err="Ingester is shutting down"' | head -40 | cut -c1-600 >&2 || true
+  compose logs --no-log-prefix otel-lgtm 2>/dev/null \
+    | grep -iE 'level=(warn|error)|\t(warn|error)\t|shutting|stopping|signal|read.?only|disk usage' 2>/dev/null \
+    | grep -vE 'err="Ingester is shutting down"|Exporting failed. Will retry' 2>/dev/null | head -40 | cut -c1-600 >&2 || true
   echo "Loki service_name values:" >&2
   compose exec -T otel-lgtm curl -fsS "http://localhost:3100/loki/api/v1/label/service_name/values" >&2 || true
   echo >&2

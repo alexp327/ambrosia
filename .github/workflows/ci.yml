@@ -83,6 +83,14 @@ jobs:
     name: Stack test
     runs-on: ubuntu-latest
     steps:
+      # The runner arrives close to full, and the stack's images take it past
+      # 90%, where otel-lgtm's Loki stops taking writes and the log checks fail.
+      # This job builds everything in Docker, so the runner's own toolchains go.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
