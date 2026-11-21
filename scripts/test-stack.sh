@@ -253,7 +253,17 @@ for _ in $(seq 1 60); do
   fi
   sleep 2
 done
-[[ -n "$found" ]] || fail "the API's logs never reached Loki"
+if [[ -z "$found" ]]; then
+  # Says which hop lost them: the Collector's own counters show whether the
+  # API's records arrived and left, and Loki's labels show what did land.
+  echo "Collector log-record counters:" >&2
+  compose exec -T collector /probe/busybox wget -qO- http://localhost:8888/metrics 2>/dev/null \
+    | grep -E '^otelcol_(receiver_(accepted|refused)|exporter_(sent|send_failed)|processor_[a-z_]*refused)_log_records' >&2 || true
+  echo "Loki service_name values:" >&2
+  compose exec -T otel-lgtm curl -fsS "http://localhost:3100/loki/api/v1/label/service_name/values" >&2 || true
+  echo >&2
+  fail "the API's logs never reached Loki"
+fi
 pass "API logs found in Loki"
 
 echo "==> Host and per-container metrics reach Prometheus through the Collector"
