@@ -8,8 +8,10 @@ import {
   defaultSort,
   pageSize,
   readView,
+  reviewMonths,
   rowDetail,
   sortBy,
+  tileDetail,
   writeView,
   type Chip,
   type ListView,
@@ -448,7 +450,7 @@ describe("rowDetail", () => {
     );
   });
 
-  it("adds nothing for a type the row's badge shows, and says when there is none", () => {
+  it("adds nothing for a type the row already shows, and says when there is none", () => {
     const typed = { ...review, project: { type: "Mixtape" } } as Review;
     expect(rowDetail(typed, { key: "type", descending: false })).toBeUndefined();
     expect(rowDetail({ ...typed, project: { type: null } } as Review, { key: "type", descending: true })).toBe(
@@ -482,6 +484,52 @@ describe("rowDetail", () => {
     expect(rowDetail(dated("1994-09"), byRelease)).toBe("Sep 1994");
     expect(rowDetail(dated("1994"), byRelease)).toBeUndefined();
     expect(rowDetail(dated(null), byRelease)).toBe("No release date");
+  });
+});
+
+describe("tileDetail", () => {
+  const review = {
+    dateReviewed: "2026-01-03",
+    project: { type: "Mixtape", firstReleaseDate: "2013" },
+  } as Review;
+
+  it("shows what a row does when sorting by something neither shows", () => {
+    expect(tileDetail(review, defaultSort)).toBe("Sat · 3 Jan 2026");
+    expect(tileDetail(review, { key: "rating", descending: true })).toBeUndefined();
+  });
+
+  it("shows the type and year when sorting by them, which only a row already shows", () => {
+    expect(tileDetail(review, { key: "type", descending: false })).toBe("Mixtape");
+    expect(tileDetail(review, { key: "released", descending: true })).toBe("2013");
+  });
+
+  it("says so when there is no type or release date", () => {
+    const bare = { ...review, project: { type: null, firstReleaseDate: null } } as Review;
+    expect(tileDetail(bare, { key: "type", descending: false })).toBe("No type");
+    expect(tileDetail(bare, { key: "released", descending: true })).toBe("No release date");
+  });
+});
+
+describe("reviewMonths", () => {
+  const on = (dateReviewed: string) => ({ dateReviewed }) as Review;
+
+  it("groups neighbours reviewed in the same month, in the order given", () => {
+    const [a, b, c] = [on("2026-12-20"), on("2026-12-01"), on("2026-11-30")];
+    expect(reviewMonths([a, b, c])).toEqual([
+      { month: "December 2026", reviews: [a, b] },
+      { month: "November 2026", reviews: [c] },
+    ]);
+  });
+
+  it("tells the same month of two years apart", () => {
+    expect(reviewMonths([on("2026-01-05"), on("2025-01-05")]).map(({ month }) => month)).toEqual([
+      "January 2026",
+      "January 2025",
+    ]);
+  });
+
+  it("has no groups for no Reviews", () => {
+    expect(reviewMonths([])).toEqual([]);
   });
 });
 

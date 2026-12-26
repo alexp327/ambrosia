@@ -1,8 +1,8 @@
 import type { Review } from "../../lib/api";
-import { linerNoteDate } from "../../lib/date";
+import { longDate, monthAndYear } from "../../lib/date";
 import * as list from "../../listing/view";
 import { none } from "../../listing/view";
-import { releaseDate } from "./format";
+import { releaseDate, releaseYear } from "./format";
 
 /**
  * The Reviews list's vocabulary: every field its chips filter on and every key
@@ -60,7 +60,7 @@ export const reviewList: list.Vocabulary<SortKey, Review> = {
       label: "Date reviewed",
       descending: "Newest first",
       ascending: "Oldest first",
-      detail: (review) => linerNoteDate(review.dateReviewed),
+      detail: (review) => longDate(review.dateReviewed),
     },
     { key: "rating", label: "Rating", descending: "Highest first", ascending: "Lowest first" },
     { key: "artist", label: "Artist", descending: "Z to A", ascending: "A to Z", startsAscending: true },
@@ -79,7 +79,7 @@ export const reviewList: list.Vocabulary<SortKey, Review> = {
       ascending: "Oldest first",
       // The row never shows it otherwise, so the order would be unreadable.
       detail: ({ dateRecommended }) =>
-        dateRecommended === null ? "No date recommended" : linerNoteDate(dateRecommended),
+        dateRecommended === null ? "No date recommended" : longDate(dateRecommended),
     },
     {
       key: "type",
@@ -87,7 +87,7 @@ export const reviewList: list.Vocabulary<SortKey, Review> = {
       descending: "Z to A",
       ascending: "A to Z",
       startsAscending: true,
-      // The type's badge is on the row already; only its absence needs saying.
+      // The type is on the row already; only its absence needs saying.
       detail: (review) => (review.project.type === null ? "No type" : undefined),
     },
     { key: "title", label: "Title", descending: "Z to A", ascending: "A to Z", startsAscending: true },
@@ -100,7 +100,7 @@ export const reviewList: list.Vocabulary<SortKey, Review> = {
       detail: (review) =>
         review.project.firstReleaseDate === null ? "No release date" : releaseDate(review.project.firstReleaseDate),
     },
-    // Every row marks both with an icon already.
+    // Every row marks both already.
     { key: "ownedPhysically", label: "Owned physically", descending: "Yes first", ascending: "No first" },
     { key: "inBacklog", label: "In Backlog", descending: "Yes first", ascending: "No first" },
   ],
@@ -126,3 +126,30 @@ export const chipLabel = (chip: Chip) => list.chipLabel(reviewList, chip);
 export const sortBy = (key: SortKey) => list.sortBy(reviewList, key);
 
 export const rowDetail = (review: Review, sort: Sort) => list.rowDetail(reviewList, review, sort);
+
+/**
+ * What a cover shows for the sort, beyond its title, artist and rating. The
+ * same as a row, and also the type or year when sorted by one, which a row
+ * always shows and a cover has no room to.
+ */
+export function tileDetail(review: Review, sort: Sort): string | undefined {
+  const { type, firstReleaseDate } = review.project;
+  const shown = { type, released: releaseYear(firstReleaseDate) };
+  const onRow = sort.key === "type" || sort.key === "released" ? shown[sort.key] : null;
+  return rowDetail(review, sort) ?? onRow ?? undefined;
+}
+
+/**
+ * The Reviews in runs of the month they were reviewed in, for a list sorted by
+ * it. The order is the list's own; nothing is moved to join a run.
+ */
+export function reviewMonths(reviews: readonly Review[]): { month: string; reviews: Review[] }[] {
+  const months: { month: string; reviews: Review[] }[] = [];
+  for (const review of reviews) {
+    const month = monthAndYear(review.dateReviewed);
+    const last = months.at(-1);
+    if (last?.month === month) last.reviews.push(review);
+    else months.push({ month, reviews: [review] });
+  }
+  return months;
+}

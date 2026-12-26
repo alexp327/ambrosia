@@ -1,11 +1,10 @@
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { carriedFromBacklog } from "../backlog/backlog";
-import { candidateFacts, pickedCandidate, type Reviewable } from "../projects/candidate";
-import { CoverArt } from "../projects/CoverArt";
+import { pickedCandidate, type Reviewable } from "../projects/candidate";
 import type { CandidateBacklogEntry } from "../../lib/api";
 import { AlreadyReviewedError } from "../../lib/problem";
+import { FormHeading } from "./FormHeading";
 import { useCreateReview } from "./queries";
 import { ReviewForm } from "./ReviewForm";
 import { emptyReview } from "./values";
@@ -26,38 +25,26 @@ import { emptyReview } from "./values";
 export function WriteReview({
   candidate,
   backlogEntry,
-  onBack,
+  onCancel,
 }: {
   candidate: Reviewable;
   /** The Project's Backlog Entry, or null when it isn't in the Backlog. */
   backlogEntry: CandidateBacklogEntry | null;
-  onBack: () => void;
+  onCancel: () => void;
 }) {
   const navigate = useNavigate();
   const create = useCreateReview();
 
   return (
     <article>
-      <Button type="button" variant="link" className="h-auto px-0 text-base" onClick={onBack}>
-        ← Pick something else
-      </Button>
-      {/* Art beside the heading rather than above it, so the form still
-          starts near the top of a phone screen. */}
-      <header className="my-3 flex items-center gap-3">
-        <CoverArt url={candidate.coverArtUrl} title={candidate.title} large />
-        <div className="min-w-0">
-          <h1 className="m-0 font-display text-4xl font-normal leading-tight tracking-wide">
-            {candidate.title}
-          </h1>
-          <p className="m-0 text-muted-foreground">{candidateFacts(candidate)}</p>
-        </div>
-      </header>
+      <FormHeading title="New review" project={candidate} />
       <ReviewForm
         initial={{
           ...emptyReview(),
           ...carriedFromBacklog(backlogEntry),
         }}
         submitLabel="Save review"
+        onCancel={onCancel}
         inBacklog={backlogEntry !== null}
         onSubmit={async (values, removeFromBacklog) => {
           try {

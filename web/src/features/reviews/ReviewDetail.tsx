@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CheckIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -13,17 +14,17 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { PageTitle } from "../../chrome/PageTitle";
 import type { Review } from "../../lib/api";
 import { AddToBacklog } from "../backlog/AddToBacklog";
 import { useTakeOffBacklog } from "../backlog/useTakeOffBacklog";
-import { RecordInSleeve } from "../projects/RecordInSleeve";
-import { linerNoteDate } from "../../lib/date";
-import { releaseYear } from "./format";
+import { ProjectHero, ProjectHeroSkeleton } from "../projects/ProjectHero";
+import { longDate } from "../../lib/date";
+import { FormHeading } from "./FormHeading";
 import { useDeleteReview, useReview, useUpdateReview } from "./queries";
 import { ReviewForm } from "./ReviewForm";
 import { valuesOf } from "./values";
-import { LevelBar, LevelWell } from "./LevelBar";
-import { RatingNumeral } from "./RatingNumeral";
+import { Rating } from "./RatingNumeral";
 
 /**
  * Everything the reviewer recorded about one Project, so they can re-read it.
@@ -40,36 +41,23 @@ export function ReviewDetail() {
 
   if (error !== null) {
     return (
-      <Alert variant="destructive">
-        <AlertTitle>Could not load this review</AlertTitle>
-        <AlertDescription>{error.message}</AlertDescription>
-      </Alert>
+      <>
+        <PageTitle>Review</PageTitle>
+        <Alert variant="destructive">
+          <AlertTitle>Could not load this review</AlertTitle>
+          <AlertDescription>{error.message}</AlertDescription>
+        </Alert>
+      </>
     );
   }
-  if (review === undefined) return <p className="m-0">Loading…</p>;
+  if (review === undefined) return <ProjectHeroSkeleton />;
 
   const { project } = review;
 
-  return (
-    <article>
-      {/* Art beside the heading rather than above it, so the form still
-          starts near the top of a phone screen. */}
-      <header className="mb-3 flex items-center gap-3">
-        <RecordInSleeve url={project.coverArtUrl} title={project.title} />
-        <div className="min-w-0">
-          <h1 className="m-0 font-display text-4xl font-normal leading-tight tracking-wide">
-            {project.title}
-          </h1>
-          <p className="m-0 text-lg">{project.artist}</p>
-          <p className="m-0 text-sm text-muted-foreground">
-            {[project.type, releaseYear(project.firstReleaseDate), ...project.genres]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
-      </header>
-
-      {editing ? (
+  if (editing) {
+    return (
+      <article>
+        <FormHeading title="Edit review" project={project} />
         <ReviewForm
           initial={valuesOf(review)}
           submitLabel="Save"
@@ -83,46 +71,47 @@ export function ReviewDetail() {
             );
           }}
         />
-      ) : (
-        <>
-          {/* The rating is the centrepiece: the level bar lit up to it, and
-              the numeral beside it saying the same in words a reader can find. */}
-          <div className="my-4 flex items-center gap-4">
-            <LevelWell className="max-w-sm flex-1">
-              <div className="h-10">
-                <LevelBar level={review.rating} />
-              </div>
-            </LevelWell>
-            <RatingNumeral rating={review.rating} />
-          </div>
+      </article>
+    );
+  }
 
-          <dl className="m-0 flex flex-col gap-3">
-            <Field label="Notes" value={review.notes} />
-            <Field label="Highlights" value={review.highlights} />
-            <Field label="Recommended by" value={review.recommender} />
-            <Field
-              label="Date recommended"
-              value={review.dateRecommended === null ? "" : linerNoteDate(review.dateRecommended)}
-            />
-            <Field label="Reviewed on" value={review.dateReviewed} />
-            <Field label="Owned physically" value={review.ownedPhysically ? "Yes" : "No"} />
-          </dl>
-
+  return (
+    <article>
+      <ProjectHero project={project} home="/">
+        <div className="mt-4.5 flex flex-wrap gap-2.5">
+          <Button type="button" onClick={() => setEditing(true)}>
+            Edit
+          </Button>
           <BacklogControl review={review} />
-          <div className="my-4 flex gap-3">
-            <Button type="button" onClick={() => setEditing(true)}>
-              Edit
-            </Button>
-            <ConfirmDelete
-              review={review}
-              onDeleted={async () => {
-                await navigate("/");
-                toast.success("Review deleted");
-              }}
-            />
-          </div>
-        </>
+          <ConfirmDelete
+            review={review}
+            onDeleted={async () => {
+              await navigate("/");
+              toast.success("Review deleted");
+            }}
+          />
+        </div>
+      </ProjectHero>
+
+      <Rating rating={review.rating} />
+
+      {review.notes !== "" && (
+        // Prose, and can be long: wrapped as it was written, never truncated.
+        <section aria-label="Notes" className="max-w-[62ch] text-lg leading-[1.6] wrap-anywhere whitespace-pre-wrap">
+          {review.notes}
+        </section>
       )}
+
+      <dl className="mt-7 grid grid-cols-2 gap-x-4 gap-y-5 border-t pt-6 md:flex md:flex-wrap md:gap-x-14">
+        <Field label="Highlights" value={review.highlights} wide />
+        <Field label="Recommended by" value={review.recommender} />
+        <Field
+          label="Date recommended"
+          value={review.dateRecommended === null ? "" : longDate(review.dateRecommended)}
+        />
+        <Field label="Reviewed on" value={longDate(review.dateReviewed)} />
+        <Field label="Owned physically" value={review.ownedPhysically ? "Yes" : "No"} />
+      </dl>
     </article>
   );
 }
@@ -138,31 +127,30 @@ function BacklogControl({ review }: { review: Review }) {
   const { takeOff, isPending } = useTakeOffBacklog();
 
   return (
-    <div className="my-4 flex min-h-11 items-center gap-2">
+    <>
       {review.inBacklog ? (
-        <>
-          <span>In Backlog</span>
-          <span aria-hidden="true" className="text-muted-foreground">
-            ·
-          </span>
+        <div className="flex h-11.5 items-center rounded-xl bg-secondary pl-4 text-[0.9375rem] font-semibold">
+          <CheckIcon aria-hidden="true" className="mr-2 size-4.5 text-primary" />
+          In Backlog
           <Button
             type="button"
-            variant="link"
-            className="px-0"
+            variant="ghost"
+            className="ml-1 px-3"
             aria-label="Remove from Backlog"
             disabled={isPending}
             onClick={() => void takeOff(review.project.id)}
           >
             {isPending ? "Removing…" : "Remove"}
           </Button>
-        </>
+        </div>
       ) : (
-        <Button type="button" variant="outline" onClick={() => setAdding(true)}>
-          Add to Backlog
+        <Button type="button" variant="secondary" aria-label="Add to Backlog" onClick={() => setAdding(true)}>
+          <PlusIcon aria-hidden="true" />
+          Backlog
         </Button>
       )}
       <AddToBacklog candidate={adding ? review.project : null} onClose={() => setAdding(false)} />
-    </div>
+    </>
   );
 }
 
@@ -184,8 +172,8 @@ function ConfirmDelete({
   return (
     <AlertDialog onOpenChange={() => setError(null)}>
       <AlertDialogTrigger asChild>
-        <Button type="button" variant="outline">
-          Delete
+        <Button type="button" variant="chip" size="icon" className="rounded-xl" aria-label="Delete">
+          <Trash2Icon aria-hidden="true" />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -232,14 +220,14 @@ function opensForEditing(state: unknown): boolean {
   return typeof state === "object" && state !== null && "edit" in state && state.edit === true;
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+/** A field the reviewer left empty isn't shown: nothing recorded is nothing to say. */
+function Field({ label, value, wide = false }: { label: string; value: string; wide?: boolean }) {
+  if (value === "") return null;
+
   return (
-    <div>
-      <dt className="text-xs tracking-wider text-muted-foreground uppercase">{label}</dt>
-      {/* Notes are prose and can be long: wrap them rather than truncating. */}
-      <dd className="m-0 mt-0.5 whitespace-pre-wrap">
-        {value === "" ? <span className="text-muted-foreground">Nothing recorded</span> : value}
-      </dd>
+    <div className={wide ? "col-span-2 md:w-full" : undefined}>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="font-medium wrap-anywhere whitespace-pre-wrap">{value}</dd>
     </div>
   );
 }

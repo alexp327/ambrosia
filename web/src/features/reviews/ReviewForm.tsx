@@ -12,10 +12,11 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Slider } from "@/components/ui/slider";
+import { SaveBar } from "../../chrome/SaveBar";
 import { DatePicker } from "../../components/DatePicker";
 import { RecommendationInputs } from "../../components/RecommendationInputs";
 import { Toggle } from "../../components/Toggle";
-import { LevelBar, LevelWell } from "./LevelBar";
+import { RatingBar } from "./RatingBar";
 import { RatingNumeral } from "./RatingNumeral";
 import type { ReviewValues } from "./values";
 
@@ -40,7 +41,7 @@ export function ReviewForm({
   /** Whether saving asks to take the Project out of the Backlog. */
   inBacklog: boolean;
   onSubmit: (values: ReviewValues, removeFromBacklog: boolean) => Promise<void>;
-  onCancel?: () => void;
+  onCancel: () => void;
 }) {
   const [values, setValues] = useState(initial);
   const [saving, setSaving] = useState(false);
@@ -70,25 +71,14 @@ export function ReviewForm({
   }
 
   return (
-    <form className="mt-3 flex flex-col gap-4" onSubmit={submit}>
-      <RatingFader rating={values.rating} onRatingChange={(rating) => set("rating", rating)} />
-
-      <Field label="Reviewed on">
-        {(id) => (
-          <DatePicker
-            id={id}
-            label="Reviewed on"
-            value={values.dateReviewed}
-            onChange={(date) => set("dateReviewed", date)}
-          />
-        )}
-      </Field>
+    <form className="flex max-w-160 flex-col gap-5" onSubmit={submit}>
+      <RatingSlider rating={values.rating} onRatingChange={(rating) => set("rating", rating)} />
 
       <Field label="Notes">
         {(id) => (
           <Textarea
             id={id}
-            rows={6}
+            className="min-h-36"
             value={values.notes}
             onChange={(event) => set("notes", event.target.value)}
           />
@@ -99,7 +89,7 @@ export function ReviewForm({
         {(id) => (
           <Textarea
             id={id}
-            rows={2}
+            rows={1}
             value={values.highlights}
             onChange={(event) => set("highlights", event.target.value)}
           />
@@ -113,6 +103,17 @@ export function ReviewForm({
         onDateRecommendedChange={(dateRecommended) => set("dateRecommended", dateRecommended)}
       />
 
+      <Field label="Reviewed on">
+        {(id) => (
+          <DatePicker
+            id={id}
+            label="Reviewed on"
+            value={values.dateReviewed}
+            onChange={(date) => set("dateReviewed", date)}
+          />
+        )}
+      </Field>
+
       <Toggle
         label="I own a physical copy"
         checked={values.ownedPhysically}
@@ -120,22 +121,20 @@ export function ReviewForm({
       />
 
       {error !== null && (
-        <Alert variant="destructive">
+        <Alert ref={reveal} variant="destructive">
           <AlertTitle>Not saved</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
-      <div className="flex gap-3">
-        <Button type="submit" disabled={saving}>
+      <SaveBar>
+        <Button type="button" variant="secondary" onClick={onCancel} disabled={saving}>
+          Cancel
+        </Button>
+        <Button type="submit" className="flex-1 md:min-w-40 md:flex-none" disabled={saving}>
           {saving ? "Saving…" : submitLabel}
         </Button>
-        {onCancel !== undefined && (
-          <Button type="button" variant="ghost" onClick={onCancel} disabled={saving}>
-            Cancel
-          </Button>
-        )}
-      </div>
+      </SaveBar>
 
       {/* Cancelling saves nothing and leaves the form as it was, as Escape or
           a tap outside does: a plain dialog rather than an alert dialog, which
@@ -160,7 +159,7 @@ export function ReviewForm({
               </Button>
             </DialogClose>
             <DialogClose asChild>
-              <Button type="button" variant="outline" onClick={() => void save(false)}>
+              <Button type="button" variant="secondary" onClick={() => void save(false)}>
                 Keep &amp; save
               </Button>
             </DialogClose>
@@ -176,11 +175,19 @@ export function ReviewForm({
   );
 }
 
+/**
+ * Scrolls a failed save's message into view: Save is always in reach, so it
+ * may have been pressed from anywhere in the form.
+ */
+function reveal(message: HTMLElement | null) {
+  message?.scrollIntoView({ block: "center" });
+}
+
 /** Pairs a label with its control, so the two can never disagree on the id. */
 function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <Label id={`${id}-label`} htmlFor={id} className="text-muted-foreground">
         {label}
       </Label>
@@ -190,17 +197,18 @@ function Field({ label, children }: { label: string; children: (id: string) => R
 }
 
 /**
- * The rating as a mixer's level bar: press anywhere on it, or drag along it,
- * and it lights up to there. Ten steps from 1 at the left, so nothing outside
- * 1–10 can be set. The arrow keys move it too, a step at a time.
+ * The rating as its ten segments: press anywhere along them, or drag, and they
+ * fill up to there. Ten steps from 1 at the left, so nothing outside 1–10 can
+ * be set. The arrow keys move it too, a step at a time.
  *
  * A sideways drag rates; an upward or downward one still scrolls the page, so
  * a bar the width of a phone doesn't trap a thumb that meant to scroll.
  *
  * The bar is a size container so the thumb can be exactly one segment wide,
  * whatever the screen: at a rating it then sits squarely over that segment.
+ * The thumb itself is unseen, so the bar shows the focus for it.
  */
-function RatingFader({
+function RatingSlider({
   rating,
   onRatingChange,
 }: {
@@ -209,29 +217,27 @@ function RatingFader({
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <Label id={id} className="text-muted-foreground">
         Rating
       </Label>
-      <div className="flex items-center gap-4">
-        <LevelWell className="max-w-sm flex-1">
-          <Slider
-            min={1}
-            max={10}
-            step={1}
-            value={[rating]}
-            onValueChange={([value]) => onRatingChange(value)}
-            aria-labelledby={id}
-            className="@container h-10 cursor-pointer touch-pan-y"
-            thumbClassName="h-12 w-[10cqw] rounded-sm border-2 border-cream bg-transparent"
-          >
-            <LevelBar level={rating} />
-          </Slider>
-        </LevelWell>
+      <div className="flex items-center gap-4.5">
         {/* The slider already says its value to a screen reader. */}
         <div aria-hidden="true">
           <RatingNumeral rating={rating} />
         </div>
+        <Slider
+          min={1}
+          max={10}
+          step={1}
+          value={[rating]}
+          onValueChange={([value]) => onRatingChange(value)}
+          aria-labelledby={id}
+          className="@container h-11 max-w-105 flex-1 cursor-pointer touch-pan-y rounded-lg outline-offset-4 outline-ring has-focus-visible:outline-2"
+          thumbClassName="h-11 w-[10cqw] bg-transparent shadow-none outline-none after:hidden"
+        >
+          <RatingBar rating={rating} segmentClassName="h-9 rounded-[7px]" />
+        </Slider>
       </div>
     </div>
   );
