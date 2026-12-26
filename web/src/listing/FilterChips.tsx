@@ -53,10 +53,17 @@ export function FilterChips({
       // than off the column, and the fades sit in the margin. The same above and
       // below, where the row would otherwise cut off a focus ring.
       className={cn(
-        "-mx-4 -my-1 flex items-center gap-2 overflow-x-auto px-4 py-1 md:-mx-10 md:px-10",
+        "-mx-4 -my-1 flex items-center gap-2 overflow-x-auto scroll-px-8 px-4 py-1 md:-mx-10 md:px-10",
         before && "mask-l-from-[calc(100%-2rem)]",
         after && "mask-r-from-[calc(100%-2rem)]",
       )}
+      // A browser leaves a control where it is while any sliver of it shows, so
+      // the keyboard could land on one past the edge. Not on a press, which
+      // would move the chip out from under it, nor from inside a chip's editor.
+      onFocus={({ currentTarget, target }) => {
+        if (currentTarget.contains(target) && target.matches(":focus-visible"))
+          target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }}
     >
       {chips.map((chip) => (
         <div
