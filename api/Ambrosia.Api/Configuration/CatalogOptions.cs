@@ -41,12 +41,32 @@ public sealed class CatalogOptions
     public TimeSpan MinimumRequestInterval { get; init; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Total tries, not retries. Three covers the transient 503s ADR-0002 saw
-    /// without leaving a reviewer waiting through a real outage.
+    /// The longest a search takes to answer or fail, every attempt and every
+    /// wait between them included. Eight seconds is about as long as somebody
+    /// watches "Searching…" before assuming it is stuck, and it leaves room for
+    /// <see cref="MusicBrainzAttempts"/>: five failures at about half a second
+    /// each, a second apart, take six and a half. Only this application retries;
+    /// the browser doesn't, or this would not be the limit. ADR-0002.
     /// </summary>
-    public int MaximumAttempts { get; init; } = 3;
+    public TimeSpan SearchTimeLimit { get; init; } = TimeSpan.FromSeconds(8);
 
-    public TimeSpan InitialBackoff { get; init; } = TimeSpan.FromMilliseconds(500);
+    /// <summary>
+    /// Total tries, not retries, one <see cref="MinimumRequestInterval"/> apart.
+    /// Half of MusicBrainz's answers were 503s when last measured, in runs of up
+    /// to four, so the fifth try is often the one that answers. ADR-0002.
+    /// </summary>
+    public int MusicBrainzAttempts { get; init; } = 5;
+
+    /// <summary>
+    /// Total tries, not retries. Fewer than a search gets: a missing cover is
+    /// not a failure, and saving a Review waits on this.
+    /// </summary>
+    public int CoverArtAttempts { get; init; } = 3;
+
+    /// <summary>The wait before the second try, doubled before each one after.</summary>
+    public TimeSpan CoverArtInitialBackoff { get; init; } = TimeSpan.FromMilliseconds(500);
+
+    public TimeSpan CoverArtTimeLimit { get; init; } = TimeSpan.FromSeconds(10);
 
     /// <summary>
     /// How long a search's results are reused. Long enough that going back to
@@ -54,6 +74,13 @@ public sealed class CatalogOptions
     /// </summary>
     public TimeSpan CacheDuration { get; init; } = TimeSpan.FromMinutes(30);
 
-    /// <summary>How many candidates a search asks the catalogue for.</summary>
+    /// <summary>
+    /// How many candidates a search asks the catalogue for, to pick the best
+    /// from. The most MusicBrainz sends at once, and still one request: with 25,
+    /// the album meant was sometimes not among them.
+    /// </summary>
+    public int SearchPoolSize { get; init; } = 100;
+
+    /// <summary>How many candidates a search returns, once the best come first.</summary>
     public int SearchLimit { get; init; } = 25;
 }

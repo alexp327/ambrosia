@@ -14,6 +14,9 @@ namespace Ambrosia.Api.Catalog;
 /// candidate came from, which is the test of whether the seam is real.
 /// ADR-0002, ADR-0009.
 ///
+/// How a search is phrased is <see cref="SearchQuery"/>, and which result comes
+/// first is <see cref="SearchRanking"/>.
+///
 /// Retries, backoff and pacing are not here: they are handlers on the client
 /// this is given, so no implementation can forget them.
 /// </summary>
@@ -36,8 +39,8 @@ public sealed class MusicBrainzCatalog(
             return Result<IReadOnlyList<ProjectCandidate>>.Success(cached!);
         }
 
-        var path = $"release-group?query={Uri.EscapeDataString(trimmed)}"
-            + $"&limit={options.SearchLimit}&fmt=json";
+        var path = $"release-group?query={Uri.EscapeDataString(SearchQuery.For(trimmed))}"
+            + $"&limit={options.SearchPoolSize}&fmt=json";
 
         var fetched = await FetchAsync(path, cancellationToken);
 
@@ -55,8 +58,12 @@ public sealed class MusicBrainzCatalog(
             return Result<IReadOnlyList<ProjectCandidate>>.Success([]);
         }
 
-        var candidates = document.RootElement.TryGetProperty("release-groups", out var groups)
-            ? groups.EnumerateArray().Select(CandidateFrom).ToArray()
+        // Cut only after re-ordering: the album somebody meant can be well down
+        // MusicBrainz's own order.
+        ProjectCandidate[] candidates = document.RootElement.TryGetProperty("release-groups", out var groups)
+            ? [.. SearchRanking
+                .Rank(trimmed, groups.EnumerateArray().Select(group => (CandidateFrom(group), ReleaseCount(group))))
+                .Take(options.SearchLimit)]
             : [];
 
         cache.Set(SearchKey(trimmed), (IReadOnlyList<ProjectCandidate>)candidates, options.CacheDuration);
@@ -197,6 +204,11 @@ public sealed class MusicBrainzCatalog(
                 .OfType<string>()]
             : [];
 
-    private static int Votes(JsonElement item) =>
-        item.TryGetProperty("count", out var count) && count.TryGetInt32(out var votes) ? votes : 0;
+    private static int Votes(JsonElement tag) => Count(tag);
+
+    /// <summary>How many times a release-group was released. Only a search says.</summary>
+    private static int ReleaseCount(JsonElement group) => Count(group);
+
+    private static int Count(JsonElement element) =>
+        element.TryGetProperty("count", out var count) && count.TryGetInt32(out var value) ? value : 0;
 }

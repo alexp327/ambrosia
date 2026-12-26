@@ -84,3 +84,19 @@ the catalogue's call traced keeps the real catalogue client and its real socket
 handler, whose connections are in-memory pipes to a `StubTransport`. Nothing is
 dialled, so no test can contact MusicBrainz. What the catalogue does with an
 answer is still tested only in its own tests.
+
+## Amendment ([#182](https://github.com/alexp327/ambrosia/issues/182))
+
+The catalogue now makes a second judgment about an answer: which candidate comes
+first. MusicBrainz ranks tributes and namesakes as highly as the album somebody
+meant, so its results are re-ordered here, and what was typed is escaped into a
+query that has syntax of its own. Neither can be seen through HTTP, where the
+catalogue is a fake. The stubbed-transport seam is widened to cover two things:
+
+- **Search ranking**, asserted as the order of the results for a canned answer.
+- **Query escaping and the fallback to a title search**, the one place a test
+  may assert on what was sent. A mistake there is an error or an empty answer
+  from MusicBrainz, which a stub can't produce.
+
+The rest of the URL, and how an answer is parsed, are still not asserted. How
+well the real service ranks is checked by hand, because its data changes.
