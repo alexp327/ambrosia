@@ -33,8 +33,8 @@ export function ControlSheet({
     return (
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-        <PopoverContent align="start" className="w-80" aria-label={title}>
-          <h2 className="m-0 mb-3 text-sm font-semibold">{title}</h2>
+        <PopoverContent align="start" className="w-84" aria-label={title}>
+          <h2 className="mb-4 text-lg font-strong tracking-tight">{title}</h2>
           {children}
         </PopoverContent>
       </Popover>

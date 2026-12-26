@@ -58,8 +58,8 @@ export function ListPager<K extends string, Row>({
   });
 
   return (
-    <div className="mt-4 flex flex-col items-center gap-3">
-      <div className="flex items-center gap-3 text-sm text-muted-foreground">
+    <div className="mt-8 flex flex-col items-center gap-3 md:flex-row md:justify-between">
+      <div className="flex shrink-0 items-center gap-3 text-sm text-muted-foreground tabular-nums">
         <span>{rangeLabel(Math.min(page, last), size, total)}</span>
         <Select
           value={String(size)}
@@ -82,7 +82,7 @@ export function ListPager<K extends string, Row>({
         </Select>
       </div>
       {total > size && (
-        <Pagination>
+        <Pagination className="md:mx-0 md:w-auto">
           <PaginationContent className="flex-wrap justify-center">
             <PaginationItem>
               <PaginationPrevious

@@ -46,7 +46,6 @@ export function ScaleEditor({
     <div className="flex flex-col gap-4">
       <ToggleGroup
         type="single"
-        variant="outline"
         aria-label="Match"
         value={draft.negated ? "isNot" : "is"}
         // Tapping the chosen item again would clear it; a chip is always one or the other.
@@ -58,7 +57,6 @@ export function ScaleEditor({
 
       <ToggleGroup
         type="single"
-        variant="outline"
         aria-label="Compare"
         value={draft.mode}
         onValueChange={(value) => value !== "" && set({ mode: value as Mode })}
@@ -72,7 +70,7 @@ export function ScaleEditor({
 
       {draft.mode === "between" ? (
         <div className="flex flex-col gap-3">
-          <p id={rangeLabel} className="m-0 text-center font-display text-2xl tracking-wide tabular-nums">
+          <p id={rangeLabel} className="text-center text-2xl font-strong tabular-nums">
             {draft.range[0]}–{draft.range[1]}
           </p>
           <Slider
@@ -89,7 +87,6 @@ export function ScaleEditor({
       ) : draft.mode === "exactly" ? (
         <ToggleGroup
           type="multiple"
-          variant="outline"
           aria-label={`${label}s`}
           className="grid w-full grid-cols-5"
           value={draft.values.map(String)}
@@ -100,7 +97,6 @@ export function ScaleEditor({
       ) : (
         <ToggleGroup
           type="single"
-          variant="outline"
           aria-label={`${label}s`}
           className="grid w-full grid-cols-5"
           value={String(draft.bound)}

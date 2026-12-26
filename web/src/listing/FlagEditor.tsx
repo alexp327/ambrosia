@@ -32,7 +32,6 @@ export function FlagEditor({
     >
       <ToggleGroup
         type="single"
-        variant="outline"
         aria-label={label}
         value={value ? "yes" : "no"}
         // Tapping the chosen item again would clear it; a chip is always one or the other.

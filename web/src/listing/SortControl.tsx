@@ -33,22 +33,21 @@ export function SortControl<K extends string, Row>({
       trigger={
         <Button
           type="button"
-          variant="outline"
-          size="sm"
-          className="shrink-0 rounded-full"
+          variant="chip"
+          size="chip"
+          // Gives way before the controls beside it do: some keys have long names.
+          className="min-w-0 shrink"
           aria-label={`Sort: ${active.label}, ${direction.toLowerCase()}`}
         >
           <Icon aria-hidden="true" />
-          {sortLabel(list, sort)}
+          <span className="truncate">{sortLabel(list, sort)}</span>
         </Button>
       }
     >
       <div className="flex flex-col gap-4">
         <ToggleGroup
           type="single"
-          variant="outline"
           aria-label="Sort by"
-          className="flex-wrap"
           value={sort.key}
           // Tapping the chosen key again would clear it; the list is always sorted by something.
           onValueChange={(value) => value !== "" && onChange(sortBy(list, value as K))}
@@ -61,7 +60,6 @@ export function SortControl<K extends string, Row>({
         </ToggleGroup>
         <ToggleGroup
           type="single"
-          variant="outline"
           aria-label="Direction"
           value={sort.descending ? "descending" : "ascending"}
           onValueChange={(value) => value !== "" && onChange({ ...sort, descending: value === "descending" })}
