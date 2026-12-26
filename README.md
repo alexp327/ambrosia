@@ -2,7 +2,7 @@
 
 A personal music review app. Replaces a spreadsheet.
 
-Domain vocabulary lives in [`CONTEXT.md`](./CONTEXT.md). Decisions live in
+Domain vocabulary lives in [`GLOSSARY.md`](./GLOSSARY.md). Decisions live in
 [`docs/adr/`](./docs/adr/). Read both before changing anything.
 
 ---

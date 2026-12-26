@@ -6,7 +6,7 @@ Issues live as GitHub Issues in `alexp327/ambrosia`, managed via the `gh` CLI. S
 
 ### Domain docs
 
-Single-context layout: `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context layout: `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
 ### Coding standards
 
