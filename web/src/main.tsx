@@ -1,8 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/jost";
-import "@fontsource/bebas-neue";
-import "@fontsource/yellowtail";
+import "@fontsource-variable/geist";
 import { App } from "./App.tsx";
 import "./index.css";
 

@@ -10,7 +10,7 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { fromIsoDate, linerNoteDate, localToday, toIsoDate } from "../lib/date";
+import { fromIsoDate, longDate, localToday, toIsoDate } from "../lib/date";
 import { useIsDesktop } from "../lib/useIsDesktop";
 
 /**
@@ -51,12 +51,13 @@ export function DatePicker({
       id={id}
       type="button"
       variant="outline"
+      size="field"
       aria-labelledby={`${id}-label ${id}-value`}
-      className="self-start text-base font-normal"
+      className="self-start"
     >
       <CalendarIcon aria-hidden="true" className="text-muted-foreground" />
       <span id={`${id}-value`} className={value === "" ? "text-muted-foreground" : undefined}>
-        {value === "" ? "None" : linerNoteDate(value)}
+        {value === "" ? "None" : longDate(value)}
       </span>
     </Button>
   );
@@ -67,7 +68,9 @@ export function DatePicker({
     return (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-0">
+        {/* Beside rather than below: a calendar is tall, and there it can slide
+            up or down to fit a short window. */}
+        <PopoverContent side="right" collisionPadding={8} className="w-auto p-0">
           {picker}
         </PopoverContent>
       </Popover>
@@ -87,7 +90,6 @@ export function DatePicker({
   );
 }
 
-/** Cells are tap-sized in the sheet; the popover has a pointer to aim with. */
 function Picker({
   value,
   onPick,
@@ -101,7 +103,7 @@ function Picker({
   // With nothing picked yet, the calendar opens on this month.
   const selected = value === "" ? undefined : fromIsoDate(value);
   return (
-    <div className="mx-auto flex flex-col items-stretch gap-2 pb-4 md:pb-3">
+    <div className="mx-auto pb-4 md:pb-3">
       <Calendar
         mode="single"
         required
@@ -109,17 +111,18 @@ function Picker({
         defaultMonth={selected ?? today}
         onSelect={(date) => onPick(toIsoDate(date))}
         disabled={{ after: today }}
-        className="bg-transparent [--cell-size:--spacing(11)] md:[--cell-size:--spacing(9)]"
+        className="bg-transparent [--cell-size:--spacing(11)]"
       />
-      <Button type="button" variant="ghost" className="mx-3" onClick={() => onPick(localToday())}>
-        Today
-      </Button>
-      {optional && value !== "" && (
-        <Button type="button" variant="ghost" className="mx-3" onClick={() => onPick("")}>
-          Clear
+      <div className="flex gap-2 px-3">
+        <Button type="button" variant="secondary" className="flex-1" onClick={() => onPick(localToday())}>
+          Today
         </Button>
-      )}
+        {optional && value !== "" && (
+          <Button type="button" variant="secondary" className="flex-1" onClick={() => onPick("")}>
+            Clear
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
-

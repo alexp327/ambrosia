@@ -1,19 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { fromIsoDate, linerNoteDate, localToday, toIsoDate } from "./date";
+import { fromIsoDate, longDate, localToday, monthAndYear, toIsoDate } from "./date";
 
-describe("linerNoteDate", () => {
-  it("reads as a liner note: weekday, day, month, year", () => {
-    expect(linerNoteDate("2026-10-03")).toBe("Sat · 3 Oct 2026");
+describe("longDate", () => {
+  it("reads as weekday, day, month, year", () => {
+    expect(longDate("2026-10-03")).toBe("Sat · 3 Oct 2026");
   });
 
   it("does not pad a single-digit day", () => {
-    expect(linerNoteDate("1994-04-09")).toBe("Sat · 9 Apr 1994");
+    expect(longDate("1994-04-09")).toBe("Sat · 9 Apr 1994");
   });
 
   // Read as UTC, the first of a month would fall on the last of the one
   // before anywhere west of Greenwich.
   it("keeps the day it was given, whatever the time zone", () => {
-    expect(linerNoteDate("2026-11-01")).toBe("Sun · 1 Nov 2026");
+    expect(longDate("2026-11-01")).toBe("Sun · 1 Nov 2026");
+  });
+});
+
+describe("monthAndYear", () => {
+  it("spells the month out", () => {
+    expect(monthAndYear("2026-12-20")).toBe("December 2026");
+  });
+
+  it("keeps the month the day is in, whatever the time zone", () => {
+    expect(monthAndYear("2026-11-01")).toBe("November 2026");
   });
 });
 

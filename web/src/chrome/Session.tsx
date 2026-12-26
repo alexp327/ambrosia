@@ -3,6 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, type ReactNode } from "react";
 import { onSignedOut } from "@/lib/api";
 import { clerkPublishableKey } from "@/lib/config";
+import { appearance } from "./appearance";
+import { Wordmark } from "./Header";
 
 /**
  * The whole app is behind sign-in: signed out, Clerk's sign-in is the only
@@ -15,17 +17,19 @@ import { clerkPublishableKey } from "@/lib/config";
 export function Session({ children }: { children: ReactNode }) {
   if (clerkPublishableKey === "") {
     return (
-      <main className="mx-auto max-w-2xl p-4">
+      <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-4 text-center text-muted-foreground">
+        <Wordmark className="text-foreground" />
         <p>Sign-in is not configured for this deployment.</p>
       </main>
     );
   }
 
   return (
-    <ClerkProvider publishableKey={clerkPublishableKey}>
+    <ClerkProvider publishableKey={clerkPublishableKey} appearance={appearance}>
       <SessionEffects />
       <Show when="signed-out">
-        <main className="flex min-h-svh items-center justify-center p-4">
+        <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-4">
+          <Wordmark />
           {/* Hash routing, so a deep link survives signing in. The footer is
               Clerk's "Sign up" prompt, which nobody can act on. */}
           <SignIn routing="hash" appearance={{ elements: { footerAction: "hidden" } }} />

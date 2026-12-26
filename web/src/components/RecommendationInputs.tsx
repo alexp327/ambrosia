@@ -27,7 +27,7 @@ export function RecommendationInputs({
       <div className="min-w-48 flex-1">
         <RecommenderInput value={recommender} onChange={onRecommenderChange} />
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label id={`${id}-label`} htmlFor={id} className="text-muted-foreground">
           Date recommended
         </Label>

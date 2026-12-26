@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { Toaster } from "@/components/ui/sonner";
-import { BottomBar } from "./chrome/BottomBar";
+import { Column } from "./chrome/Column";
 import { Footer } from "./chrome/Footer";
 import { Header } from "./chrome/Header";
+import { ScrollToTop } from "./chrome/ScrollToTop";
+import { Sections } from "./chrome/Sections";
 import { Session } from "./chrome/Session";
 import { Backlog } from "./features/backlog/Backlog";
 import { BacklogEntryDetail } from "./features/backlog/BacklogEntryDetail";
@@ -30,24 +32,28 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <Session>
         <BrowserRouter>
-          {/* Room at the bottom for the floating bar, so it never covers the
-              end of the page. */}
-          <div className="pb-32">
+          <ScrollToTop />
+          {/* Room for the navigation, at the bottom of a phone and the side of
+              a desktop, and for the save bar a form puts over both, so neither
+              covers the end of a page. */}
+          <div className="group/app relative isolate min-h-svh pb-[calc(var(--spacing-bar)+2.5rem)] md:pb-16 md:pl-sidebar md:has-data-[slot=save-bar]:pb-28">
             <Header />
-            <main className="mx-auto max-w-2xl p-4">
-              <Routes>
-                <Route path="/" element={<ReviewList />} />
-                <Route path="/search" element={<Search />} />
-                {/* Search's old address, so a bookmark of it isn't read as a Review id. */}
-                <Route path="/reviews/new" element={<Navigate to="/search" replace />} />
-                <Route path="/reviews/:id" element={<ReviewDetail />} />
-                <Route path="/backlog" element={<Backlog />} />
-                <Route path="/backlog/:projectId" element={<BacklogEntryDetail />} />
-              </Routes>
+            <Sections />
+            <main>
+              <Column className="pt-[max(1rem,env(safe-area-inset-top))] md:pt-8">
+                <Routes>
+                  <Route path="/" element={<ReviewList />} />
+                  <Route path="/search" element={<Search />} />
+                  {/* Search's old address, so a bookmark of it isn't read as a Review id. */}
+                  <Route path="/reviews/new" element={<Navigate to="/search" replace />} />
+                  <Route path="/reviews/:id" element={<ReviewDetail />} />
+                  <Route path="/backlog" element={<Backlog />} />
+                  <Route path="/backlog/:projectId" element={<BacklogEntryDetail />} />
+                </Routes>
+              </Column>
             </main>
             <Footer />
           </div>
-          <BottomBar />
           <Toaster position="top-center" />
         </BrowserRouter>
       </Session>

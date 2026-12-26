@@ -2,102 +2,71 @@
 
 /*
  * The one theme, and it is dark: there is no `.dark` variant and no toggle
- * (ADR-0010). Late evening in a jazz lounge — ink ground, cream type, mustard
- * for what to press, teal for what's beside it, oxblood for what can't be
- * undone, brass and walnut for the furniture.
+ * (ADR-0010). Near-black surfaces and one orange accent, so the album art is
+ * the only other colour on a page.
  *
- * shadcn's components read the semantic names; the material names are for
- * the things only this app draws, like the sleeve. Every text pairing here
- * clears WCAG AA (4.5:1), and brass, the control border, clears 3:1 on ink.
+ * Orange means the main action, the current section, a rating or focus, and
+ * nothing else. Danger is for deleting and for errors. Every text pairing here
+ * clears WCAG AA (4.5:1), and the control border clears 3:1 on both the page
+ * and a field.
  */
 @theme {
-  --color-ink: #17121c;
-  --color-cream: #f2e6cc;
-  --color-mustard: #e3a72f;
-  --color-teal: #2a6f6b;
-  --color-oxblood: #7d2128;
-  --color-brass: #b08a4a;
-  --color-walnut: #5b3b26;
-  /* An old paper inner sleeve, aged rather than white. */
-  --color-sleeve: #d9c7a0;
-  /* The rating's level bar, lit like a mixer's peak meter. Each clears 3:1
-     on ink, the bar for a control. */
-  --color-led-green: #5cc04a;
-  --color-led-yellow: #f0d23a;
-  --color-led-red: #e5432f;
-
-  --color-background: var(--color-ink);
-  --color-foreground: var(--color-cream);
-  --color-card: #211a26;
-  --color-card-foreground: var(--color-cream);
-  --color-popover: #211a26;
-  --color-popover-foreground: var(--color-cream);
-  --color-primary: var(--color-mustard);
-  --color-primary-foreground: var(--color-ink);
-  --color-secondary: var(--color-teal);
-  --color-secondary-foreground: var(--color-cream);
-  --color-muted: #2a2230;
-  --color-muted-foreground: #b9a98c;
-  --color-accent: #2e2533;
-  --color-accent-foreground: var(--color-cream);
-  --color-destructive: var(--color-oxblood);
-  --color-destructive-foreground: var(--color-cream);
-  --color-border: var(--color-walnut);
-  --color-input: var(--color-brass);
-  --color-ring: var(--color-mustard);
+  --color-background: #0c0c0d;
+  --color-foreground: #f4f3f1;
+  /* The surface: fields, chips, hovered rows, and anything that floats. */
+  --color-card: #161618;
+  --color-card-foreground: var(--color-foreground);
+  --color-popover: var(--color-card);
+  --color-popover-foreground: var(--color-foreground);
+  /* Raised off the surface: secondary buttons, unlit rating segments. */
+  --color-secondary: #202023;
+  --color-secondary-foreground: var(--color-foreground);
+  --color-muted: var(--color-secondary);
+  --color-muted-foreground: #a3a19d;
+  --color-accent: var(--color-secondary);
+  --color-accent-foreground: var(--color-foreground);
+  --color-primary: #ff6b1a;
+  --color-primary-hover: #ff8038;
+  --color-primary-foreground: #1a0a00;
+  /* Behind the current section on a desktop. */
+  --color-primary-tint: #2c1a10;
+  --color-destructive: #ff6b6b;
+  --color-destructive-foreground: var(--color-background);
+  --color-border: #2a2a2e;
+  --color-input: #77757a;
+  --color-ring: var(--color-primary);
 
   /* Self-hosted through Fontsource, imported in main.tsx. */
-  --font-sans: "Jost Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Bebas Neue", ui-sans-serif, system-ui, sans-serif;
-  --font-script: "Yellowtail", cursive;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Headings and ratings: between semibold and bold. */
+  --font-weight-strong: 650;
 
-  /* A record drawn half out of its sleeve, turning as it comes. The slide
-     only says where it starts: where it ends is the element's own translate,
-     so with the animation off the record is simply already out. */
-  --animate-pull-record: pull-record 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 250ms backwards;
-  /* Two turns, winding down like a platter let go, and still inside five
-     seconds: motion that runs longer needs a way to pause it (WCAG 2.2.2). */
-  --animate-spin-down: spin-down 4.5s cubic-bezier(0.3, 0.6, 0.5, 1);
+  /* Toolbar chips, and the panels that hold rows and large art. */
+  --radius-chip: 0.625rem;
+  --radius-panel: 0.875rem;
 
-  @keyframes pull-record {
-    from {
-      translate: 0;
-    }
-  }
-
-  @keyframes spin-down {
-    from {
-      rotate: 0deg;
-    }
-    to {
-      rotate: 720deg;
-    }
-  }
+  /* The two docked navigations, clear of a phone's notch and home indicator. */
+  --spacing-bar: calc(4rem + env(safe-area-inset-bottom));
+  --spacing-sidebar: calc(14rem + env(safe-area-inset-left));
 }
-
-@custom-variant reduced-transparency (@media (prefers-reduced-transparency: reduce));
 
 @layer base {
   :root {
     color-scheme: dark;
+    /* What the keyboard moves to stops short of the bar docked at the bottom. */
+    @apply scroll-pb-28;
   }
 
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
 
   body {
     @apply bg-background font-sans text-foreground antialiased;
   }
 
-  /*
-   * Film grain over everything, faint enough not to cost contrast. It is a
-   * texture, not content: a reader who asked for less transparency, or a
-   * printer, gets the flat ground instead.
-   */
-  body::after {
-    @apply pointer-events-none fixed inset-0 z-50 opacity-[0.06] print:hidden reduced-transparency:hidden;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-    content: "";
+  /* One focus ring for every control; a field turns its own border instead. */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
   }
 }

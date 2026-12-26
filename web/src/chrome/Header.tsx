@@ -1,18 +1,32 @@
 import { UserButton } from "@clerk/react";
+import { Column } from "./Column";
 
 /**
- * The marquee and the account menu, and nothing else: no back link, because
- * navigation lives in the bar. Not sticky, so on a phone the screen height
- * goes to the page. The account menu is Clerk's: who is signed in, and the way
- * out.
+ * The app's name and the account menu. On a desktop the name heads the
+ * sidebar; on a phone the page's own title is enough, so there it is only read
+ * out. The menu sits at the end of that title's line on both, and takes no
+ * height of its own; its tap area runs past the picture, into the margin. It is Clerk's: who is signed in, and the way out.
  */
 export function Header() {
   return (
-    <header className="mx-auto flex max-w-2xl items-center justify-between px-4 pt-4">
-      <p className="m-0 font-script text-5xl text-primary [text-shadow:0_0_16px_--alpha(var(--color-primary)/50%)]">
-        Ambrosia
-      </p>
-      <UserButton />
+    <header>
+      <Wordmark className="max-md:sr-only md:fixed md:top-0 md:left-0 md:z-40 md:pt-6 md:pl-[calc(1.5rem+env(safe-area-inset-left))]" />
+      <Column className="relative">
+        <div className="absolute top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-10 -mr-1.5 grid size-11 place-items-center md:top-8 md:right-10">
+          <UserButton />
+        </div>
+      </Column>
     </header>
+  );
+}
+
+export function Wordmark({ className }: { className?: string }) {
+  return (
+    <p className={className}>
+      <span className="flex items-center gap-2.5 text-[1.1875rem] font-strong tracking-tight">
+        <span aria-hidden="true" className="size-5.5 rounded-full border-7 border-primary" />
+        Ambrosia
+      </span>
+    </p>
   );
 }
