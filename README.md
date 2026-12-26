@@ -121,8 +121,8 @@ public interface IProjectCatalog {
 
 An outage is a returned failure rather than an exception, because it happens
 often enough to be part of the contract. The implementation sends a
-contact-bearing User-Agent, stays at ~1 req/sec, retries 503s with backoff and
-caches responses; retrying and pacing are handlers on its HTTP client, so no
+contact-bearing User-Agent, stays at ~1 req/sec, retries 503s for up to 8 seconds
+and caches responses; retrying and pacing are handlers on its HTTP client, so no
 implementation can forget them. Which implementation answers is configuration —
 `Ambrosia__Catalog__Source`, `musicbrainz` or `fixture` — and every stack under
 test uses the fixture one. ADR-0009.

@@ -1,8 +1,10 @@
 using System.Net;
+using Ambrosia.Api.Abstractions;
 using Ambrosia.Api.Catalog;
 using Ambrosia.Api.Configuration;
 using Ambrosia.Api.Tests.Harness;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Ambrosia.Api.Tests.Catalog;
@@ -59,8 +61,8 @@ public sealed class CatalogResilienceTests
         var result = await catalog.SearchAsync("Illmatic", CancellationToken.None);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(Ambrosia.Api.Abstractions.CatalogErrors.Unavailable, result.Error);
-        Assert.Equal(options.MaximumAttempts, transport.Requests.Count);
+        Assert.Equal(CatalogErrors.Unavailable, result.Error);
+        Assert.Equal(options.MusicBrainzAttempts, transport.Requests.Count);
     }
 
     [Fact]
@@ -142,6 +144,91 @@ public sealed class CatalogResilienceTests
         Assert.InRange(spacing, TimeSpan.Zero, options.MinimumRequestInterval);
     }
 
+    /// <summary>
+    /// MusicBrainz's failures come in short runs and clear in a second or two,
+    /// so a wait that doubles would spend the time limit on fewer attempts.
+    /// </summary>
+    [Fact]
+    public async Task Retries_come_at_a_steady_gap_no_shorter_than_the_published_limit()
+    {
+        var waits = new List<TimeSpan>();
+        var (catalog, _, options) = Catalogue(
+            waits, StubTransport.Answering(HttpStatusCode.ServiceUnavailable));
+
+        await catalog.SearchAsync("Illmatic", CancellationToken.None);
+
+        var gaps = waits.Where(wait => wait > TimeSpan.Zero).ToArray();
+        Assert.Equal(options.MusicBrainzAttempts - 1, gaps.Length);
+        // A little under the interval: the wait is what's left of it.
+        Assert.All(gaps, gap => Assert.InRange(
+            gap, options.MinimumRequestInterval * 0.8, options.MinimumRequestInterval));
+    }
+
+    /// <summary>
+    /// One limit covers every attempt and the waits between them, so a service
+    /// that accepts a search and never answers can't keep a reviewer waiting.
+    /// </summary>
+    [Fact]
+    public async Task A_search_nobody_answers_is_given_up_at_the_time_limit()
+    {
+        var options = new CatalogOptions { SearchTimeLimit = TimeSpan.FromMilliseconds(200) };
+        await using var services = Registered(options, new SilentTransport());
+
+        var search = services.GetRequiredService<IProjectCatalog>().SearchAsync("Illmatic", CancellationToken.None);
+        var result = await search.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(CatalogErrors.Unavailable, result.Error);
+    }
+
+    /// <summary>
+    /// The archive isn't what fails half the time, and saving a Review waits on
+    /// it, so search's extra attempts are search's alone.
+    /// </summary>
+    [Fact]
+    public async Task Search_is_tried_five_times_and_artwork_three()
+    {
+        var options = new CatalogOptions
+        {
+            MinimumRequestInterval = TimeSpan.Zero,
+            CoverArtInitialBackoff = TimeSpan.Zero,
+        };
+        var transport = new StubTransport(StubTransport.Answering(HttpStatusCode.ServiceUnavailable));
+        await using var services = Registered(options, transport);
+
+        await services.GetRequiredService<IProjectCatalog>().SearchAsync("Illmatic", CancellationToken.None);
+        Assert.Equal(5, transport.Requests.Count);
+
+        transport.Requests.Clear();
+        await services.GetRequiredService<ICoverArtSource>().FrontCoverUrlAsync(Guid.NewGuid(), CancellationToken.None);
+        Assert.Equal(3, transport.Requests.Count);
+    }
+
+    /// <summary>
+    /// Both services as the application registers them, handlers and time limits
+    /// included, with only the far end replaced.
+    /// </summary>
+    private static ServiceProvider Registered(CatalogOptions options, HttpMessageHandler transport)
+    {
+        var services = new ServiceCollection().AddLogging().AddCatalog(options);
+        services.AddHttpClient<IProjectCatalog, MusicBrainzCatalog>().ConfigurePrimaryHttpMessageHandler(() => transport);
+        services.AddHttpClient<ICoverArtSource, CoverArtArchiveSource>().ConfigurePrimaryHttpMessageHandler(() => transport);
+
+        return services.BuildServiceProvider();
+    }
+
+    /// <summary>Accepts a request and never answers it.</summary>
+    private sealed class SilentTransport : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            throw new InvalidOperationException("Unreachable: the wait above only ends by being cancelled.");
+        }
+    }
+
     private static (MusicBrainzCatalog Catalog, StubTransport Transport, CatalogOptions Options) Catalogue(
         params Func<HttpResponseMessage>[] script) =>
         Catalogue([], script);
@@ -165,7 +252,7 @@ public sealed class CatalogResilienceTests
         }
 
         var pacing = new PacingHandler(options.MinimumRequestInterval, Record) { InnerHandler = transport };
-        var retrying = new RetryingHandler(options.MaximumAttempts, options.InitialBackoff, Record)
+        var retrying = new RetryingHandler(options.MusicBrainzAttempts, TimeSpan.Zero, Record)
         {
             InnerHandler = pacing,
         };

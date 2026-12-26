@@ -8,9 +8,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Ambrosia.Api.Tests.Catalog;
 
 /// <summary>
-/// The one judgment the catalogue implementation makes about an answer, rather
-/// than merely translating it: which of a release's tags are genres. Everything
-/// else it does is parsing, and asserting parsing would only restate it.
+/// A judgment the catalogue implementation makes about an answer, rather than
+/// merely translating it: which of a release's tags are genres. The other is
+/// which result comes first, in <see cref="CatalogSearchRankingTests"/>. The rest
+/// is parsing, and asserting parsing would only restate it.
 /// </summary>
 public sealed class CatalogCandidateTests
 {

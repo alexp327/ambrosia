@@ -16,7 +16,10 @@ RUN dotnet publish Ambrosia.Api/Ambrosia.Api.csproj -c Release -o /app \
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
 WORKDIR /app
 
-RUN apk add --no-cache curl krb5-libs
+# ICU because comparing a search with its results ignores accents. Without it
+# .NET leaves accented letters as they are; the project file turns that into a
+# failure to start.
+RUN apk add --no-cache curl krb5-libs icu-libs
 COPY --from=build /app .
 
 ENV ASPNETCORE_URLS=http://+:8080

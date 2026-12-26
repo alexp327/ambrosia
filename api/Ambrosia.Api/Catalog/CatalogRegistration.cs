@@ -29,14 +29,23 @@ public static class CatalogRegistration
         Configure(services.AddHttpClient<IProjectCatalog, MusicBrainzCatalog>(client =>
             {
                 client.BaseAddress = options.MusicBrainzBaseAddress;
+                // Covers every attempt and wait: the handlers run inside it.
+                client.Timeout = options.SearchTimeLimit;
                 Identify(client, options);
-            }), options);
+            }),
+            options,
+            // No backoff of its own: pacing already spaces the attempts a steady
+            // second apart, which is what fits the most into the time limit.
+            () => new RetryingHandler(options.MusicBrainzAttempts, TimeSpan.Zero));
 
         Configure(services.AddHttpClient<ICoverArtSource, CoverArtArchiveSource>(client =>
             {
                 client.BaseAddress = options.CoverArtBaseAddress;
+                client.Timeout = options.CoverArtTimeLimit;
                 Identify(client, options);
-            }), options);
+            }),
+            options,
+            () => new RetryingHandler(options.CoverArtAttempts, options.CoverArtInitialBackoff));
 
         return services;
     }
@@ -46,8 +55,11 @@ public static class CatalogRegistration
     /// Both are handlers rather than something the implementations call, so
     /// neither can forget them.
     /// </summary>
-    private static void Configure(IHttpClientBuilder builder, CatalogOptions options) => builder
-        .AddHttpMessageHandler(() => new RetryingHandler(options.MaximumAttempts, options.InitialBackoff))
+    private static void Configure(
+        IHttpClientBuilder builder,
+        CatalogOptions options,
+        Func<RetryingHandler> retrying) => builder
+        .AddHttpMessageHandler(retrying)
         .AddHttpMessageHandler(() => new PacingHandler(options.MinimumRequestInterval))
         // The pacer's state is the handler's state, so recycling the pipeline
         // would let a burst through. DNS changes are handled by the connection
@@ -67,6 +79,5 @@ public static class CatalogRegistration
     {
         client.DefaultRequestHeaders.UserAgent.ParseAdd(options.UserAgent);
         client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
-        client.Timeout = TimeSpan.FromSeconds(10);
     }
 }

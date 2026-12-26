@@ -8,7 +8,7 @@ import { AddToBacklog } from "../backlog/AddToBacklog";
 import { WriteReview } from "../reviews/WriteReview";
 import { candidateFacts } from "./candidate";
 import { CoverArt } from "./CoverArt";
-import { useProjectSearch } from "./queries";
+import { useProjectSearch, useRetryFailedSearch } from "./queries";
 
 /**
  * Search the catalogue and do one of two things with a result: review it now,
@@ -20,6 +20,7 @@ export function Search() {
   const [searched, setSearched] = useState("");
   const [reviewing, setReviewing] = useState<ProjectCandidate | null>(null);
   const [backlogging, setBacklogging] = useState<ProjectCandidate | null>(null);
+  const retryFailedSearch = useRetryFailedSearch();
 
   if (reviewing !== null) {
     return (
@@ -31,7 +32,11 @@ export function Search() {
     // Searching on submit rather than on every keystroke: each one is a request
     // against a rate-limited free service, and half a word matches nothing.
     event.preventDefault();
-    setSearched(query.trim());
+    const text = query.trim();
+    setSearched(text);
+    // The same text again changes nothing above, so after a failure it has to
+    // be asked for.
+    void retryFailedSearch(text);
   }
 
   return (
@@ -68,20 +73,27 @@ function Results({
 }) {
   // Each result says whether it's in the Backlog, so marking costs no request
   // of its own; adding one patches the result rather than searching again.
-  const { data: candidates, error, isFetching } = useProjectSearch(query);
+  const { data: candidates, error, isFetching, refetch } = useProjectSearch(query);
 
   if (query === "") return <p className="m-0">Search for something you have been listening to.</p>;
+  // Before the error, so trying again doesn't leave the old one on screen.
+  if (isFetching) return <p className="m-0">Searching…</p>;
   // The API answers a catalogue outage with a message that says it is transient,
   // and this is the screen it was written for.
   if (error !== null) {
     return (
       <Alert variant="destructive">
         <AlertTitle>Search failed</AlertTitle>
-        <AlertDescription>{error.message}</AlertDescription>
+        <AlertDescription>
+          {error.message}
+          <Button type="button" variant="outline" className="mt-2" onClick={() => void refetch()}>
+            Try again
+          </Button>
+        </AlertDescription>
       </Alert>
     );
   }
-  if (candidates === undefined || isFetching) return <p className="m-0">Searching…</p>;
+  if (candidates === undefined) return <p className="m-0">Searching…</p>;
   if (candidates.length === 0) {
     return <p className="m-0">Nothing matched “{query}”. Try different words.</p>;
   }

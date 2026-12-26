@@ -230,7 +230,7 @@ short, by seam:
 | Playwright vs. compose stack | Full journeys through Caddy, signed in with Clerk. |
 | Vitest on pure modules | Frontend derivations only. |
 | Dispatcher with a test-only command, real Postgres | The command transaction only. ADR-0004. |
-| Stubbed `HttpMessageHandler` | Outbound behaviour only: retry, pacing, identification, caching, and which tags count as genres. ADR-0009. |
+| Stubbed `HttpMessageHandler` | Only outbound behaviour (retry, pacing, identification, caching), which tags count as genres, the order of search results, and query escaping. ADR-0009. |
 | In-memory OTel exporters, via HTTP | What leaves the process in spans, logs and metrics. ADR-0017. |
 | Stubbed `HttpMessageHandler` under a real `SocketsHttpHandler` (`InMemoryWire`) | Telemetry tests only: the catalogue call traced inside a request. ADR-0017. |
 

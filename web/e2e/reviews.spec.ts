@@ -645,6 +645,51 @@ const search = async (page: Page, text: string) => {
 const resultFor = (page: Page, title: string) =>
   page.getByRole("main").getByRole("listitem").filter({ hasText: title });
 
+test("a search that fails says so, and Try again or Search runs it again", async ({ page }) => {
+  await page.goto("/search");
+
+  // The fixture catalogue never fails, so the browser is told that it did, the
+  // way the API says so. Held open, so what shows while it runs can be seen.
+  let requests = 0;
+  let failing = true;
+  let answer = () => {};
+  await page.route("**/api/projects/search?*", async (route) => {
+    requests += 1;
+    await new Promise<void>((resolve) => (answer = resolve));
+    if (!failing) return await route.continue();
+    await route.fulfill({
+      status: 503,
+      contentType: "application/problem+json",
+      json: { status: 503, detail: "Search is unavailable right now." },
+    });
+  });
+  const failure = page.getByRole("alert").filter({ hasText: "Search failed" });
+  const searching = page.getByText("Searching…");
+  const answered = async (count: number) => {
+    await expect(searching).toBeVisible();
+    await expect(failure).toBeHidden();
+    await expect.poll(() => requests).toBe(count);
+    answer();
+  };
+
+  await search(page, illmatic.title);
+  await answered(1);
+  // One request each time: the API does the retrying, not the browser.
+  await expect(failure).toContainText("Search is unavailable right now.");
+  expect(requests).toBe(1);
+
+  await failure.getByRole("button", { name: "Try again" }).click();
+  await answered(2);
+  await expect(failure).toBeVisible();
+
+  // The same text searched again is a retry too.
+  failing = false;
+  await page.getByRole("main").getByRole("button", { name: "Search" }).click();
+  await answered(3);
+  await expect(resultFor(page, illmatic.title)).toBeVisible();
+  expect(requests).toBe(3);
+});
+
 test("creating a review lands back in a list that already contains it", async ({ page }) => {
   await page.goto("/");
   await searchTab(page).click();

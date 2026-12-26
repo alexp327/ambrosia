@@ -9,6 +9,12 @@
     <!-- Set to false where the contract is not wanted: the Docker build only
          needs the app, and the document is committed rather than shipped. -->
     <GenerateOpenApiDocumentOnBuild Condition=" '$(GenerateOpenApiDocumentOnBuild)' == '' ">true</GenerateOpenApiDocumentOnBuild>
+    <!--
+      Search compares text without its accents, which needs ICU. The Alpine base
+      image turns ICU off, and then accents are silently kept; said here, that
+      setting loses, and an image without ICU refuses to start instead.
+    -->
+    <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
