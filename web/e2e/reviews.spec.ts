@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { linerNoteDate, toIsoDate } from "../src/lib/date";
+import { longDate, toIsoDate } from "../src/lib/date";
 import { signedInApi } from "./clerk";
 
 /**
@@ -44,6 +44,9 @@ const rate = async (page: Page, rating: number) => {
 /** The Reviews on the screen, once the list has loaded: not the pager's pages. */
 const rows = (page: Page) => page.getByRole("list", { name: "Reviews" }).getByRole("listitem");
 
+/** The Backlog's entries on the screen, once it has loaded. */
+const backlogRows = (page: Page) => page.getByRole("list", { name: "Backlog" }).getByRole("listitem");
+
 /**
  * Marks a Review for redux from its own screen, which is adding its Project to
  * the Backlog through the same modal Search uses.
@@ -62,6 +65,10 @@ const removeFromBacklogOnReview = async (page: Page) => {
   await page.getByRole("button", { name: "Remove from Backlog" }).click();
   await expect(page.getByRole("button", { name: "Add to Backlog" })).toBeVisible();
 };
+
+/** Everything on the screen fits its width, so a phone never pans to read it. */
+const expectNoSidewaysScroll = async (page: Page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
 test("the list shows the seeded reviews", async ({ page }) => {
   await page.goto("/");
@@ -199,10 +206,10 @@ const expectRatingsOrdered = async (page: Page, compare: (a: number, b: number) 
     })
     .toBe(true);
 
-/** Picks a sort key, then a direction, in the sort control's sheet or popover. */
-/** "Sat · 3 Jan 2026", as a liner note dates a day. */
-const linerNoteDay = /^\w{3} · \d{1,2} \w{3} \d{4}$/;
+/** "Sat · 3 Jan 2026". */
+const longDay = /^\w{3} · \d{1,2} \w{3} \d{4}$/;
 
+/** Picks a sort key, then a direction, in the sort control's sheet or popover. */
 const pickSort = async (page: Page, key: string, direction: string) => {
   await page.getByRole("button", { name: /^Sort: / }).click();
   await chipEditor(page).getByRole("radio", { name: key }).click();
@@ -480,7 +487,7 @@ test("a Review added to the Backlog from its own screen is on the Backlog page, 
   await expect(page.getByRole("main")).toContainText("In Backlog");
 
   await backlogTab(page).click();
-  const row = page.getByRole("row").filter({ hasText: myIronLung.title });
+  const row = backlogRows(page).filter({ hasText: myIronLung.title });
   await row.click();
   await expect(page.getByRole("main")).toContainText(recommender);
 
@@ -500,7 +507,7 @@ test("the footer credits its sources and its author", async ({ page }) => {
 
   const footer = page.getByRole("contentinfo");
   await expect(footer).toContainText("Data from MusicBrainz · Cover art from Cover Art Archive");
-  await expect(footer).toContainText(/Cat\. No\. AMB-\S+ · \S+/);
+  await expect(footer).toContainText(/Ambrosia \d\S* · \S+/);
   // No stats: counting the lists would mean reading them whole on every screen.
   await expect(footer).not.toContainText(/Reviews?|Average|in the Backlog/);
   await expect(footer).toContainText("Alex Perry");
@@ -599,7 +606,7 @@ test("the date reviewed is picked from a calendar, up to today", async ({ page }
 
   await sheet.getByRole("button", { name: "Today" }).click();
   await expect(sheet).toBeHidden();
-  await expect(trigger).toHaveText(linerNoteDate(toIsoDate(now)));
+  await expect(trigger).toHaveText(longDate(toIsoDate(now)));
 
   // Nothing after today: a whole month ahead, every day is out of reach.
   await trigger.click();
@@ -611,7 +618,7 @@ test("the date reviewed is picked from a calendar, up to today", async ({ page }
   await sheet.getByRole("button", { name: /previous month/i }).click();
   await grid.locator("button", { hasText: /^15$/ }).click();
   await expect(sheet).toBeHidden();
-  await expect(trigger).toHaveText(linerNoteDate(toIsoDate(lastMonth)));
+  await expect(trigger).toHaveText(longDate(toIsoDate(lastMonth)));
 
   // Left as the fixtures had it, for the next project's run.
   await page.getByRole("button", { name: "Cancel" }).click();
@@ -644,6 +651,14 @@ const search = async (page: Page, text: string) => {
 /** One search result, found by its title. */
 const resultFor = (page: Page, title: string) =>
   page.getByRole("main").getByRole("listitem").filter({ hasText: title });
+
+/** Tapping a result that isn't reviewed yet starts its Review. */
+const reviewResult = (page: Page, title: string) =>
+  resultFor(page, title).getByRole("button", { name: `Review ${title}`, exact: true });
+
+/** The + beside a result, there until it's in the Backlog. */
+const backlogResult = (page: Page, title: string) =>
+  resultFor(page, title).getByRole("button", { name: `Add ${title} to Backlog`, exact: true });
 
 test("a search that fails says so, and Try again or Search runs it again", async ({ page }) => {
   await page.goto("/search");
@@ -699,7 +714,7 @@ test("creating a review lands back in a list that already contains it", async ({
   // Art helps pick the right release, and confirms it once picked.
   const art = page.getByRole("img", { name: `Cover art for ${illmatic.title}` });
   await expect(art).toBeVisible();
-  await resultFor(page, illmatic.title).getByRole("button", { name: "Review" }).click();
+  await reviewResult(page, illmatic.title).click();
   await expect(art).toBeVisible();
   await rate(page, 10);
   await page.getByRole("button", { name: "Save review" }).click();
@@ -715,7 +730,7 @@ test("reviewing something the catalogue has no project for creates one", async (
   await page.goto("/search");
 
   await search(page, unreviewed.title);
-  await resultFor(page, unreviewed.title).getByRole("button", { name: "Review" }).click();
+  await reviewResult(page, unreviewed.title).click();
   await rate(page, 6);
   await page.getByRole("button", { name: "Save review" }).click();
 
@@ -738,7 +753,7 @@ test("something already reviewed is offered as the review that exists", async ({
   // Not a dead end and not an error: the chooser says so while the reviewer can
   // still change their mind, and takes them to what they already wrote.
   await expect(resultFor(page, acidRap.title)).toContainText("Already reviewed");
-  await resultFor(page, acidRap.title).getByRole("link", { name: "Review" }).click();
+  await resultFor(page, acidRap.title).getByRole("link", { name: `Open your review of ${acidRap.title}` }).click();
 
   await expect(page).toHaveURL(/\/reviews\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: acidRap.title })).toBeVisible();
@@ -758,7 +773,7 @@ test("a search result added to the Backlog with a Recommender is on the Backlog 
   });
   await search(page, title);
 
-  await resultFor(page, title).getByRole("button", { name: "Backlog" }).click();
+  await backlogResult(page, title).click();
   const modal = page.getByRole("dialog");
   await expect(modal.getByRole("heading", { name: title })).toBeVisible();
   await modal.getByLabel("Recommended by").fill("A friend");
@@ -767,12 +782,12 @@ test("a search result added to the Backlog with a Recommender is on the Backlog 
 
   // Marked from the entry just added, without searching again.
   await expect(resultFor(page, title)).toContainText("In Backlog");
-  await expect(resultFor(page, title).getByRole("button", { name: "Backlog" })).toBeHidden();
+  await expect(backlogResult(page, title)).toBeHidden();
   expect(listReads).toEqual([]);
 
   await backlogTab(page).click();
   await expect(page).toHaveURL(/\/backlog$/);
-  const row = page.getByRole("row").filter({ hasText: title });
+  const row = backlogRows(page).filter({ hasText: title });
   await expect(row).toBeVisible();
 });
 
@@ -782,7 +797,7 @@ test("the Backlog narrows by a chip and a search, sorts, and keeps it all in the
   const searched = artist.toLowerCase();
   const searchBox = page.getByRole("searchbox", { name: "Search the Backlog" });
   await page.goto("/backlog");
-  const row = page.getByRole("row").filter({ hasText: title });
+  const row = backlogRows(page).filter({ hasText: title });
   await expect(row).toBeVisible();
   // The default order, said out loud rather than hidden.
   await expect(page.getByRole("button", { name: "Sort: Priority, priority first" })).toHaveText("Priority first");
@@ -825,7 +840,7 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
   const recommender = "The record shop clerk";
   await page.goto("/search");
   await search(page, unreviewed.title);
-  await resultFor(page, unreviewed.title).getByRole("button", { name: "Backlog" }).click();
+  await backlogResult(page, unreviewed.title).click();
   const modal = page.getByRole("dialog");
   await modal.getByLabel("Recommended by").fill(recommender);
   await modal.getByRole("switch", { name: "Priority" }).click();
@@ -834,24 +849,24 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
   await expect(dateRecommended).toHaveText("None");
   await dateRecommended.click();
   await page.getByRole("button", { name: "Today", exact: true }).click();
-  await expect(dateRecommended).toHaveText(linerNoteDay);
+  await expect(dateRecommended).toHaveText(longDay);
   const recommendedOn = await dateRecommended.innerText();
   await modal.getByRole("button", { name: "Add" }).click();
   await expect(modal).toBeHidden();
 
   // Carried over from Search as well, into the same form.
-  await resultFor(page, unreviewed.title).getByRole("button", { name: "Review" }).click();
+  await reviewResult(page, unreviewed.title).click();
   await expect(page.getByLabel("Recommended by")).toHaveValue(recommender);
   await expect(page.getByRole("button", { name: /^Date recommended / })).toHaveText(recommendedOn);
-  await page.getByRole("button", { name: "← Pick something else" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
 
   // With its chip, and ahead of every entry that isn't a priority — whatever
   // else the database holds, priority or not.
   await backlogTab(page).click();
-  const rows = page.getByRole("row");
+  const rows = backlogRows(page);
   const added = rows.filter({ hasText: unreviewed.title });
   await expect(added.getByRole("img", { name: "Priority" })).toBeVisible();
-  const entries = (await rows.all()).slice(1);
+  const entries = await rows.all();
   const isPriority = await Promise.all(
     entries.map(async (row) => (await row.getByRole("img", { name: "Priority" }).count()) > 0),
   );
@@ -860,11 +875,12 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
   );
   expect(at).toBeGreaterThanOrEqual(0);
   expect(isPriority.slice(0, at).every(Boolean)).toBe(true);
-  // The row says when it was recommended, without the weekday, and sorts by it.
-  await expect(added).toContainText(recommendedOn.split(" · ")[1]);
+  // The row says who recommended it and when, without the weekday, and sorts by it.
+  await expect(added).toContainText(`From ${recommender}, ${recommendedOn.split(" · ")[1]}`);
+  await expectNoSidewaysScroll(page);
   await pickSort(page, "Date recommended", "Newest first");
   await expect(page).toHaveURL(/\?sort=-recommended$/);
-  const recommendedRow = page.getByRole("row").filter({ hasText: unreviewed.title });
+  const recommendedRow = backlogRows(page).filter({ hasText: unreviewed.title });
   await recommendedRow.click();
   await expect(page).toHaveURL(/\/backlog\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: unreviewed.title })).toBeVisible();
@@ -906,7 +922,7 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
 
   // Still in the Backlog, now with the Review it has: Revise Review, not Review it.
   await backlogTab(page).click();
-  await page.getByRole("row").filter({ hasText: unreviewed.title }).click();
+  await backlogRows(page).filter({ hasText: unreviewed.title }).click();
   await expect(page.getByRole("main")).toContainText("7/10");
   // Cleared on the entry: a Redux Review keeps the day its Review recorded,
   // rather than taking the Backlog's.
@@ -927,11 +943,11 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
   await page.getByRole("alertdialog").getByRole("button", { name: "Yes, delete it" }).click();
   await expect(rowFor(page, unreviewed.title)).toBeHidden();
   await backlogTab(page).click();
-  await page.getByRole("row").filter({ hasText: unreviewed.title }).click();
+  await backlogRows(page).filter({ hasText: unreviewed.title }).click();
   await expect(page.getByRole("button", { name: "Review it" })).toBeVisible();
   await page.getByRole("button", { name: "Remove from Backlog" }).click();
   await expect(page).toHaveURL(/\/backlog$/);
-  await expect(page.getByRole("row").filter({ hasText: unreviewed.title })).toBeHidden();
+  await expect(backlogRows(page).filter({ hasText: unreviewed.title })).toBeHidden();
 });
 
 test("saving a Review of a backlogged Project asks first whether to take it out of the Backlog", async ({ page }) => {
@@ -940,18 +956,18 @@ test("saving a Review of a backlogged Project asks first whether to take it out 
     await backlogTab(page).click();
     await expect(page).toHaveURL(/\/backlog$/);
     // Loaded, with what earlier journeys left in it, before looking for a gap.
-    await expect(page.getByRole("row").nth(1)).toBeVisible();
-    return page.getByRole("row").filter({ hasText: unreviewed.title });
+    await expect(backlogRows(page).first()).toBeVisible();
+    return backlogRows(page).filter({ hasText: unreviewed.title });
   };
 
   await page.goto("/search");
   await search(page, unreviewed.title);
-  await resultFor(page, unreviewed.title).getByRole("button", { name: "Backlog" }).click();
+  await backlogResult(page, unreviewed.title).click();
   const modal = page.getByRole("dialog");
   await modal.getByRole("button", { name: "Add" }).click();
   await expect(modal).toBeHidden();
 
-  await resultFor(page, unreviewed.title).getByRole("button", { name: "Review" }).click();
+  await reviewResult(page, unreviewed.title).click();
   await rate(page, 8);
   await page.getByRole("button", { name: "Save review" }).click();
   // Cancel saves nothing and leaves the form as it was.
@@ -1002,7 +1018,7 @@ test("Random opens an entry from the filtered Backlog, and Roll again picks anot
   await page.goto("/search");
   for (const title of picks) {
     await search(page, title);
-    await resultFor(page, title).getByRole("button", { name: "Backlog" }).click();
+    await backlogResult(page, title).click();
     const modal = page.getByRole("dialog");
     await modal.getByLabel("Recommended by").fill(recommender);
     await modal.getByRole("button", { name: "Add" }).click();
@@ -1014,7 +1030,7 @@ test("Random opens an entry from the filtered Backlog, and Roll again picks anot
   await expect(page.getByRole("button", { name: "Random" })).toBeDisabled();
 
   await page.goto(`/backlog?q=${encodeURIComponent(recommender)}`);
-  await expect(page.getByRole("row").filter({ hasText: illmatic.title })).toBeVisible();
+  await expect(backlogRows(page).filter({ hasText: illmatic.title })).toBeVisible();
   await page.getByRole("button", { name: "Random" }).click();
   await expect(page).toHaveURL(/\/backlog\/[0-9a-f-]{36}\?/);
   const heading = page.getByRole("heading", { level: 1 });
@@ -1034,7 +1050,7 @@ test("Random opens an entry from the filtered Backlog, and Roll again picks anot
   // Reached from its row instead, an entry has nothing to roll again from.
   await page.goto("/backlog");
   for (const title of picks) {
-    await page.getByRole("row").filter({ hasText: title }).click();
+    await backlogRows(page).filter({ hasText: title }).click();
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await expect(page.getByRole("button", { name: "Roll again" })).toBeHidden();
     // Out of the Backlog again, as the journey found it.
@@ -1043,11 +1059,13 @@ test("Random opens an entry from the filtered Backlog, and Roll again picks anot
   }
 });
 
-test("the Reviews list pages through every match, and keeps the page size it was given", async ({ page }) => {
-  // Thirty Reviews only this search finds, by a Recommender nobody else has,
-  // so the list spans two pages at 25 whatever else the database holds.
-  // Written through the API the browser uses, and taken out again at the end,
-  // or at the start of the next run if this one failed partway.
+/**
+ * Thirty Reviews only `search` finds, by a Recommender nobody else has, so the
+ * list spans two pages at 25 whatever else the database holds. Written through
+ * the API the browser uses, and taken out again at the end, or at the start of
+ * the next run if this one failed partway.
+ */
+const thirtyReviews = async (page: Page) => {
   const recommender = "The paging friend";
   const api = signedInApi(page);
   const leftOver = await api.get(
@@ -1081,7 +1099,16 @@ test("the Reviews list pages through every match, and keeps the page size it was
     expect(response.ok()).toBe(true);
     ids.push(((await response.json()) as { id: string }).id);
   }
-  const search = `q=${encodeURIComponent(recommender)}`;
+  return {
+    search: `q=${encodeURIComponent(recommender)}`,
+    takeOut: async () => {
+      for (const id of ids) expect((await api.delete(`/api/reviews/${id}`)).ok()).toBe(true);
+    },
+  };
+};
+
+test("the Reviews list pages through every match, and keeps the page size it was given", async ({ page }) => {
+  const { search, takeOut } = await thirtyReviews(page);
   const range = (text: string) => page.getByText(text, { exact: true });
   const pager = page.getByRole("navigation", { name: "pagination" });
 
@@ -1126,7 +1153,83 @@ test("the Reviews list pages through every match, and keeps the page size it was
   await expect(page).toHaveURL(/\?q=The%20Pagers&size=25$/);
   await expect(rows(page)).toHaveCount(25);
 
-  for (const id of ids) expect((await api.delete(`/api/reviews/${id}`)).ok()).toBe(true);
+  await takeOut();
+});
+
+/** The List / Covers switch. Only rows are grouped by month, so its heading tells which is on screen. */
+const layout = (page: Page, name: "List" | "Covers") => page.getByRole("radio", { name, exact: true });
+const months = (page: Page) => page.getByRole("heading", { level: 2, name: /^[A-Z][a-z]+ \d{4}$/ });
+
+test("the Reviews are a list on a phone and covers on a desktop, until one is picked and remembered", async ({ page }, testInfo) => {
+  const phone = testInfo.project.name === "phone";
+  await page.goto("/");
+  await expect(rowFor(page, acidRap.title)).toBeVisible();
+  await expect(layout(page, phone ? "List" : "Covers")).toBeChecked();
+  if (phone) await expect(months(page).first()).toBeVisible();
+  else await expect(months(page)).toHaveCount(0);
+
+  await layout(page, "List").click();
+  await expect(layout(page, "List")).toBeChecked();
+  // Acid Rap was reviewed on 2 January 2026.
+  const january = page.getByRole("list", { name: "Reviews, January 2026" });
+  await expect(january.getByRole("link", { name: acidRap.title })).toBeVisible();
+  // Another order has no months to group by.
+  await pickSort(page, "Title", "A to Z");
+  await expect(rowFor(page, acidRap.title)).toBeVisible();
+  await expect(months(page)).toHaveCount(0);
+
+  // Each choice outlives a reload, whichever this screen would open with.
+  for (const picked of ["Covers", "List"] as const) {
+    await page.goto("/");
+    await layout(page, picked).click();
+    // This device's choice, so not part of the address.
+    await expect(page).toHaveURL(/\/$/);
+    await page.reload();
+    await expect(rowFor(page, acidRap.title)).toBeVisible();
+    await expect(layout(page, picked)).toBeChecked();
+    if (picked === "Covers") await expect(months(page)).toHaveCount(0);
+    else await expect(january).toBeVisible();
+  }
+
+  // The chosen one again leaves it chosen.
+  await layout(page, "List").click();
+  await expect(layout(page, "List")).toBeChecked();
+});
+
+test("covers filter, sort, search and page as the list does, and open their Reviews", async ({ page }) => {
+  const { search, takeOut } = await thirtyReviews(page);
+  await page.goto("/");
+  await layout(page, "Covers").click();
+
+  await addTextChip(page, "Artist", [acidRap.artist]);
+  await expect(page).toHaveURL(/\?artist=Chance%20the%20Rapper$/);
+  await expect(rowFor(page, acidRap.title)).toBeVisible();
+  await expect(rowFor(page, myIronLung.title)).toBeHidden();
+  await page.getByRole("button", { name: `Remove Artist is ${acidRap.artist}` }).click();
+  await expect(rowFor(page, myIronLung.title)).toBeVisible();
+
+  await pickSort(page, "Rating", "Lowest first");
+  await expectRatingsOrdered(page, (a, b) => a - b);
+  // A cover doesn't otherwise show its type, so sorting by it does.
+  await pickSort(page, "Type", "A to Z");
+  await expect(rowFor(page, acidRap.title)).toContainText("Mixtape");
+
+  await page.goto(`/?${search}&size=25`);
+  await expect(layout(page, "Covers")).toBeChecked();
+  await expect(rows(page)).toHaveCount(25);
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("navigation", { name: "pagination" }).getByRole("link", { name: "Page 2" }).click();
+  await expect(rows(page)).toHaveCount(5);
+  await expect(layout(page, "Covers")).toBeChecked();
+  await takeOut();
+
+  await page.goto("/");
+  await rowFor(page, acidRap.title).click();
+  await expect(page.getByRole("heading", { level: 1, name: acidRap.title })).toBeVisible();
+  // Back is the list as it was left.
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(layout(page, "Covers")).toBeChecked();
 });
 
 test("the Backlog pages through every match, and keeps a page size of its own", async ({ page }) => {
@@ -1161,7 +1264,7 @@ test("the Backlog pages through every match, and keeps a page size of its own", 
     projectIds.push(((await response.json()) as { project: { id: string } }).project.id);
   }
   const search = `q=${encodeURIComponent(recommender)}`;
-  const entries = page.getByRole("row").filter({ hasText: "The Backlog Pagers" });
+  const entries = backlogRows(page).filter({ hasText: "The Backlog Pagers" });
   const range = (text: string) => page.getByText(text, { exact: true });
   const pager = page.getByRole("navigation", { name: "pagination" });
   const sizePicker = page.getByRole("combobox", { name: "Rows per page" });
