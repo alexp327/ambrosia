@@ -26,13 +26,11 @@ import {
 type Fields = Pick<Vocabulary, "fields"> & { useTextOptions: () => TextOptions };
 
 /**
- * "+ Filter" and the chips it has added, in one row that scrolls sideways on a
- * phone rather than pushing the list down. An edge fades out while there is
- * more of the row past it, so a chip cut off reads as one to scroll to rather
- * than as the end of the row. A chip opens its editor when
- * tapped; its switch turns it off without losing it, and its cross removes it.
- * One chip per field, on or off, so "+ Filter" only offers the fields without
- * one, in the order the list declares them.
+ * The filters a list has, in one row that scrolls sideways on a phone rather
+ * than pushing the list down. An edge fades out while there is more of the row
+ * past it, so a chip cut off reads as one to scroll to rather than as the end
+ * of the row. A chip opens its editor when tapped; its switch turns it off
+ * without losing it, and its cross removes it.
  */
 export function FilterChips({
   list,
@@ -45,29 +43,34 @@ export function FilterChips({
 }) {
   const replace = (chip: Chip) =>
     onChange(chips.map((existing) => (existing.field === chip.field ? chip : existing)));
-  const add = (chip: Chip) => onChange([...chips, chip]);
   const remove = (chip: Chip) => onChange(chips.filter((existing) => existing.field !== chip.field));
-
-  const unused = Object.keys(list.fields).filter((field) => !chips.some((chip) => chip.field === field));
   const { row, before, after } = useOverflow(chips);
 
   return (
     <div
       ref={row}
       // Out to the screen's edges, so a chip scrolls off the screen rather
-      // than off the column, and the fades sit in the margin.
+      // than off the column, and the fades sit in the margin. The same above and
+      // below, where the row would otherwise cut off a focus ring.
       className={cn(
-        "-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1",
+        "-mx-4 -my-1 flex items-center gap-2 overflow-x-auto scroll-px-8 px-4 py-1 md:-mx-10 md:px-10",
         before && "mask-l-from-[calc(100%-2rem)]",
         after && "mask-r-from-[calc(100%-2rem)]",
       )}
+      // A browser leaves a control where it is while any sliver of it shows, so
+      // the keyboard could land on one past the edge. Not on a press, which
+      // would move the chip out from under it, nor from inside a chip's editor.
+      onFocus={({ currentTarget, target }) => {
+        if (currentTarget.contains(target) && target.matches(":focus-visible"))
+          target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }}
     >
       {chips.map((chip) => (
         <div
           key={chip.field}
           className={cn(
-            "flex shrink-0 items-center rounded-full border border-border pl-2",
-            chip.off && "border-dashed text-muted-foreground",
+            "flex shrink-0 items-center rounded-chip bg-card pl-2.5",
+            chip.off && "text-muted-foreground",
           )}
         >
           <Switch
@@ -78,9 +81,8 @@ export function FilterChips({
           <EditChip list={list} chip={chip} onApply={replace} onRemove={() => remove(chip)} />
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
-            className="rounded-full"
+            variant="chip"
+            className="size-11 px-0"
             aria-label={`Remove ${chipLabel(list, chip)}`}
             onClick={() => remove(chip)}
           >
@@ -88,18 +90,15 @@ export function FilterChips({
           </Button>
         </div>
       ))}
-      {unused.length > 0 && <AddChip list={list} fields={unused} onAdd={add} />}
-      {chips.length > 0 && (
-        <Button
-          type="button"
-          variant="link"
-          size="sm"
-          className="shrink-0"
-          onClick={() => onChange([])}
-        >
-          Clear filters
-        </Button>
-      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="chip"
+        className="shrink-0 text-sm"
+        onClick={() => onChange([])}
+      >
+        Clear filters
+      </Button>
     </div>
   );
 }
@@ -123,8 +122,8 @@ function EditChip({
       open={open}
       onOpenChange={setOpen}
       trigger={
-        <Button type="button" variant="ghost" size="sm" className="rounded-full">
-          {chipLabel(list, chip)}
+        <Button type="button" variant="chip" size="chip" className="max-w-72 px-2.5 text-inherit">
+          <span className="truncate">{chipLabel(list, chip)}</span>
         </Button>
       }
     >
@@ -189,18 +188,21 @@ function Editor({
 }
 
 /**
- * Picks the field first, then edits a new chip for it. The field list is a
- * step of its own so that every field slots in without the trigger changing.
+ * "+ Filter": picks the field first, then edits a new chip for it. The field
+ * list is a step of its own so that every field slots in without the trigger
+ * changing. One chip per field, on or off, so it only offers the fields
+ * without one, in the order the list declares them, and goes once each has.
  */
-function AddChip({
+export function AddFilter({
   list,
-  fields: offered,
+  chips,
   onAdd,
 }: {
   list: Fields;
-  fields: readonly string[];
+  chips: Chip[];
   onAdd: (chip: Chip) => void;
 }) {
+  const offered = Object.keys(list.fields).filter((field) => !chips.some((chip) => chip.field === field));
   const [open, setOpen] = useState(false);
   const [field, setField] = useState<string | null>(null);
 
@@ -209,26 +211,28 @@ function AddChip({
     if (!next) setField(null);
   };
 
+  if (offered.length === 0) return null;
+
   return (
     <ControlSheet
       title={field === null ? "Filter by" : fieldOf(list, field)!.label}
       open={open}
       onOpenChange={openChange}
       trigger={
-        <Button type="button" variant="outline" size="sm" className="shrink-0 rounded-full">
+        <Button type="button" variant="chip" size="chip">
           <PlusIcon aria-hidden="true" />
           Filter
         </Button>
       }
     >
       {field === null ? (
-        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        <ul className="-mx-2 flex flex-col">
           {offered.map((field) => (
             <li key={field}>
               <Button
                 type="button"
                 variant="ghost"
-                className="w-full justify-start"
+                className="w-full justify-start rounded-chip px-2 text-base font-medium text-foreground"
                 onClick={() => setField(field)}
               >
                 {fieldOf(list, field)!.label}

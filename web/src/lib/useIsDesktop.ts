@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-// The same breakpoint the bottom bar treats as a phone's.
+// The same breakpoint the navigation treats as a phone's.
 const desktopQuery = "(min-width: 768px)";
 
 /**

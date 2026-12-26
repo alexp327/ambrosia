@@ -1,6 +1,5 @@
 import type { BacklogEntry } from "../../lib/api";
 import * as list from "../../listing/view";
-import { none } from "../../listing/view";
 import { releaseDate } from "../reviews/format";
 
 /**
@@ -83,9 +82,8 @@ export const backlogList: list.Vocabulary<SortKey, BacklogEntry> = {
       descending: "Z to A",
       ascending: "A to Z",
       startsAscending: true,
-      detail: (entry) => (entry.recommender === none ? "No recommender" : entry.recommender),
     },
-    // The row shows the date already.
+    // The row shows the recommender and the date already.
     { key: "recommended", label: "Date recommended", descending: "Newest first", ascending: "Oldest first" },
   ],
   defaultSort: { key: "priority", descending: true },

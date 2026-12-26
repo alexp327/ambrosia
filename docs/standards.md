@@ -161,9 +161,10 @@ if it is stale — a contract that is not diffable is a contract that drifts.
 ```
 web/src/
 ├── features/<feature>/   components, hooks and pure helpers for one feature
-├── chrome/               the header, bottom bar and footer every screen shares,
-│                         and the sign-in session around them
-├── listing/              filter chips, sort, pager and URL view every list shares; a
+├── chrome/               what every screen shares: the navigation, header, footer,
+│                         page title and save bar, and the sign-in session
+│                         around them
+├── listing/              search, filter chips, sort, pager and URL view every list shares; a
 │                         list declares its own fields in its feature
 ├── components/           controls more than one feature uses
 ├── components/ui/        shadcn components, added by its CLI and then owned
@@ -207,16 +208,30 @@ registry ships it that way and the CLI doesn't rewrite it; lint fails until you
 do.
 
 Design tokens live once, as CSS variables in the Tailwind theme. There is one
-theme, and it is dark: no `.dark` variant, no toggle (ADR-0010).
+theme, and it is dark: no `.dark` variant, no toggle (ADR-0010). Orange
+(`primary`) is for the main action, what is current or switched on, ratings,
+the marks "Already reviewed", "In Backlog" and "Priority", and focus;
+`destructive` is for deleting and for errors. Everything else is a grey, so the
+album art is the colour on the page.
 
 Phone first. Desktop is supported, but it comes second.
+
+Anything to press is at least 44px each way, drawn or not: a smaller control
+grows its tap area with a pseudo-element. Keyboard focus has one ring, set in
+`index.css`; a component only restates it to move it, and a text field turns
+its own border instead.
+
+Something docked to the edge of the screen covers nothing: `App` leaves room
+for the navigation and for a form's `SaveBar`, and the two are never docked to
+the same edge at once.
 
 Every animation has a `prefers-reduced-motion` fallback, a fade or nothing.
 Text and controls meet WCAG AA contrast.
 
-Copy: themed in headings, empty states and the footer. Plain in buttons and
-form labels ("Save", "Delete", "Rating"), because those are what a reader
-scans and what tests select by.
+Copy: plain, in normal case. Buttons and form labels most of all ("Save",
+"Delete", "Rating"), because those are what a reader scans and what tests
+select by. An empty state says what is missing and what to do about it. On a
+Review's page a field with nothing in it is left out rather than shown as empty.
 
 ## Testing
 

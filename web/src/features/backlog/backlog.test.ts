@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { addedOn, carriedFromBacklog } from "./backlog";
+import { addedOn, carriedFromBacklog, recommendation } from "./backlog";
+
+describe("recommendation", () => {
+  it("names who and when", () => {
+    expect(recommendation({ recommender: "Dad", dateRecommended: "2026-09-12" })).toEqual(["From Dad", ", 12 Sep 2026"]);
+  });
+
+  it("leaves out whichever isn't known", () => {
+    expect(recommendation({ recommender: "Dad", dateRecommended: null })).toEqual(["From Dad", ""]);
+    expect(recommendation({ recommender: "", dateRecommended: "2026-09-12" })).toEqual(["Recommended", " 12 Sep 2026"]);
+  });
+
+  it("says when nobody was noted", () => {
+    expect(recommendation({ recommender: "", dateRecommended: null })).toEqual(["No recommender", ""]);
+  });
+});
 
 describe("addedOn", () => {
   // The server stamps an instant; the reviewer reads the day it was on their

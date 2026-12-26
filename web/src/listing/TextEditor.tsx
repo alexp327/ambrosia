@@ -57,7 +57,6 @@ export function TextEditor({
     <div className="flex flex-col gap-4">
       <ToggleGroup
         type="single"
-        variant="outline"
         aria-label="Match"
         value={negated ? "isNot" : "is"}
         // Tapping the chosen item again would clear it; a chip is always one or the other.
@@ -76,14 +75,13 @@ export function TextEditor({
       />
 
       {error !== null ? (
-        <p className="m-0 text-sm text-destructive">Could not load the {label.toLowerCase()}s.</p>
+        <p className="text-sm text-destructive">Could not load the {label.toLowerCase()}s.</p>
       ) : (
         <ToggleGroup
           type="multiple"
-          variant="outline"
           aria-label={`${label}s`}
           orientation="vertical"
-          className="max-h-64 w-full flex-col flex-nowrap items-stretch overflow-y-auto"
+          className="-m-1 max-h-64 w-[calc(100%+0.5rem)] flex-col flex-nowrap items-stretch gap-1 overflow-y-auto p-1"
           value={shown.filter(({ value }) => values.includes(value)).map(({ key }) => key)}
           onValueChange={(keys) => {
             // Only the shown options can change; a picked one hidden by Find stays picked.

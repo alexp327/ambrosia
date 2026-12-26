@@ -1,17 +1,19 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { DicesIcon } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PageTitle } from "../../chrome/PageTitle";
 import { DatePicker } from "../../components/DatePicker";
 import { RecommenderInput } from "../../components/RecommenderInput";
 import { Toggle } from "../../components/Toggle";
 import type { BacklogEdit, BacklogEntry } from "../../lib/api";
 import { shortDate } from "../../lib/date";
-import { RecordInSleeve } from "../projects/RecordInSleeve";
-import { releaseYear } from "../reviews/format";
+import { ProjectHero, ProjectHeroSkeleton } from "../projects/ProjectHero";
+import { Rating } from "../reviews/RatingNumeral";
 import { WriteReview } from "../reviews/WriteReview";
 import { addedOn } from "./backlog";
-import { PriorityChip } from "./PriorityChip";
+import { PriorityFlag } from "./PriorityFlag";
 import { useBacklogEntry, useUpdateBacklogEntry } from "./queries";
 import { rollParameter, rollQuery } from "./random";
 import { useRoll } from "./useRoll";
@@ -37,76 +39,58 @@ export function BacklogEntryDetail() {
 
   if (error !== null) {
     return (
-      <Alert variant="destructive">
-        <AlertTitle>Could not load this Backlog entry</AlertTitle>
-        <AlertDescription>{error.message}</AlertDescription>
-      </Alert>
+      <>
+        <PageTitle>Backlog</PageTitle>
+        <Alert variant="destructive">
+          <AlertTitle>Could not load this Backlog entry</AlertTitle>
+          <AlertDescription>{error.message}</AlertDescription>
+        </Alert>
+      </>
     );
   }
-  if (entry === undefined) return <p className="m-0">Loading…</p>;
+  if (entry === undefined) return <ProjectHeroSkeleton />;
 
   // The same form Search opens, carrying this entry's Recommender and Date
   // Recommended as Search carries a result's.
   if (reviewing) {
-    return <WriteReview candidate={entry.project} backlogEntry={entry} onBack={() => setReviewing(false)} />;
+    return <WriteReview candidate={entry.project} backlogEntry={entry} onCancel={() => setReviewing(false)} />;
   }
 
   const { project, review } = entry;
 
   return (
     <article>
-      <header className="mb-3 flex items-center gap-3">
-        <RecordInSleeve url={project.coverArtUrl} title={project.title} />
-        <div className="min-w-0">
-          <h1 className="m-0 font-display text-4xl font-normal leading-tight tracking-wide">
-            {project.title}
-          </h1>
-          <p className="m-0 text-lg">{project.artist}</p>
-          <p className="m-0 text-sm text-muted-foreground">
-            {[project.type, releaseYear(project.firstReleaseDate), ...project.genres]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {entry.priority && (
-            <p className="m-0 mt-1">
-              <PriorityChip />
-            </p>
+      <ProjectHero project={project} home="/backlog">
+        {entry.priority && <PriorityFlag className="mt-2" />}
+        <div className="mt-4.5 flex flex-wrap gap-2.5">
+          {review === null ? (
+            <Button type="button" onClick={() => setReviewing(true)}>
+              Review it
+            </Button>
+          ) : (
+            // Straight into the edit form: a Redux Review starts from what was
+            // written last time. The Backlog stays lit while it's open.
+            <Button asChild>
+              <Link to={`/reviews/${review.id}`} state={{ from: "backlog", edit: true }}>
+                Revise Review
+              </Link>
+            </Button>
           )}
+          {rolledFrom !== null && <RollAgain projectId={project.id} query={rolledFrom} />}
+          <Remove projectId={project.id} />
         </div>
-      </header>
+      </ProjectHero>
 
-      <dl className="m-0 flex flex-col gap-3">
-        <Field label="Added">{addedOn(entry.dateAdded)}</Field>
+      {/* What they thought last time, as the Review's own page shows it. */}
+      {review !== null && <Rating rating={review.rating} />}
+
+      <dl className="mt-7 grid gap-x-14 gap-y-5 border-t pt-6 md:grid-cols-[auto_auto] md:justify-start">
         <Recommender entry={entry} />
         <DateRecommended entry={entry} />
-        <Priority entry={entry} />
-        {review !== null && (
-          <>
-            <Field label="Rated">
-              <span className="tabular-nums">{review.rating}/10</span>
-            </Field>
-            <Field label="Reviewed on">{shortDate(review.dateReviewed)}</Field>
-          </>
-        )}
+        <Field label="Added">{addedOn(entry.dateAdded)}</Field>
+        {review !== null && <Field label="Reviewed on">{shortDate(review.dateReviewed)}</Field>}
       </dl>
-
-      <div className="my-4 flex flex-wrap gap-3">
-        {review === null ? (
-          <Button type="button" onClick={() => setReviewing(true)}>
-            Review it
-          </Button>
-        ) : (
-          // Straight into the edit form: a Redux Review starts from what was
-          // written last time. The Backlog stays lit while it's open.
-          <Button asChild>
-            <Link to={`/reviews/${review.id}`} state={{ from: "backlog", edit: true }}>
-              Revise Review
-            </Link>
-          </Button>
-        )}
-        {rolledFrom !== null && <RollAgain projectId={project.id} query={rolledFrom} />}
-        <Remove projectId={project.id} />
-      </div>
+      <Priority entry={entry} />
     </article>
   );
 }
@@ -123,16 +107,14 @@ function Recommender({ entry }: { entry: BacklogEntry }) {
   if (!editing) {
     return (
       <Field label="Recommended by">
-        <span className="flex items-baseline gap-3">
-          {entry.recommender === "" ? (
-            <span className="text-muted-foreground">Nobody noted</span>
-          ) : (
-            entry.recommender
-          )}
+        <span className="flex items-center gap-3">
+          <span className={entry.recommender === "" ? "text-muted-foreground" : "wrap-anywhere"}>
+            {entry.recommender === "" ? "Nobody noted" : entry.recommender}
+          </span>
           <Button
             type="button"
-            variant="link"
-            className="h-auto px-0"
+            variant="chip"
+            size="chip"
             onClick={() => {
               setValue(entry.recommender);
               clearError();
@@ -159,7 +141,7 @@ function Recommender({ entry }: { entry: BacklogEntry }) {
         <Button type="submit" disabled={isPending}>
           {isPending ? "Saving…" : "Save"}
         </Button>
-        <Button type="button" variant="ghost" onClick={() => setEditing(false)} disabled={isPending}>
+        <Button type="button" variant="secondary" onClick={() => setEditing(false)} disabled={isPending}>
           Cancel
         </Button>
       </div>
@@ -178,10 +160,10 @@ function DateRecommended({ entry }: { entry: BacklogEntry }) {
 
   return (
     <div>
-      <dt id={`${id}-label`} className="text-xs tracking-wider text-muted-foreground uppercase">
+      <dt id={`${id}-label`} className="text-sm text-muted-foreground">
         Date recommended
       </dt>
-      <dd className="m-0 mt-0.5 flex flex-col gap-2">
+      <dd className="mt-1 flex flex-col gap-2">
         <DatePicker
           id={id}
           label="Date recommended"
@@ -203,7 +185,7 @@ function Priority({ entry }: { entry: BacklogEntry }) {
   const { save, error } = useSaveEdit(entry.project.id);
 
   return (
-    <div>
+    <div className="mt-5 max-w-sm">
       <Toggle
         label="Priority"
         description="Listed first in the Backlog"
@@ -261,10 +243,11 @@ function RollAgain({ projectId, query }: { projectId: string; query: string }) {
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="secondary"
       disabled={isPending}
       onClick={() => roll(rollQuery(readView(query)), projectId)}
     >
+      <DicesIcon aria-hidden="true" />
       Roll again
     </Button>
   );
@@ -281,7 +264,7 @@ function Remove({ projectId }: { projectId: string }) {
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="secondary"
       disabled={isPending}
       onClick={() => void takeOff(projectId, () => navigate("/backlog"))}
     >
@@ -293,8 +276,8 @@ function Remove({ projectId }: { projectId: string }) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs tracking-wider text-muted-foreground uppercase">{label}</dt>
-      <dd className="m-0 mt-0.5">{children}</dd>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="mt-1 font-medium">{children}</dd>
     </div>
   );
 }

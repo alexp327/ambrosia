@@ -17,7 +17,7 @@ function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
 }
 
 function PaginationContent({ className, ...props }: React.ComponentProps<"ul">) {
-  return <ul data-slot="pagination-content" className={cn("flex flex-row items-center gap-1", className)} {...props} />;
+  return <ul data-slot="pagination-content" className={cn("flex flex-row items-center md:gap-1", className)} {...props} />;
 }
 
 function PaginationItem({ ...props }: React.ComponentProps<"li">) {
@@ -33,7 +33,7 @@ type PaginationLinkProps = {
 // that it exports only a component.
 function PaginationLink({ className, isActive, size = "icon", ...props }: PaginationLinkProps) {
   return (
-    <Button asChild variant={isActive ? "outline" : "ghost"} size={size} className={className}>
+    <Button asChild variant={isActive ? "secondary" : "ghost"} size={size} className={cn("tabular-nums max-md:h-11 max-md:min-w-11 max-md:px-0", size === "icon" && "max-md:w-11", className)}>
       <a
         aria-current={isActive ? "page" : undefined}
         data-slot="pagination-link"
@@ -49,7 +49,7 @@ function PaginationPrevious({ className, ...props }: React.ComponentProps<typeof
     <PaginationLink
       aria-label="Go to previous page"
       size="default"
-      className={cn("gap-1 px-2.5 sm:pl-2.5", className)}
+      className={cn("gap-1 md:px-3", className)}
       {...props}
     >
       <ChevronLeftIcon />
@@ -63,7 +63,7 @@ function PaginationNext({ className, ...props }: React.ComponentProps<typeof Pag
     <PaginationLink
       aria-label="Go to next page"
       size="default"
-      className={cn("gap-1 px-2.5 sm:pr-2.5", className)}
+      className={cn("gap-1 md:px-3", className)}
       {...props}
     >
       <span className="hidden sm:block">Next</span>
@@ -77,7 +77,7 @@ function PaginationEllipsis({ className, ...props }: React.ComponentProps<"span"
     <span
       aria-hidden
       data-slot="pagination-ellipsis"
-      className={cn("flex size-9 items-center justify-center", className)}
+      className={cn("flex h-9 w-6 items-center justify-center md:w-9", className)}
       {...props}
     >
       <MoreHorizontalIcon className="size-4" />

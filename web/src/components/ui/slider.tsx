@@ -40,7 +40,7 @@ function Slider({
       <SliderPrimitive.Track
         data-slot="slider-track"
         className={cn(
-          "relative grow overflow-hidden rounded-full data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1.5",
+          "relative grow overflow-hidden rounded-full data-[orientation=horizontal]:h-2 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1.5",
           children === undefined
             ? "bg-muted"
             : "rounded-none data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full",
@@ -59,7 +59,7 @@ function Slider({
           key={index}
           aria-labelledby={labelledBy}
           className={cn(
-            "block size-4 shrink-0 rounded-full border border-primary bg-cream shadow-sm ring-ring/50 transition-[color,box-shadow] motion-reduce:transition-none hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50",
+            "relative block size-5 shrink-0 after:absolute after:-inset-3 rounded-full bg-foreground shadow-sm disabled:pointer-events-none disabled:opacity-50",
             thumbClassName,
           )}
         />

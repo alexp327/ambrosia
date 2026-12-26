@@ -128,7 +128,6 @@ function RangeEditor({
     <div className="flex flex-col gap-4">
       <ToggleGroup
         type="single"
-        variant="outline"
         aria-label="Compare"
         value={mode}
         onValueChange={(value) => value !== "" && setMode(value as Mode)}
@@ -173,7 +172,7 @@ function End({
   end: (id: string, label: string, value: string, onChange: (value: string) => void) => ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <Label id={`${id}-label`} htmlFor={id} className="text-muted-foreground">
         {label}
       </Label>

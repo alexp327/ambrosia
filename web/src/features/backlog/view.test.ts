@@ -142,8 +142,9 @@ describe("sortBy", () => {
 describe("rowDetail", () => {
   const entry = { recommender: "Mom", dateRecommended: "2026-01-03" } as BacklogEntry;
 
-  it("adds nothing for date recommended, which the row already shows", () => {
+  it("adds nothing for the recommender or date recommended, which the row already shows", () => {
     expect(rowDetail(entry, { key: "recommended", descending: true })).toBeUndefined();
+    expect(rowDetail(entry, { key: "recommender", descending: false })).toBeUndefined();
     expect(rowDetail(entry, defaultSort)).toBeUndefined();
   });
 });

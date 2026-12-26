@@ -37,7 +37,6 @@ export function ContainsEditor({
     >
       <ToggleGroup
         type="single"
-        variant="outline"
         aria-label="Match"
         value={negated ? "isNot" : "is"}
         // Tapping the chosen item again would clear it; a chip is always one or the other.

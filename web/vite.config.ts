@@ -7,7 +7,7 @@ import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
 /**
- * Which build this is, for the footer's catalogue number. The image build has
+ * Which build this is, for the footer. The image build has
  * no .git, so CI passes the commit in as APP_COMMIT; a build from a checkout
  * asks git; anything else is a dev build.
  */
