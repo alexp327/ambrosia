@@ -5,8 +5,9 @@
  * (ADR-0010). Near-black surfaces and one orange accent, so the album art is
  * the only other colour on a page.
  *
- * Orange means the main action, the current section, a rating or focus, and
- * nothing else. Danger is for deleting and for errors. Every text pairing here
+ * Orange means the main action, what is current or switched on, a rating, a
+ * mark on something already reviewed, in the Backlog or a priority, or focus,
+ * and nothing else. Danger is for deleting and for errors. Every text pairing here
  * clears WCAG AA (4.5:1), and the control border clears 3:1 on both the page
  * and a field.
  */

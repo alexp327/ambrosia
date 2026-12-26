@@ -21,6 +21,7 @@ export const appearance: ComponentProps<typeof ClerkProvider>["appearance"] = {
     colorRing: "var(--color-ring)",
     colorDanger: "var(--color-destructive)",
     fontFamily: "var(--font-sans)",
+    // A length, because Clerk does arithmetic on it: --radius-chip.
     borderRadius: "0.625rem",
   },
   elements: {

@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils";
 import { PageTitle } from "../../chrome/PageTitle";
 import { EmptyState } from "../../components/EmptyState";
 import type { ProjectCandidate } from "../../lib/api";
-import { SearchField } from "../../listing/SearchField";
+import { SearchField } from "../../components/SearchField";
 import { AddToBacklog } from "../backlog/AddToBacklog";
 import { WriteReview } from "../reviews/WriteReview";
-import { releaseYear } from "../reviews/format";
+import { typeAndYear } from "../reviews/format";
 import { ProjectSummary, rowClass, RowsSkeleton, rowTitleClass } from "./ProjectRow";
 import { useProjectSearch, useRetryFailedSearch } from "./queries";
 
@@ -144,7 +144,7 @@ function Result({
 }) {
   const id = useId();
   const { title, artist, existingReviewId, backlogEntry } = candidate;
-  const facts = [candidate.type, releaseYear(candidate.firstReleaseDate)].filter(Boolean).join(" · ");
+  const facts = typeAndYear(candidate);
   const stretched =
     "max-w-full truncate outline-none after:absolute after:inset-0 after:z-1 after:rounded-panel after:outline-offset-2 after:outline-ring focus-visible:after:outline-2";
 

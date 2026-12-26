@@ -4,8 +4,9 @@ import { Column } from "./Column";
 /**
  * The app's name and the account menu. On a desktop the name heads the
  * sidebar; on a phone the page's own title is enough, so there it is only read
- * out. The menu sits at the end of that title's line on both, and takes no
- * height of its own; its tap area runs past the picture, into the margin. It is Clerk's: who is signed in, and the way out.
+ * out. The menu, Clerk's, is who is signed in and the way out. It sits at the
+ * end of that title's line on both, and takes no height of its own; its tap
+ * area runs past the picture, into the margin.
  */
 export function Header() {
   return (

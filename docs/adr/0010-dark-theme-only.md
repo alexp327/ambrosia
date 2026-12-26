@@ -19,8 +19,9 @@ One theme, dark. The design tokens are defined once, in `web/src/index.css`,
 with no `.dark` variant and no theme toggle. `color-scheme: dark`.
 
 Near-black surfaces, one typeface (Geist) and one accent, orange `#ff6b1a`, so
-the art supplies the colour. Orange means the main action, the current section,
-a rating or focus, and nothing else. Red is for deleting and for errors.
+the art supplies the colour. Orange means the main action, what is current or
+switched on, a rating, a mark (already reviewed, in the Backlog, a priority) or
+focus, and nothing else. Red is for deleting and for errors.
 
 Dark, because covers read best on near-black, and the glow behind a cover on
 its own page only works there. A light version would be a second design, not a

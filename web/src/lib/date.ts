@@ -6,8 +6,6 @@
  */
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-export const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 const fullMonths = [
   "January",
   "February",
@@ -22,6 +20,7 @@ const fullMonths = [
   "November",
   "December",
 ];
+export const months = fullMonths.map((month) => month.slice(0, 3));
 
 /** Local midnight on the given day. */
 export function fromIsoDate(iso: string): Date {
@@ -45,8 +44,7 @@ export function localToday(now: Date = new Date()): string {
  * the same on every device.
  */
 export function longDate(iso: string): string {
-  const date = fromIsoDate(iso);
-  return `${weekdays[date.getDay()]} · ${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+  return `${weekdays[fromIsoDate(iso).getDay()]} · ${shortDate(iso)}`;
 }
 
 /** "3 Oct 2026": without the weekday, for where space is short. */

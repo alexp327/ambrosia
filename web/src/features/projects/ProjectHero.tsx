@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { BackButton } from "../../chrome/BackButton";
 import type { Project } from "../../lib/api";
-import { releaseYear } from "../reviews/format";
+import { typeAndYear } from "../reviews/format";
 import { CoverArt } from "./CoverArt";
 
 /** Past this a title is set smaller, so one that runs to a sentence still leaves room for the page. */
@@ -46,7 +46,7 @@ export function ProjectHero({
           </h1>
           <p className="mt-1 text-lg wrap-anywhere">{artist}</p>
           <p className="text-sm text-muted-foreground">
-            {[project.type, releaseYear(project.firstReleaseDate), ...project.genres].filter(Boolean).join(" · ")}
+            {[typeAndYear(project), ...project.genres].filter(Boolean).join(" · ")}
           </p>
           {children}
         </div>

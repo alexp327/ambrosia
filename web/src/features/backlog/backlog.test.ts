@@ -3,16 +3,16 @@ import { addedOn, carriedFromBacklog, recommendation } from "./backlog";
 
 describe("recommendation", () => {
   it("names who and when", () => {
-    expect(recommendation({ recommender: "Dad", dateRecommended: "2026-09-12" })).toBe("From Dad, 12 Sep 2026");
+    expect(recommendation({ recommender: "Dad", dateRecommended: "2026-09-12" })).toEqual(["From Dad", ", 12 Sep 2026"]);
   });
 
   it("leaves out whichever isn't known", () => {
-    expect(recommendation({ recommender: "Dad", dateRecommended: null })).toBe("From Dad");
-    expect(recommendation({ recommender: "", dateRecommended: "2026-09-12" })).toBe("Recommended 12 Sep 2026");
+    expect(recommendation({ recommender: "Dad", dateRecommended: null })).toEqual(["From Dad", ""]);
+    expect(recommendation({ recommender: "", dateRecommended: "2026-09-12" })).toEqual(["Recommended", " 12 Sep 2026"]);
   });
 
   it("says when nobody was noted", () => {
-    expect(recommendation({ recommender: "", dateRecommended: null })).toBe("No recommender");
+    expect(recommendation({ recommender: "", dateRecommended: null })).toEqual(["No recommender", ""]);
   });
 });
 

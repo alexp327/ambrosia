@@ -141,14 +141,17 @@ export function tileDetail(review: Review, sort: Sort): string | undefined {
 
 /**
  * The Reviews in runs of the month they were reviewed in, for a list sorted by
- * it. The order is the list's own; nothing is moved to join a run.
+ * it. The order is the list's own; nothing is moved to join a run. Undefined
+ * when a month would come up twice: the rows are still the last sort's, on
+ * screen until this one's arrive.
  */
-export function reviewMonths(reviews: readonly Review[]): { month: string; reviews: Review[] }[] {
+export function reviewMonths(reviews: readonly Review[]): { month: string; reviews: Review[] }[] | undefined {
   const months: { month: string; reviews: Review[] }[] = [];
   for (const review of reviews) {
     const month = monthAndYear(review.dateReviewed);
     const last = months.at(-1);
     if (last?.month === month) last.reviews.push(review);
+    else if (months.some((earlier) => earlier.month === month)) return undefined;
     else months.push({ month, reviews: [review] });
   }
   return months;

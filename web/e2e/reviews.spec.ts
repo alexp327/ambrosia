@@ -555,6 +555,31 @@ test("searching narrows the list to what was typed, and the URL keeps it", async
   await expect(page.getByRole("heading", { name: acidRap.title })).toBeHidden();
 });
 
+test("clearing a search that matched nothing keeps the search in hand while the list loads", async ({ page }) => {
+  await page.goto("/?q=nothing-is-called-this");
+  const box = page.getByRole("searchbox", { name: "Search Reviews" });
+  await expect(page.getByText("No review matches")).toBeVisible();
+
+  // Held open, so what shows while the whole list loads can be seen.
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => {
+    void page.route("**/api/reviews?*", async (route) => {
+      resolve();
+      await new Promise<void>((held) => (answer = held));
+      await route.continue();
+    });
+  });
+  await box.fill("");
+  await asked;
+  await expect(page.getByText("No review matches")).toBeHidden();
+  await expect(page.getByText("No reviews yet")).toBeHidden();
+  await expect(box).toBeFocused();
+
+  answer();
+  await expect(rowFor(page, illmatic.title)).toBeVisible();
+  await expect(box).toBeFocused();
+});
+
 test("editing a review shows the new rating straight away", async ({ page }) => {
   await page.goto("/");
   await rowFor(page, illmatic.title).click();
@@ -860,7 +885,7 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
   await expect(page.getByRole("button", { name: /^Date recommended / })).toHaveText(recommendedOn);
   await page.getByRole("button", { name: "Cancel" }).click();
 
-  // With its chip, and ahead of every entry that isn't a priority — whatever
+  // Marked, and ahead of every entry that isn't a priority — whatever
   // else the database holds, priority or not.
   await backlogTab(page).click();
   const rows = backlogRows(page);
@@ -888,15 +913,15 @@ test("a Backlog entry added as a priority with a Date Recommended leads the Back
   await expect(backlogTab(page)).toHaveAttribute("aria-current", "page");
 
   // Unmarked and marked again where it's read.
-  const chip = page.getByRole("main").getByRole("img", { name: "Priority" });
+  const mark = page.getByRole("main").getByRole("img", { name: "Priority" });
   const priority = page.getByRole("switch", { name: "Priority" });
-  await expect(chip).toBeVisible();
+  await expect(mark).toBeVisible();
   await expect(priority).toBeChecked();
   await priority.click();
   await expect(priority).not.toBeChecked();
-  await expect(chip).toBeHidden();
+  await expect(mark).toBeHidden();
   await priority.click();
-  await expect(chip).toBeVisible();
+  await expect(mark).toBeVisible();
 
   // Cleared and set again where it's read.
   const onPage = page.getByRole("main").getByRole("button", { name: /^Date recommended / });

@@ -20,12 +20,13 @@ export function carriedFromBacklog(
 
 /**
  * Who said to listen and when, on one line of a row: "From Dad, 12 Sep 2026".
- * Whichever isn't known is left out, and neither says so.
+ * Whichever isn't known is left out, and neither says so. In two parts, so a
+ * long name can be cut short without taking the date with it.
  */
-export function recommendation({ recommender, dateRecommended }: CandidateBacklogEntry): string {
-  const date = dateRecommended === null ? null : shortDate(dateRecommended);
-  if (recommender === "") return date === null ? "No recommender" : `Recommended ${date}`;
-  return [`From ${recommender}`, date].filter(Boolean).join(", ");
+export function recommendation({ recommender, dateRecommended }: CandidateBacklogEntry): [who: string, when: string] {
+  const date = dateRecommended === null ? "" : shortDate(dateRecommended);
+  if (recommender === "") return date === "" ? ["No recommender", ""] : ["Recommended", ` ${date}`];
+  return [`From ${recommender}`, date === "" ? "" : `, ${date}`];
 }
 
 /**

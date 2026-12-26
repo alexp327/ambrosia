@@ -1,5 +1,5 @@
 import type { BacklogEntry, CandidateBacklogEntry, ProjectCandidate, PickedCandidate } from "../../lib/api";
-import { releaseYear } from "../reviews/format";
+import { typeAndYear } from "../reviews/format";
 
 /**
  * What can be reviewed: a search result, or a Project already stored — a
@@ -51,7 +51,5 @@ export function pickedCandidate(candidate: Reviewable): PickedCandidate {
  * year, in the order a person scans them.
  */
 export function candidateFacts(candidate: Reviewable): string {
-  return [candidate.artist, candidate.type, releaseYear(candidate.firstReleaseDate)]
-    .filter(Boolean)
-    .join(" · ");
+  return [candidate.artist, typeAndYear(candidate)].filter(Boolean).join(" · ");
 }

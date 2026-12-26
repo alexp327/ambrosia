@@ -209,7 +209,8 @@ do.
 
 Design tokens live once, as CSS variables in the Tailwind theme. There is one
 theme, and it is dark: no `.dark` variant, no toggle (ADR-0010). Orange
-(`primary`) is for the main action, the current section, ratings and focus;
+(`primary`) is for the main action, what is current or switched on, ratings,
+the marks "Already reviewed", "In Backlog" and "Priority", and focus;
 `destructive` is for deleting and for errors. Everything else is a grey, so the
 album art is the colour on the page.
 
@@ -217,7 +218,8 @@ Phone first. Desktop is supported, but it comes second.
 
 Anything to press is at least 44px each way, drawn or not: a smaller control
 grows its tap area with a pseudo-element. Keyboard focus has one ring, set in
-`index.css`; a component only restates it to move it.
+`index.css`; a component only restates it to move it, and a text field turns
+its own border instead.
 
 Something docked to the edge of the screen covers nothing: `App` leaves room
 for the navigation and for a form's `SaveBar`, and the two are never docked to
@@ -228,8 +230,8 @@ Text and controls meet WCAG AA contrast.
 
 Copy: plain, in normal case. Buttons and form labels most of all ("Save",
 "Delete", "Rating"), because those are what a reader scans and what tests
-select by. An empty state says what is missing and what to do about it. A field
-with nothing in it is left out rather than shown as empty.
+select by. An empty state says what is missing and what to do about it. On a
+Review's page a field with nothing in it is left out rather than shown as empty.
 
 ## Testing
 

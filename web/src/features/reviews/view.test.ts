@@ -522,10 +522,14 @@ describe("reviewMonths", () => {
   });
 
   it("tells the same month of two years apart", () => {
-    expect(reviewMonths([on("2026-01-05"), on("2025-01-05")]).map(({ month }) => month)).toEqual([
+    expect(reviewMonths([on("2026-01-05"), on("2025-01-05")])?.map(({ month }) => month)).toEqual([
       "January 2026",
       "January 2025",
     ]);
+  });
+
+  it("has no groups for Reviews in another order, where a month would come up twice", () => {
+    expect(reviewMonths([on("2026-12-20"), on("2026-11-30"), on("2026-12-01")])).toBeUndefined();
   });
 
   it("has no groups for no Reviews", () => {

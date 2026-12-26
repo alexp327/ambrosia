@@ -50,9 +50,10 @@ export function FilterChips({
     <div
       ref={row}
       // Out to the screen's edges, so a chip scrolls off the screen rather
-      // than off the column, and the fades sit in the margin.
+      // than off the column, and the fades sit in the margin. The same above and
+      // below, where the row would otherwise cut off a focus ring.
       className={cn(
-        "-mx-4 flex items-center gap-2 overflow-x-auto px-4 md:-mx-10 md:px-10",
+        "-mx-4 -my-1 flex items-center gap-2 overflow-x-auto px-4 py-1 md:-mx-10 md:px-10",
         before && "mask-l-from-[calc(100%-2rem)]",
         after && "mask-r-from-[calc(100%-2rem)]",
       )}
@@ -61,8 +62,7 @@ export function FilterChips({
         <div
           key={chip.field}
           className={cn(
-            // Rings turned inwards: the row would cut off one drawn outside.
-            "flex shrink-0 items-center rounded-chip bg-card pl-2.5 *:-outline-offset-2",
+            "flex shrink-0 items-center rounded-chip bg-card pl-2.5",
             chip.off && "text-muted-foreground",
           )}
         >
@@ -87,7 +87,7 @@ export function FilterChips({
         type="button"
         variant="ghost"
         size="chip"
-        className="shrink-0 text-sm -outline-offset-2"
+        className="shrink-0 text-sm"
         onClick={() => onChange([])}
       >
         Clear filters

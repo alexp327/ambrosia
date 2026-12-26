@@ -1,4 +1,4 @@
-/** The bar's sections. */
+/** The app's sections, as the navigation lists them. */
 const tabs = ["reviews", "search", "backlog"] as const;
 export type Tab = (typeof tabs)[number];
 
@@ -9,7 +9,7 @@ export type Tab = (typeof tabs)[number];
 export type Origin = { from: Tab };
 
 /**
- * Which section the bar highlights for an address and the router state it was
+ * Which section the navigation highlights for an address and the router state it was
  * reached with. A Backlog entry is the Backlog's. A Review belongs to whichever
  * tab opened it; with no origin — a direct link, a reload of one — it falls
  * back to Reviews. Anything else that isn't another tab's own screen is part

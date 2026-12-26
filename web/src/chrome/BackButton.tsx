@@ -3,8 +3,8 @@ import { useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 
 /**
- * Back to where the reader came from, with its filters, page and scroll as
- * they left them, or to `home` when this page is the first they opened.
+ * Back to where the reader came from, a list with the filters and page its URL
+ * holds, or to `home` when this page is the first they opened.
  */
 export function BackButton({ home }: { home: string }) {
   const navigate = useNavigate();

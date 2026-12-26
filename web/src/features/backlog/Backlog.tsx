@@ -11,7 +11,7 @@ import { ListToolbar } from "../../listing/ListToolbar";
 import { useListing } from "../../listing/useListing";
 import { activeChips } from "../../listing/view";
 import { ProjectSummary, rowClass, RowsSkeleton, rowTitleClass } from "../projects/ProjectRow";
-import { releaseYear } from "../reviews/format";
+import { typeAndYear } from "../reviews/format";
 import { recommendation } from "./backlog";
 import { PriorityFlag } from "./PriorityFlag";
 import { useBacklog, useBacklogPickerValues } from "./queries";
@@ -43,7 +43,9 @@ const filterable = { ...backlogList, useTextOptions };
 export function Backlog() {
   const { view, page, error, showView, pager } = useListing(backlogList, useBacklog);
   const narrowed = activeChips(view).length > 0 || view.q !== undefined;
-  const bare = page?.total === 0 && !narrowed;
+  const nothing = page?.total === 0 && !narrowed;
+  // Not while the page is still the last view's, a search that matched nothing.
+  const bare = nothing && pager.settled;
 
   // From everything the filters and search leave, not only the rows on
   // screen, and onto its page rather than the Review form: the reviewer
@@ -79,7 +81,7 @@ export function Backlog() {
           <AlertTitle>Could not load the Backlog</AlertTitle>
           <AlertDescription>{error.message}</AlertDescription>
         </Alert>
-      ) : page === undefined ? (
+      ) : page === undefined || (nothing && !bare) ? (
         <div role="status">
           <span className="sr-only">Loading…</span>
           <RowsSkeleton />
@@ -135,7 +137,8 @@ export function Backlog() {
 function BacklogRow({ entry, detail }: { entry: BacklogEntry; detail?: string }) {
   const id = useId();
   const { project, priority } = entry;
-  const facts = [project.type, releaseYear(project.firstReleaseDate)].filter(Boolean).join(" · ");
+  const facts = typeAndYear(project);
+  const [who, when] = recommendation(entry);
 
   return (
     <Link
@@ -154,7 +157,10 @@ function BacklogRow({ entry, detail }: { entry: BacklogEntry; detail?: string })
           </span>
           {facts !== "" && <span className="shrink-0 whitespace-pre"> · {facts}</span>}
         </p>
-        <p>{recommendation(entry)}</p>
+        <p className="flex">
+          <span className="truncate">{who}</span>
+          <span className="shrink-0 whitespace-pre">{when}</span>
+        </p>
       </ProjectSummary>
       {priority && <PriorityFlag id={`${id}-priority`} />}
     </Link>

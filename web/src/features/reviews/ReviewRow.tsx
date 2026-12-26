@@ -1,7 +1,7 @@
 import { InboxIcon } from "lucide-react";
 import type { Review } from "../../lib/api";
 import { ProjectSummary, rowClass, rowTitleClass } from "../projects/ProjectRow";
-import { releaseYear } from "./format";
+import { typeAndYear } from "./format";
 import { Score } from "./RatingNumeral";
 import { ReviewLink } from "./ReviewLink";
 
@@ -36,7 +36,7 @@ export function ReviewRow({
             </Heading>
             <p id={id.artist}>{project.artist}</p>
             <p>
-              {[project.type, releaseYear(project.firstReleaseDate)].filter(Boolean).join(" · ")}
+              {typeAndYear(project)}
               {review.ownedPhysically && (
                 <>
                   {" · "}

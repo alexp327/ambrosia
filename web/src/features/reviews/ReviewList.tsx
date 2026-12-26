@@ -46,9 +46,12 @@ export function ReviewList() {
   const { layout, pickLayout } = useLayout();
   const filtering = activeChips(view).length > 0;
   const narrowed = filtering || view.q !== undefined;
-  const total = page?.total;
+  const nothing = page?.total === 0 && !narrowed;
+  // Zero from the last view, a search that matched nothing, says nothing yet
+  // about this one.
+  const waiting = page === undefined || (nothing && !pager.settled);
   // A library with nothing in it has nothing to narrow or arrange.
-  const bare = total === 0 && !narrowed && view.chips.length === 0;
+  const bare = nothing && !waiting && view.chips.length === 0;
 
   return (
     <>
@@ -70,7 +73,7 @@ export function ReviewList() {
           <AlertTitle>Could not load your reviews</AlertTitle>
           <AlertDescription>{error.message}</AlertDescription>
         </Alert>
-      ) : page === undefined ? (
+      ) : waiting ? (
         <div role="status">
           <span className="sr-only">Loading…</span>
           {layout === "covers" ? <CoversSkeleton /> : <RowsSkeleton />}
@@ -167,8 +170,9 @@ function Reviews({ reviews, sort, layout }: { reviews: Review[]; sort: Sort; lay
     );
   }
 
-  if (sort.key === "reviewed") {
-    return reviewMonths(reviews).map(({ month, reviews }) => (
+  const months = sort.key === "reviewed" ? reviewMonths(reviews) : undefined;
+  if (months !== undefined) {
+    return months.map(({ month, reviews }) => (
       <section key={month} className="mt-5 first-of-type:mt-2 md:first-of-type:mt-0">
         <h2 className="mb-1 text-sm font-semibold text-muted-foreground">{month}</h2>
         <Rows label={`Reviews, ${month}`} reviews={reviews} sort={sort} heading="h3" />

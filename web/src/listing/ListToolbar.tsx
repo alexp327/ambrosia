@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AddFilter, FilterChips } from "./FilterChips";
-import { SearchField } from "./SearchField";
+import { SearchField } from "../components/SearchField";
 import { SortControl } from "./SortControl";
 import type { TextOptions } from "./TextEditor";
 import { changeView, type ListView, type Vocabulary } from "./view";

@@ -16,7 +16,6 @@ const buttonVariants = cva(
         // A list's toolbar and lone icons: quieter than anything with a colour.
         chip: "rounded-chip bg-card text-sm font-medium hover:bg-secondary [&_svg]:text-muted-foreground",
         ghost: "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
         // None under 44px: comfortably tappable on a phone, which comes first.
