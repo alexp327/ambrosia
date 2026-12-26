@@ -19,6 +19,16 @@ export function carriedFromBacklog(
 }
 
 /**
+ * Who said to listen and when, on one line of a row: "From Dad, 12 Sep 2026".
+ * Whichever isn't known is left out, and neither says so.
+ */
+export function recommendation({ recommender, dateRecommended }: CandidateBacklogEntry): string {
+  const date = dateRecommended === null ? null : shortDate(dateRecommended);
+  if (recommender === "") return date === null ? "No recommender" : `Recommended ${date}`;
+  return [`From ${recommender}`, date].filter(Boolean).join(", ");
+}
+
+/**
  * The server stamps an instant; the reviewer reads the day it fell on in their
  * own calendar.
  */
