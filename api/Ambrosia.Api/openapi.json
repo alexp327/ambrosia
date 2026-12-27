@@ -706,6 +706,35 @@
           }
         }
       }
+    },
+    "/api/stats": {
+      "get": {
+        "tags": [
+          "Ambrosia.Api"
+        ],
+        "operationId": "GetStats",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -918,6 +947,28 @@
           }
         }
       },
+      "DecadeStanding": {
+        "required": [
+          "decade",
+          "reviews",
+          "averageRating"
+        ],
+        "type": "object",
+        "properties": {
+          "decade": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reviews": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "averageRating": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "ListPageOfBacklogEntryResponse": {
         "required": [
           "items",
@@ -951,6 +1002,86 @@
             }
           },
           "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NameRanking": {
+        "required": [
+          "minimum",
+          "standings"
+        ],
+        "type": "object",
+        "properties": {
+          "minimum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "standings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NameStanding"
+            }
+          }
+        }
+      },
+      "NameRankings": {
+        "required": [
+          "mostReviewed",
+          "highestAverage"
+        ],
+        "type": "object",
+        "properties": {
+          "mostReviewed": {
+            "$ref": "#/components/schemas/NameRanking"
+          },
+          "highestAverage": {
+            "$ref": "#/components/schemas/NameRanking"
+          }
+        }
+      },
+      "NameStanding": {
+        "required": [
+          "name",
+          "reviews",
+          "averageRating"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "reviews": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "averageRating": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "PeriodCount": {
+        "required": [
+          "year",
+          "month",
+          "reviews"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reviews": {
             "type": "integer",
             "format": "int32"
           }
@@ -1186,6 +1317,23 @@
           }
         }
       },
+      "RatingCount": {
+        "required": [
+          "rating",
+          "reviews"
+        ],
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reviews": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ReviewResponse": {
         "required": [
           "id",
@@ -1240,6 +1388,125 @@
           }
         }
       },
+      "StatsResponse": {
+        "required": [
+          "year",
+          "years",
+          "reviews",
+          "averageRating",
+          "ownedPhysically",
+          "ratings",
+          "periods",
+          "topRated",
+          "artists",
+          "recommenders",
+          "withoutRecommender",
+          "decades",
+          "withoutReleaseDate"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "years": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "reviews": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "averageRating": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "ownedPhysically": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ratings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RatingCount"
+            }
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PeriodCount"
+            }
+          },
+          "topRated": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TopRatedReview"
+            }
+          },
+          "artists": {
+            "$ref": "#/components/schemas/NameRankings"
+          },
+          "recommenders": {
+            "$ref": "#/components/schemas/NameRankings"
+          },
+          "withoutRecommender": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "decades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecadeStanding"
+            }
+          },
+          "withoutReleaseDate": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TopRatedReview": {
+        "required": [
+          "id",
+          "title",
+          "artist",
+          "coverArtUrl",
+          "rating"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "coverArtUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rating": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "UpdateBacklogEntryRequest": {
         "type": "object",
         "properties": {
@@ -1275,11 +1542,9 @@
         "type": "object",
         "properties": {
           "rating": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "format": "int32"
           },

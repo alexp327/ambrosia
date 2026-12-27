@@ -1,5 +1,5 @@
 /** The app's sections, as the navigation lists them. */
-const tabs = ["reviews", "search", "backlog"] as const;
+const tabs = ["reviews", "search", "backlog", "stats"] as const;
 export type Tab = (typeof tabs)[number];
 
 /**
@@ -18,7 +18,8 @@ export type Origin = { from: Tab };
 export function activeTab(pathname: string, state?: unknown): Tab {
   if (pathname === "/search") return "search";
   if (pathname === "/backlog" || pathname.startsWith("/backlog/")) return "backlog";
-  if (pathname.startsWith("/reviews/") && originOf(state) === "backlog") return "backlog";
+  if (pathname === "/stats") return "stats";
+  if (pathname.startsWith("/reviews/")) return originOf(state) ?? "reviews";
   return "reviews";
 }
 

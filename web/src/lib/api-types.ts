@@ -132,6 +132,22 @@ export interface paths {
         patch: operations["UpdateBacklogEntry"];
         trace?: never;
     };
+    "/api/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -188,6 +204,14 @@ export interface components {
             /** @default false */
             removeFromBacklog: boolean;
         };
+        DecadeStanding: {
+            /** Format: int32 */
+            decade: number;
+            /** Format: int32 */
+            reviews: number;
+            /** Format: double */
+            averageRating: number;
+        };
         ListPageOfBacklogEntryResponse: {
             items: components["schemas"]["BacklogEntryResponse"][];
             /** Format: int32 */
@@ -197,6 +221,30 @@ export interface components {
             items: components["schemas"]["ReviewResponse"][];
             /** Format: int32 */
             total: number;
+        };
+        NameRanking: {
+            /** Format: int32 */
+            minimum: number;
+            standings: components["schemas"]["NameStanding"][];
+        };
+        NameRankings: {
+            mostReviewed: components["schemas"]["NameRanking"];
+            highestAverage: components["schemas"]["NameRanking"];
+        };
+        NameStanding: {
+            name: string;
+            /** Format: int32 */
+            reviews: number;
+            /** Format: double */
+            averageRating: number;
+        };
+        PeriodCount: {
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            month: null | number;
+            /** Format: int32 */
+            reviews: number;
         };
         PickedCandidate: {
             /** Format: uuid */
@@ -242,6 +290,12 @@ export interface components {
             genres: string[];
             coverArtUrl: null | string;
         };
+        RatingCount: {
+            /** Format: int32 */
+            rating: number;
+            /** Format: int32 */
+            reviews: number;
+        };
         ReviewResponse: {
             /** Format: uuid */
             id: string;
@@ -258,6 +312,36 @@ export interface components {
             inBacklog: boolean;
             project: components["schemas"]["ProjectResponse"];
         };
+        StatsResponse: {
+            /** Format: int32 */
+            year: null | number;
+            years: number[];
+            /** Format: int32 */
+            reviews: number;
+            /** Format: double */
+            averageRating: null | number;
+            /** Format: int32 */
+            ownedPhysically: number;
+            ratings: components["schemas"]["RatingCount"][];
+            periods: components["schemas"]["PeriodCount"][];
+            topRated: components["schemas"]["TopRatedReview"][];
+            artists: components["schemas"]["NameRankings"];
+            recommenders: components["schemas"]["NameRankings"];
+            /** Format: int32 */
+            withoutRecommender: number;
+            decades: components["schemas"]["DecadeStanding"][];
+            /** Format: int32 */
+            withoutReleaseDate: number;
+        };
+        TopRatedReview: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            artist: string;
+            coverArtUrl: null | string;
+            /** Format: int32 */
+            rating: number;
+        };
         UpdateBacklogEntryRequest: {
             recommender?: null | string;
             priority?: null | boolean;
@@ -265,7 +349,7 @@ export interface components {
         };
         UpdateReviewRequest: {
             /** Format: int32 */
-            rating: null | number | string;
+            rating: null | number;
             notes: null | string;
             highlights: null | string;
             recommender: null | string;
@@ -673,6 +757,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BacklogEntryResponse"];
+                };
+            };
+        };
+    };
+    GetStats: {
+        parameters: {
+            query?: {
+                year?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsResponse"];
                 };
             };
         };

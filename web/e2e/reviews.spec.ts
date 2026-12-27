@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { longDate, toIsoDate } from "../src/lib/date";
 import { signedInApi } from "./clerk";
 
@@ -29,6 +29,7 @@ const bar = (page: Page) => page.getByRole("navigation", { name: "Sections" });
 const reviewsTab = (page: Page) => bar(page).getByRole("link", { name: "Reviews", exact: true });
 const searchTab = (page: Page) => bar(page).getByRole("link", { name: "Search" });
 const backlogTab = (page: Page) => bar(page).getByRole("link", { name: "Backlog" });
+const statsTab = (page: Page) => bar(page).getByRole("link", { name: "Stats" });
 
 /**
  * Sets the form's rating through its slider, from the keyboard: a step up from
@@ -471,7 +472,10 @@ test("the bar moves between sections and shows where the reviewer is", async ({ 
   await expect(searchTab(page)).not.toHaveAttribute("aria-current");
 
   await reviewsTab(page).click();
+  // Acid Rap is on the Backlog too, so wait for the page to change before opening it.
+  await expect(reviewsTab(page)).toHaveAttribute("aria-current", "page");
   await rowFor(page, acidRap.title).click();
+  await expect(page).toHaveURL(/\/reviews\/[0-9a-f-]{36}$/);
   // A Review is part of Reviews.
   await expect(reviewsTab(page)).toHaveAttribute("aria-current", "page");
 });
@@ -1330,4 +1334,116 @@ test("the Backlog pages through every match, and keeps a page size of its own", 
   await expect(sizePicker).toHaveText("100 per page");
 
   for (const id of projectIds) expect((await api.delete(`/api/backlog/${id}`)).ok()).toBe(true);
+});
+
+/** The number a column or a ranking's row says it stands for: "Rated 9: 20 reviews", "Sam, 13 reviews, average 8.5". */
+const countOf = (name: string) => Number(/(\d+) reviews?(?:,|\.|$)/.exec(name)![1]);
+
+/**
+ * Follows one of the page's numbers to the Reviews list, checks the list has
+ * as many Reviews as the number said, and comes back.
+ */
+const expectListedAsCounted = async (page: Page, link: Locator, chips: string[]) => {
+  const stats = page.url();
+  const count = countOf((await link.getAttribute("aria-label"))!);
+  await link.click();
+  await expect(page.getByRole("heading", { name: "Reviews", level: 1 })).toBeVisible();
+  for (const chip of chips) await expect(page.getByRole("button", { name: chip, exact: true })).toBeVisible();
+  await expect(page.getByText(new RegExp(`^${count} Reviews?$`))).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(stats);
+  await expect(page.getByRole("heading", { name: "Stats", level: 1 })).toBeVisible();
+};
+
+// A year nothing else is reviewed in, so its numbers are this journey's alone.
+// The artist's name needs every escape the list's URL has.
+test("Stats for a year picked open the Reviews behind them, and keep up when one changes", async ({ page }) => {
+  const api = signedInApi(page);
+  const artist = "!Fixture, the \\Counted";
+  const reviewIds: string[] = [];
+  for (const [title, rating, recommender, dateReviewed, firstReleaseDate] of [
+    ["First Counted", 9, "Counting friend", "2012-01-01", "1999-12-31"],
+    ["Last Counted", 7, "Counting friend", "2012-12-31", "2000"],
+    ["Undated Counted", 7, "", "2012-12-01", null],
+  ] as const) {
+    const response = await api.post("/api/reviews", {
+      data: {
+        project: {
+          musicBrainzId: crypto.randomUUID(),
+          artist,
+          title,
+          primaryType: "Album",
+          secondaryTypes: [],
+          firstReleaseDate,
+          genres: [],
+        },
+        rating,
+        notes: "",
+        highlights: "",
+        recommender,
+        dateReviewed,
+        ownedPhysically: rating === 9,
+      },
+    });
+    expect(response.ok()).toBe(true);
+    reviewIds.push(((await response.json()) as { id: string }).id);
+  }
+
+  await page.goto("/");
+  await statsTab(page).click();
+  await expect(page).toHaveURL(/\/stats$/);
+  await expect(statsTab(page)).toHaveAttribute("aria-current", "page");
+  const period = page.getByRole("combobox", { name: "Period" });
+  await expect(period).toHaveText("All time");
+  await expect(page.getByRole("heading", { name: "Reviews by year" })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  await period.click();
+  await page.getByRole("option", { name: "2012" }).click();
+  await expect(page).toHaveURL(/\/stats\?year=2012$/);
+  await expect(page.getByText("3 reviews · 7.7 average · 1 owned")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Best of 2012" })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  const within = "Date reviewed is 1 Jan 2012–31 Dec 2012";
+  const link = (name: string) => page.getByRole("link", { name, exact: true });
+  await expectListedAsCounted(page, link("Rated 7: 2 reviews"), ["Rating is 7", within]);
+  await expectListedAsCounted(page, link("December 2012: 2 reviews"), ["Date reviewed is 1 Dec 2012–31 Dec 2012"]);
+  await expectListedAsCounted(page, link(`${artist}, 3 reviews, average 7.7`), [`Artist is ${artist}`, within]);
+  await expectListedAsCounted(page, link("Counting friend, 2 reviews, average 8.0"), [
+    "Recommender is Counting friend",
+    within,
+  ]);
+  await expectListedAsCounted(page, link("1990s, 1 review, average 9.0"), ["Release year is 1990–1999", within]);
+  await expect(page.getByText("1 review had none.")).toHaveCount(2);
+
+  // The order holds through a reload, as the year does.
+  await page.getByRole("radio", { name: "Highest average" }).click();
+  await page.reload();
+  await expect(period).toHaveText("2012");
+  await expect(page.getByRole("radio", { name: "Highest average" })).toBeChecked();
+  await expect(page.getByText("With 2 or more reviews.", { exact: true })).toBeVisible();
+
+  // Opened from Stats, a Review is still Stats', and revising it is counted.
+  await page.getByRole("link", { name: "First Counted" }).click();
+  await expect(statsTab(page)).toHaveAttribute("aria-current", "page");
+  await page.getByRole("button", { name: "Edit" }).click();
+  await rate(page, 10);
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(link("Rated 10: 1 review")).toBeVisible();
+  await expect(page.getByText("3 reviews · 8.0 average · 1 owned")).toBeVisible();
+
+  // Back past the year picked is all time again.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/stats$/);
+  await expect(period).toHaveText("All time");
+
+  // A year is a column too, and tapping it turns the page to that year.
+  await page.getByRole("link", { name: "2012: 3 reviews. Show 2012" }).press("Enter");
+  await expect(page).toHaveURL(/\/stats\?year=2012$/);
+  await expect(page.getByRole("heading", { name: "Reviews by month" })).toBeVisible();
+  await expect(period).toBeFocused();
+
+  for (const id of reviewIds) expect((await api.delete(`/api/reviews/${id}`)).ok()).toBe(true);
 });

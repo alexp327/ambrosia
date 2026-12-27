@@ -1,4 +1,4 @@
-import { InboxIcon, ListMusicIcon, SearchIcon, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumnIcon, InboxIcon, ListMusicIcon, SearchIcon, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { cn } from "@/lib/utils";
 import { activeTab, type Tab } from "./tabs";
@@ -8,6 +8,7 @@ const sections: { to: string; tab: Tab; label: string; Icon: LucideIcon }[] = [
   { to: "/", tab: "reviews", label: "Reviews", Icon: ListMusicIcon },
   { to: "/search", tab: "search", label: "Search", Icon: SearchIcon },
   { to: "/backlog", tab: "backlog", label: "Backlog", Icon: InboxIcon },
+  { to: "/stats", tab: "stats", label: "Stats", Icon: ChartNoAxesColumnIcon },
 ];
 
 /**

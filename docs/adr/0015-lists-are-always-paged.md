@@ -6,6 +6,8 @@ Accepted, in [#146](https://github.com/alexp327/ambrosia/issues/146). Applied
 to the Reviews list in [#151](https://github.com/alexp327/ambrosia/issues/151)
 and to the Backlog in [#152](https://github.com/alexp327/ambrosia/issues/152).
 Reverses ADR-0011's "no paging", and the Backlog's "unpaged" rationale.
+Amended in [#187](https://github.com/alexp327/ambrosia/issues/187): there is a
+stats endpoint, for the Stats page.
 
 ## Context
 
@@ -82,3 +84,21 @@ considered further.
   unique pays for one more comparison.
 - Each list remembers its own page size, under its own localStorage key, so
   the Reviews list and the Backlog can be read at different sizes.
+
+## Amendment ([#187](https://github.com/alexp327/ambrosia/issues/187))
+
+"With no stats endpoint in its place" no longer holds. The footer's line has
+not come back, but the Stats page needs facts about the whole Reviews list, so
+by this ADR's own rule it gets an endpoint for them: `GET /api/stats`, for all
+time or one `year`, in one response.
+
+It reads the User's Reviews through the repository and adds them up in memory,
+as the picker values do, so ADR-0007 stands: no projection specification and no
+new repository method. That is a whole-list read on the server, which is not
+what this ADR rules out. What crosses the wire is the sums, and it grows with
+the number of names ranked rather than with the Reviews.
+
+Almost every number on the page opens the Reviews list filtered to it, so the
+endpoint counts as the list's filters match: names exactly as stored, a year or
+month as its first to last day, a decade as its years. A test holds the two to
+the same totals.

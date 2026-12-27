@@ -26,6 +26,7 @@ public sealed class AuthenticationTests(PostgresFixture postgres)
         ("GET", $"/api/backlog/{Guid.NewGuid()}"),
         ("PATCH", $"/api/backlog/{Guid.NewGuid()}"),
         ("DELETE", $"/api/backlog/{Guid.NewGuid()}"),
+        ("GET", "/api/stats"),
     ];
 
     public static TheoryData<string> Credentials => ["none", "garbage", "expired", "wrongly signed", "wrong issuer"];

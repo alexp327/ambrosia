@@ -33,14 +33,15 @@ public static class OpenApiConfiguration
             })
             .AddSchemaTransformer((schema, _, _) =>
             {
-                // ASP.NET describes an integer as "integer or string", because
+                // ASP.NET describes a number as "number or string", because
                 // System.Text.Json will read one out of a string. Nothing this API
                 // sends is a numeric string, and leaving it would generate
                 // `number | string` in TypeScript — narrowing at every call site,
                 // to rule out a value the API never sends.
-                if (schema.Type == (JsonSchemaType.Integer | JsonSchemaType.String))
+                const JsonSchemaType Numeric = JsonSchemaType.Integer | JsonSchemaType.Number;
+                if (schema.Type is { } type && (type & Numeric) != 0 && type.HasFlag(JsonSchemaType.String))
                 {
-                    schema.Type = JsonSchemaType.Integer;
+                    schema.Type = type & ~JsonSchemaType.String;
                     schema.Pattern = null;
                 }
 
