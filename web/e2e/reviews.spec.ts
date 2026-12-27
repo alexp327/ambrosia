@@ -472,7 +472,10 @@ test("the bar moves between sections and shows where the reviewer is", async ({ 
   await expect(searchTab(page)).not.toHaveAttribute("aria-current");
 
   await reviewsTab(page).click();
+  // Acid Rap is on the Backlog too, so wait for the page to change before opening it.
+  await expect(reviewsTab(page)).toHaveAttribute("aria-current", "page");
   await rowFor(page, acidRap.title).click();
+  await expect(page).toHaveURL(/\/reviews\/[0-9a-f-]{36}$/);
   // A Review is part of Reviews.
   await expect(reviewsTab(page)).toHaveAttribute("aria-current", "page");
 });
