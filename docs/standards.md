@@ -210,14 +210,17 @@ do.
 Design tokens live once, as CSS variables in the Tailwind theme. There is one
 theme, and it is dark: no `.dark` variant, no toggle (ADR-0010). Orange
 (`primary`) is for the main action, what is current or switched on, ratings,
-the marks "Already reviewed", "In Backlog" and "Priority", and focus;
+the marks "Already reviewed", "In Backlog" and "Priority", and focus; a chart
+is grey (`chart`), but for the ratings that are orange everywhere, 9 and 10;
 `destructive` is for deleting and for errors. Everything else is a grey, so the
 album art is the colour on the page.
 
 Phone first. Desktop is supported, but it comes second.
 
 Anything to press is at least 44px each way, drawn or not: a smaller control
-grows its tap area with a pseudo-element. Keyboard focus has one ring, set in
+grows its tap area with a pseudo-element. The one exception is a chart's
+columns, which may be narrower because they are tall: ten ratings or twelve
+months don't fit across a phone otherwise. Keyboard focus has one ring, set in
 `index.css`; a component only restates it to move it, and a text field turns
 its own border instead.
 

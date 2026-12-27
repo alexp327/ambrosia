@@ -467,7 +467,7 @@ Each of these was considered and cut. Do not add them without deciding to.
 - **Tags / playlists** — cut. Genre belongs to Project.
 - **Local MusicBrainz dump + weekly updater** — ADR-0002. Comes back as a pure
   optimisation behind `IProjectCatalog` if search latency ever annoys you.
-- **Sort controls, filter by rating/year/genre, stats pages, pagination.**
+- **Sort controls, filter by rating/year/genre, pagination.**
 - **Per-PR ephemeral environments** — one persistent staging stack instead.
 - **Prod→staging data sync.**
 - **Deleting a User** and their data — done by hand if ever needed.
