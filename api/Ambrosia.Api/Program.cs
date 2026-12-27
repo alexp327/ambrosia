@@ -6,6 +6,7 @@ using Ambrosia.Api.Dispatch;
 using Ambrosia.Api.Features.Backlog;
 using Ambrosia.Api.Features.Projects;
 using Ambrosia.Api.Features.Reviews;
+using Ambrosia.Api.Features.Stats;
 using Ambrosia.Api.Repositories;
 using Ambrosia.Api.Startup;
 using Microsoft.EntityFrameworkCore;
@@ -101,6 +102,7 @@ app.MapHealthChecks(HealthPaths.ThroughCaddy).AllowAnonymous();
 app.MapProjectEndpoints();
 app.MapReviewEndpoints();
 app.MapBacklogEndpoints();
+app.MapStatsEndpoints();
 
 // The document is written from the mapped routes, so it has to be produced
 // after every MapXEndpoints call above and before anything starts serving.
