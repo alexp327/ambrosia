@@ -34,6 +34,9 @@ export type BacklogPage = components["schemas"]["ListPageOfBacklogEntryResponse"
 /** What the Backlog's Artist, Type, Genre and Recommender chips offer, across the whole Backlog. */
 export type BacklogPickerValues = components["schemas"]["BacklogPickerValuesResponse"];
 
+/** What the Reviews of one year, or of all time, add up to. */
+export type Stats = components["schemas"]["StatsResponse"];
+
 /**
  * A partial update: a field left out is a field left alone, which is why every
  * property of the published request is optional here.
@@ -64,6 +67,12 @@ export async function fetchPickerValues(signal?: AbortSignal): Promise<PickerVal
 
 export async function fetchReview(id: string, signal?: AbortSignal): Promise<Review> {
   return await request<Review>(`/api/reviews/${id}`, { signal });
+}
+
+/** All time where `year` is null. */
+export async function fetchStats(year: number | null, signal?: AbortSignal): Promise<Stats> {
+  const query = year === null ? "" : `?year=${String(year).padStart(4, "0")}`;
+  return await request<Stats>(`/api/stats${query}`, { signal });
 }
 
 /**

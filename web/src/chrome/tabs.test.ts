@@ -20,6 +20,10 @@ describe("activeTab", () => {
     expect(activeTab("/backlog")).toBe("backlog");
   });
 
+  it("makes Stats active on its own screen", () => {
+    expect(activeTab("/stats")).toBe("stats");
+  });
+
   it("makes the Backlog active on one of its entries", () => {
     expect(activeTab("/backlog/0b8f3a52-5c1e-4f7e-9d0a-3f4b2c1d0e9f")).toBe("backlog");
   });
@@ -27,6 +31,10 @@ describe("activeTab", () => {
   // Revising a Review from its Backlog entry is still working through the Backlog.
   it("keeps the Backlog active on a Review opened from it", () => {
     expect(activeTab(reviewPath, { from: "backlog" })).toBe("backlog");
+  });
+
+  it("keeps Stats active on a Review opened from it", () => {
+    expect(activeTab(reviewPath, { from: "stats" })).toBe("stats");
   });
 
   // Marking for redux is the Backlog now, so an old bookmark of /redux is no

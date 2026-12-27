@@ -12,6 +12,7 @@ import { BacklogEntryDetail } from "./features/backlog/BacklogEntryDetail";
 import { Search } from "./features/projects/Search";
 import { ReviewDetail } from "./features/reviews/ReviewDetail";
 import { ReviewList } from "./features/reviews/ReviewList";
+import { Stats } from "./features/stats/Stats";
 
 /**
  * One client for the app. Reads are cheap and the data is one User's, so a
@@ -24,8 +25,8 @@ const queryClient = new QueryClient({
 });
 
 /**
- * The list, one Review, Search, the Backlog and one Backlog entry, and nothing
- * else. nginx serves index.html for unknown paths, so a deep link works.
+ * The list, one Review, Search, the Backlog, one Backlog entry and the stats,
+ * and nothing else. nginx serves index.html for unknown paths, so a deep link works.
  */
 export function App() {
   return (
@@ -49,6 +50,7 @@ export function App() {
                   <Route path="/reviews/:id" element={<ReviewDetail />} />
                   <Route path="/backlog" element={<Backlog />} />
                   <Route path="/backlog/:projectId" element={<BacklogEntryDetail />} />
+                  <Route path="/stats" element={<Stats />} />
                 </Routes>
               </Column>
             </main>
