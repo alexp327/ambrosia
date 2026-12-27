@@ -284,7 +284,7 @@ function Section({
 
   return (
     <section aria-labelledby={id} className={cn("min-w-0", className)}>
-      <h2 id={id} className={cn("mb-4", headingClass)}>
+      <h2 id={id} className={cn("mb-3 flex min-h-7 items-center", headingClass)}>
         {title}
       </h2>
       {children(id)}
@@ -299,17 +299,18 @@ function StatsSkeleton() {
       <div aria-hidden="true">
         <div className="mb-8 flex flex-wrap items-center gap-x-7 gap-y-3.5">
           <Skeleton className="h-11 w-26 rounded-chip" />
-          <Skeleton className="h-4 w-56" />
+          {/* As wide as the totals, so it wraps under the picker where they do. */}
+          <Skeleton className="my-0.75 h-4 w-62" />
         </div>
         <div className={gridClass}>
           {[0, 1].map((chart) => (
             <div key={chart}>
-              <Skeleton className="mb-4 h-5 w-28" />
+              <Skeleton className="mt-1 mb-4 h-5 w-28" />
               <Skeleton className="h-49" />
             </div>
           ))}
           <div className="lg:col-span-2">
-            <Skeleton className="mb-4 h-5 w-24" />
+            <Skeleton className="mt-1 mb-4 h-5 w-24" />
             <div className="grid grid-cols-3 gap-x-3 gap-y-4 md:grid-cols-6 md:gap-4">
               {[0, 1, 2, 3, 4, 5].map((cover) => (
                 <Skeleton key={cover} className="aspect-square rounded-xl" />

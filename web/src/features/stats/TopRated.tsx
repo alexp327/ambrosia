@@ -37,7 +37,7 @@ function Cover({ review: { id, title, artist, coverArtUrl, rating } }: { review:
         <span id={`${name}-title`} className="truncate font-semibold">
           {title}
         </span>
-        <Score id={`${name}-rating`} rating={rating} className="text-sm leading-[1.35] tracking-normal" />
+        <Score id={`${name}-rating`} rating={rating} className="text-sm leading-[1.35] tracking-normal normal-nums" />
       </span>
       <span id={`${name}-artist`} className="block truncate text-[0.8125rem] leading-normal text-muted-foreground">
         {artist}
